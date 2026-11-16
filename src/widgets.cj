@@ -36,18 +36,31 @@ let SCROLL_WHEEL_STEP: Float32 = 110.0
  * 表现为"步长改了没变化 / 一顿一顿"。所以现在把动画交还给 chui：
  * 220ms + ease-out，每格平滑推进 110px，连续滚轮会自然叠成连贯滑动。
  */
+/**
+ * 滚动条几何：宽度 / 外边距 / 条道宽度。
+ *
+ * `ScrollBarLayout.Reserved`（默认）会把 `width + margin` 从**内容宽度**里
+ * 扣掉 —— 内容于是只在"窗口宽 - 条道宽"里居中：左边距 16、右边距 16+条道，
+ * 看着偏左。`pageScrollView` 用"左边补一条道宽"把内容推回正中。
+ *
+ * margin 取 10：条道落在窗口右边 10~16px，避开 6px 的缩放感应带（否则拖
+ * 滚动条会误触发"改窗口大小"，用户实测抱怨过）。
+ */
+let SCROLLBAR_WIDTH: Float32 = 6.0
+let SCROLLBAR_MARGIN: Float32 = 10.0
+let SCROLLBAR_LANE: Float32 = SCROLLBAR_WIDTH + SCROLLBAR_MARGIN
+
 func appScrollOptions(): ScrollOptions {
     // ⚠ 滚动条要离**窗口右边缘**留出一段安全距离（默认 margin 2，轨道落在
     // 右边 2~8px；而窗口自绘的边缘缩放感应带是右边 6px —— 两者重叠，
     // 拖滚动条会误触发"改窗口大小"，用户实测抱怨过）。
     // margin 10 → 轨道落在右边 10~16px，与 6px 感应带完全分开。
-    // 用 **Overlay** 布局：默认（Reserved）把条宽从内容宽度里扣掉，内容只在
-    // "窗口宽 - 16" 里居中 → 左边距 16、右边距 32，看着偏左（用户实测反馈）。
-    // Overlay 不占布局宽度；条画在右边距里（margin 10 → 离窗口右缘 10~16px），
-    // 既避开 6px 缩放感应带，也不会压到卡片。
+    // 滚动条保持 **Reserved**（占自己的条道、不压内容）。
+    // margin 10 是为了避开窗口右侧 6px 的缩放感应带（否则拖滚动条会误触改尺寸）。
+    // 居中问题在 `pageScrollView` 里用"左边补条道宽"解决，见那里的注释。
     ScrollOptions.web(wheelStep: SCROLL_WHEEL_STEP, duration: 220,
         easing: Easing.EaseOutCubic,
-        bar: ScrollBarStyle(layout: ScrollBarLayout.Overlay, margin: 10.0))
+        bar: ScrollBarStyle(width: SCROLLBAR_WIDTH, margin: SCROLLBAR_MARGIN))
 }
 /**
  * 页面级滚动容器：统一使用 appScrollOptions（各页面滚动都不再用默认手感）。
@@ -57,15 +70,17 @@ func appScrollOptions(): ScrollOptions {
 func pageScrollView(scrollState!: ?State<Float32> = None, body!: () -> Unit): ScrollView {
     // 手机视图里底部胶囊是**浮在内容上**的：滚动内容末尾多留一截，
     // 否则滚到底时最后一行会被胶囊永久遮住。
+    // 条道在右侧、由 `Reserved` 布局从内容宽度里扣掉（见 `SCROLLBAR_LANE`）。
+    // 内容补同样的左边距，左右留白才对称 —— 否则右边永远多出一条道宽（偏左）。
     let view = ScrollView(body: {=>
-        if (isMobileLayout()) {
+        VStack(spacing: vp(0.0)) {
             VStack(spacing: vp(0.0)) {
                 body()
-                ZStack { }.fillWidth().height(MOBILE_TAB_BAR_SPACE)
+                if (isMobileLayout()) {
+                    ZStack { }.fillWidth().height(MOBILE_TAB_BAR_SPACE)
+                }
             }.fillWidth()
-        } else {
-            body()
-        }
+        }.padding(vp(SCROLLBAR_LANE), vp(0.0), vp(0.0), vp(0.0))
     }).scrollOptions(appScrollOptions())
     match (scrollState) {
         case Some(value) => view.scrollState(value)
