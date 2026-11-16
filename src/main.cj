@@ -46,11 +46,15 @@ class LaunchOptions {
     let blank: Bool
     /** 帧率上限（0 = 跟随 vsync / 不限）。 */
     let pacingFps: Int64
+    /** 窗口初始逻辑尺寸（`--window=390x844` 验收手机视图）。 */
+    let windowWidth: Int64
+    let windowHeight: Int64
 
     init(shotPath: String, initialTab: Int64, searchKeyword: String, railOpen: Bool,
         login: Bool, downloadTarget: String, bookTarget: String, settleFrames: UInt64,
         booklistAutoOpen: Bool, openDownloadMenu: Bool, perf: Bool, gpuDriver: String,
-        noVsync: Bool, zoom: Float32, plainWindow: Bool, blank: Bool, pacingFps: Int64) {
+        noVsync: Bool, zoom: Float32, plainWindow: Bool, blank: Bool, pacingFps: Int64,
+        windowWidth: Int64, windowHeight: Int64) {
         this.shotPath = shotPath
         this.initialTab = initialTab
         this.searchKeyword = searchKeyword
@@ -68,6 +72,8 @@ class LaunchOptions {
         this.plainWindow = plainWindow
         this.blank = blank
         this.pacingFps = pacingFps
+        this.windowWidth = windowWidth
+        this.windowHeight = windowHeight
     }
 }
 
@@ -90,6 +96,9 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
     var plainWindow = false
     var blank = false
     var pacingFps: Int64 = 0  // 0 = 默认 60fps；-1 = device(vsync)；>0 = 指定 fps
+    // 窗口初始尺寸（手机视图验收：`--window=390x844`）
+    var windowWidth: Int64 = 1280
+    var windowHeight: Int64 = 820
     for (arg in args) {
         // 验收用：把渲染器后备缓冲导出成 PNG，拍完自动关窗
         if (arg.startsWith("--shot=")) {
@@ -160,10 +169,18 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
         if (arg == "--blank") {
             blank = true
         }
+        // `--window=390x844`：按逻辑像素建窗口（验收手机视图 / 响应式断点）
+        if (arg.startsWith("--window=")) {
+            let parts = arg.replace("--window=", "").split("x")
+            if (parts.size >= 2) {
+                windowWidth = Int64.parse(parts[0])
+                windowHeight = Int64.parse(parts[1])
+            }
+        }
     }
     LaunchOptions(shotPath, initialTab, keyword, railOpen, login, downloadTarget, bookTarget,
         settleFrames, booklistAutoOpen, openDownloadMenu, perf, gpuDriver, noVsync, zoom, plainWindow, blank,
-        pacingFps)
+        pacingFps, windowWidth, windowHeight)
 }
 
 /**
@@ -254,7 +271,9 @@ main(args: Array<String>): Int64 {
                 Some(DesktopCaptureRequest(options.shotPath, settleFrames: options.settleFrames))
             }
         )
-        app.setMinimumSize(900, 600)
+        // 最小尺寸放到"手机档"：窗口拖窄到 720 以下会自动切手机布局
+        //（左侧竖排页签换成底部悬浮胶囊），所以不能再锁 900 宽。
+        app.setMinimumSize(Int32(MIN_WINDOW_WIDTH), Int32(MIN_WINDOW_HEIGHT))
         // 任务栏/窗口图标：从 assets/SR.png 读入 PNG Surface
         let iconPath = state.iconPath()
         if (!iconPath.isEmpty()) {
@@ -401,7 +420,8 @@ func windowSpecFor(options: LaunchOptions): WindowSpec {
             scaling: Some(WindowScaleSettings(followSystem: true, zoom: 1.0)),
             supersample: 1, vsync: true)
     }
-    let (fitW, fitH) = fitWindowToDisplay(1280.0, 820.0)
+    let (fitW, fitH) = fitWindowToDisplay(Float32(options.windowWidth),
+        Float32(options.windowHeight))
     WindowSpec("Seline Read", Int32(fitW), Int32(fitH),
         // 自绘标题栏：系统不能再画一条
         frameless: true,

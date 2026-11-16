@@ -46,6 +46,15 @@ func warmUpTextPipelines(ctx: UiContext): Unit {
 func appShell(state: AppState): Unit {
     let palette = selineTheme().palette
     ZStack {
+    // 窗口尺寸 → 布局模式（桌面 / 手机）。build 阶段读上一帧量到的尺寸。
+    SelineWindowMetricsDriver(onModeChange: {mobile, width, height =>
+        writeDebugLog("LAYOUT mobile=${mobile} size=${width}x${height} " +
+            "breakpoint=${SELINE_MOBILE_BREAKPOINT}")})
+    if (isMobileLayout()) {
+        // 手机壳：紧凑标题栏 + 铺满整宽的内容区 + 底部悬浮页签胶囊
+        mobileShell(state)
+    } else {
+    // 桌面壳：标题栏 + 左侧竖排页签 + 内容区
     VStack(spacing: vp(0.0)) {
         // 主题同步探针必须是整棵树最先绘制的节点：
         // 顶栏/侧栏/内容都按它对齐后的全局配色画，主题过渡两遍才各自正确。
@@ -61,33 +70,143 @@ func appShell(state: AppState): Unit {
                 .fillWidth().fillHeight()
             // 侧栏浮层：直接作为 ZStack 子节点，位置由父容器给（x=0）
             sidebarTabs(state)
-
-            // 下载版本菜单：浮在最上层，点菜单外/切换页面自动关闭
-            // 登录弹窗（最上层，遮罩会吞掉底层点击）
-            if (state.loginDialogOpen.value) {
-                loginDialogPanel(state)
-            }
-            // 底部右侧 toast：所有"横幅式"报错都走这里
-            ErrorToastOverlay(state)
-            if (state.downloadMenuOpen.value || state.downloadMenuClosing.value) {
-                SelineContextMenuOverlay(state.downloadMenuItems(),
-                    state.downloadMenuX(), state.downloadMenuY(),
-                    {=> state.closeDownloadMenu()}, width: 250.0,
-                    closing: state.downloadMenuClosing.value,
-                    spring: state.downloadMenuSpring,
-                    // 支点 = 「下载」按钮的右下角：菜单从按钮处展开（不是从左上角）
-                    pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
-                    pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
-            }
-
         }.alignment(Alignment.TopLeading)
             // `.flex()` 只声明"吃掉剩余高度"，不污染测量值
             .fillWidth().flex()
     }.fillWidth().fillHeight()
+    }
+
+    // 以下浮层桌面/手机共用（都按视口定位，与外壳无关）
+    if (state.loginDialogOpen.value) {
+        loginDialogPanel(state)
+    }
+    // 底部右侧 toast：所有"横幅式"报错都走这里
+    ErrorToastOverlay(state)
+    if (state.downloadMenuOpen.value || state.downloadMenuClosing.value) {
+        SelineContextMenuOverlay(state.downloadMenuItems(),
+            state.downloadMenuX(), state.downloadMenuY(),
+            {=> state.closeDownloadMenu()}, width: 250.0,
+            closing: state.downloadMenuClosing.value,
+            spring: state.downloadMenuSpring,
+            // 支点 = 「下载」按钮的右下角：菜单从按钮处展开（不是从左上角）
+            pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
+            pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
+    }
     // 全窗口覆盖：边缘 6px 内按下进入缩放，其余事件下传（不挡标题栏/按钮）
     WindowResizeEdges(state)
     }.alignment(Alignment.TopLeading).fillWidth().fillHeight()
 }
+
+/* ---------------------------------------------------------------- 手机视图 */
+
+/**
+ * 手机布局的底部页签：4 个内容页签 + 设置。
+ *
+ * 「账号」不占页签位：它从标题栏左上角的头像进（和桌面侧栏最下方那个
+ * 头像入口是同一个页面）。设置放进来是因为它是高频目标，藏进二次入口
+ * 反而更难找。
+ */
+let MOBILE_TABS: Array<SelineRailItem> = [
+    SelineRailItem("热门", "flame", "flame_fill"),
+    SelineRailItem("收藏", "star-o", "star"),
+    SelineRailItem("书单", "list_book", "list_book_fill"),
+    SelineRailItem("下载", "download-o", "download"),
+    SelineRailItem("设置", "settings-o", "settings")
+]
+
+/**
+ * 手机视图外壳：紧凑标题栏 + 铺满整宽的内容区 + 底部悬浮页签胶囊。
+ *
+ * - 没有左侧竖排页签：手机宽度再切掉 56~220 像素，内容区就只剩两百来像素；
+ * - 底部留一条 `MOBILE_TAB_BAR_SPACE` 高的带子给胶囊悬浮，内容区**不压在它
+ *   下面**，否则最后一行书封会被永久遮住（滚到底也看不见）。
+ */
+func mobileShell(state: AppState): Unit {
+    let palette = selineTheme().palette
+    SelineThemedSurface(SelineSurfaceToken.Sunken) {
+        VStack(spacing: vp(0.0)) {
+            // 主题同步探针必须先画（理由同桌面壳）
+            ThemeSyncProbe(state)
+            mobileTitleBar(state)
+            // ⚠ 内容面板必须包在 `ZStack` 里再用 `.flex()`：面板是"测多高就
+            // 多高"的叶子，直接在 `VStack` 里 `.flex()` 拿不到剩余高度（实测内容区
+            // 高度为 0，页面和底部胶囊都不显示）。
+            ZStack {
+                SelineContentPanel(palette.surface, 0.0, false) {
+                    ZStack {
+                        pageFor(state)
+                    }.fillWidth().fillHeight()
+                }.fillWidth().fillHeight()
+            }.alignment(Alignment.TopLeading).fillWidth().flex()
+        }.fillWidth().fillHeight()
+    }.fillWidth().fillHeight()
+    // 底部胶囊：**浮在内容区之上**，不占内容区高度（内容区一直铺到窗口底边）
+    mobileTabFloat(state)
+}
+
+/**
+ * 手机标题栏：账号头像 + 搜索框 + 窗口按钮。
+ *
+ * 手机宽度放不下"标题在左、搜索框居中、按钮在右"三段，所以标题让位：
+ * 头像（进账号页）+ 搜索框占左边，窗口按钮由 `SelineCaptionControls`
+ * 自己按视口右边缘排版。
+ */
+func mobileTitleBar(state: AppState): Unit {
+    // 搜索框宽度 = 窗口宽 - 左右边距 - 头像 - 间距 - 右侧窗口按钮区
+    let fieldWidth = fmax(96.0, fmin(520.0, SELINE_WINDOW.width - 172.0))
+    ZStack {
+        SelineTitleBarSurface(state.window())
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            mobileAccountButton(state)
+            SelineTextField(state.searchText.value,
+                {text =>
+                    state.searchText.value = text
+                    state.onSearchTextChanged(text)
+                },
+                placeholder: "搜索书名、作者…", glyph: "search",
+                width: fieldWidth, height: 36.0,
+                onSubmit: {=> state.submitSearch()})
+            Spacer()
+            SelineCaptionControls(state.window(), barHeight: TITLE_BAR_HEIGHT)
+        }.crossAxisAlignment(CrossAxisAlignment.Center).hug().fillWidth()
+            .padding(vp(10.0), vp(0.0), vp(10.0), vp(0.0))
+    }.height(TITLE_BAR_HEIGHT)
+}
+
+/** 手机标题栏左侧的账号入口（等同桌面侧栏底部的账号头像）。 */
+func mobileAccountButton(state: AppState): Unit {
+    SelineTapRegion({=> state.tabSelectFromRail(TAB_ACCOUNT)}) {
+        SelineThemedSurface(SelineSurfaceToken.Hover, radius: 16.0) {
+            ZStack {
+                SelineIcon("user", size: 18.0, color: selineTheme().palette.textMuted)
+            }.width(32.0).height(32.0)
+        }
+    }
+}
+
+/**
+ * 悬浮胶囊层：整块铺满窗口、只把胶囊钉在离底边 `MOBILE_TAB_BAR_GAP` 处。
+ *
+ * 不占内容区高度（内容区铺到窗口底边），只在绘制顺序上压在内容之上；
+ * 胶囊以外不吃事件（`Spacer` 不参与命中），下面的卡片照常可点。
+ */
+func mobileTabFloat(state: AppState): Unit {
+    VStack(spacing: vp(0.0)) {
+        Spacer()
+        mobileTabBar(state)
+    }.crossAxisAlignment(CrossAxisAlignment.Center).fillWidth().fillHeight()
+        .padding(vp(0.0), vp(0.0), vp(0.0), vp(MOBILE_TAB_BAR_GAP))
+}
+
+/** 底部页签胶囊（当前页签高亮）。 */
+func mobileTabBar(state: AppState): Unit {
+    var selected = state.tab.value
+    if (selected < 0 || selected >= Int64(MOBILE_TABS.size)) {
+        selected = 0
+    }
+    SelineFloatingTabBar(MOBILE_TABS, selected, {index => state.tabSelectFromRail(index)})
+}
+
 
 
 
@@ -198,8 +317,10 @@ class WindowResizeEdges <: Widget {
                 if (right) { newW = startWidth + dLogX }
                 if (top) { newH = startHeight - dLogY }
                 if (bottom) { newH = startHeight + dLogY }
-                if (newW < 900.0) { newW = 900.0 }
-                if (newH < 600.0) { newH = 600.0 }
+                // ⚠ 夹取值必须和 `app.setMinimumSize` 一致（都用 `MIN_WINDOW_*`）：
+                // 这里早先写死 900x600，导致"手动拖窄永远进不了手机态"。
+                if (newW < MIN_WINDOW_WIDTH) { newW = MIN_WINDOW_WIDTH }
+                if (newH < MIN_WINDOW_HEIGHT) { newH = MIN_WINDOW_HEIGHT }
                 // 位置只跟随**实际**尺寸变化（不是原始拖动量）：
                 // 尺寸被最小尺寸夹住后，这条边就不再跟手，窗口也不能继续被拖走。
                 var newPosX = startPosX

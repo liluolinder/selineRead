@@ -37,7 +37,13 @@ let SCROLL_WHEEL_STEP: Float32 = 110.0
  * 220ms + ease-out，每格平滑推进 110px，连续滚轮会自然叠成连贯滑动。
  */
 func appScrollOptions(): ScrollOptions {
-    ScrollOptions.web(wheelStep: SCROLL_WHEEL_STEP, duration: 220, easing: Easing.EaseOutCubic)
+    // ⚠ 滚动条要离**窗口右边缘**留出一段安全距离（默认 margin 2，轨道落在
+    // 右边 2~8px；而窗口自绘的边缘缩放感应带是右边 6px —— 两者重叠，
+    // 拖滚动条会误触发"改窗口大小"，用户实测抱怨过）。
+    // margin 10 → 轨道落在右边 10~16px，与 6px 感应带完全分开。
+    ScrollOptions.web(wheelStep: SCROLL_WHEEL_STEP, duration: 220,
+        easing: Easing.EaseOutCubic,
+        bar: ScrollBarStyle(margin: 10.0))
 }
 /**
  * 页面级滚动容器：统一使用 appScrollOptions（各页面滚动都不再用默认手感）。
@@ -45,7 +51,18 @@ func appScrollOptions(): ScrollOptions {
  * `scrollState` 传入外部 State 时，滚动位置在切页（进详情再返回）后仍保留。
  */
 func pageScrollView(scrollState!: ?State<Float32> = None, body!: () -> Unit): ScrollView {
-    let view = ScrollView(body: body).scrollOptions(appScrollOptions())
+    // 手机视图里底部胶囊是**浮在内容上**的：滚动内容末尾多留一截，
+    // 否则滚到底时最后一行会被胶囊永久遮住。
+    let view = ScrollView(body: {=>
+        if (isMobileLayout()) {
+            VStack(spacing: vp(0.0)) {
+                body()
+                ZStack { }.fillWidth().height(MOBILE_TAB_BAR_SPACE)
+            }.fillWidth()
+        } else {
+            body()
+        }
+    }).scrollOptions(appScrollOptions())
     match (scrollState) {
         case Some(value) => view.scrollState(value)
         case None => view
