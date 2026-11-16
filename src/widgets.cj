@@ -41,9 +41,13 @@ func appScrollOptions(): ScrollOptions {
     // 右边 2~8px；而窗口自绘的边缘缩放感应带是右边 6px —— 两者重叠，
     // 拖滚动条会误触发"改窗口大小"，用户实测抱怨过）。
     // margin 10 → 轨道落在右边 10~16px，与 6px 感应带完全分开。
+    // 用 **Overlay** 布局：默认（Reserved）把条宽从内容宽度里扣掉，内容只在
+    // "窗口宽 - 16" 里居中 → 左边距 16、右边距 32，看着偏左（用户实测反馈）。
+    // Overlay 不占布局宽度；条画在右边距里（margin 10 → 离窗口右缘 10~16px），
+    // 既避开 6px 缩放感应带，也不会压到卡片。
     ScrollOptions.web(wheelStep: SCROLL_WHEEL_STEP, duration: 220,
         easing: Easing.EaseOutCubic,
-        bar: ScrollBarStyle(margin: 10.0))
+        bar: ScrollBarStyle(layout: ScrollBarLayout.Overlay, margin: 10.0))
 }
 /**
  * 页面级滚动容器：统一使用 appScrollOptions（各页面滚动都不再用默认手感）。
