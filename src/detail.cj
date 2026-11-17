@@ -20,88 +20,183 @@ let DETAIL_CARD_LEFT_WEIGHT: Float32 = 6.0
 let DETAIL_CARD_RIGHT_WEIGHT: Float32 = 4.0
 /** 卡片内可用高度（总高 - 上下内边距）：封面高度取它。 */
 let DETAIL_CARD_INNER_H: Float32 = 248.0
+/** 手机详情页封面高度（桌面 248 在小屏上太高，标题会被挤到下面）。 */
+let MOBILE_DETAIL_COVER_H: Float32 = 200.0
+/** 手机「简介」分段里正文的滚动区高度。 */
+let MOBILE_DETAIL_DESC_H: Float32 = 320.0
 /** 简介滚动区高度（内高 - 「简介」标题行）。 */
 let DETAIL_DESC_H: Float32 = 218.0
 
 func detailPage(state: AppState): Unit {
-    let theme = selineTheme()
     VStack(spacing: vp(0.0)) {
-        // 工具行：「返回」贴左，「下载」贴右，同一行
-        HStack(spacing: vp(SELINE_SPACE_SM)) {
-            SelineButton("返回", {=> state.closeDetail()}, glyph: "home",
-                kind: SelineButtonKind.Ghost, compact: true)
-            Spacer()
-            // 收藏：星形图标 + 文案，已收藏用实心星并高亮
-            SelineButton(if (state.detailSaved.value) { "已收藏" } else { "收藏" },
-                {=> state.toggleDetailFavorite()},
-                glyph: if (state.detailSaved.value) { "star" } else { "star-o" },
-                kind: if (state.detailSaved.value) {
-                    SelineButtonKind.Secondary
-                } else {
-                    SelineButtonKind.Ghost
-                }, compact: true)
-            DownloadMenuButton(state)
-        }.hug().fillWidth().padding(PAGE_PAD, 10.0, PAGE_PAD, 2.0)
+        detailToolRow(state)
         pageScrollView(scrollState: state.detailScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 if (!state.detailError.value.isEmpty()) {
                     state.toastIfChanged(state.detailError.value)
                 }
-                // 两张卡片（都圆角、都有底色）：
-                //   左：封面 + 书名 + 作者/元信息
-                //   右：简介（高度与左卡一致，内部可滚动）
-                HStack(spacing: vp(SELINE_SPACE_MD)) {
-                    HStack(spacing: vp(SELINE_SPACE_MD)) {
-                        DetailCover(state, height: DETAIL_CARD_INNER_H)
-                        VStack(spacing: vp(SELINE_SPACE_XS)) {
-                            Label(state.detailTitle.value).fontSize(theme.fontHeading).bold()
-                                .wrap()
-                            Label(if (state.detailAuthor.value.isEmpty()) {
-                                "未知作者"
-                            } else {
-                                state.detailAuthor.value
-                            }).fontSize(theme.fontBody).muted()
-                            Label(state.detailMeta.value).fontSize(theme.fontCaption).muted()
-                            Spacer()
-                        }.flex()
-                    }.flex(DETAIL_CARD_LEFT_WEIGHT)
-                        .padding(DETAIL_CARD_PAD)
-                        .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
-                    VStack(spacing: vp(SELINE_SPACE_XS)) {
-                        Label("简介").fontSize(theme.fontHeading).bold()
-                        if (state.detailLoading.value &&
-                            state.detailDescription.value.isEmpty()) {
-                            descriptionSkeleton()
-                            ()
-                        } else if (state.detailDescription.value.isEmpty()) {
-                            Label("暂无简介").fontSize(theme.fontBody).muted()
-                            ()
-                        } else {
-                            DescriptionScroll(state, DETAIL_DESC_H)
-                            ()
-                        }
-                    }.flex(DETAIL_CARD_RIGHT_WEIGHT)
-                        .padding(DETAIL_CARD_PAD)
-                        .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
-                }.height(DETAIL_TOP_HEIGHT).fillWidth()
-
-                // 分段：书籍信息 / 书籍评论 / 相关书籍
-                HStack(spacing: vp(SELINE_SPACE_SM)) {
-                    SelineSegmented(["书籍信息", "书籍评论", "相关书籍"],
-                        state.detailSection.value,
-                        {index => state.selectDetailSection(index)}, minSegment: 96.0)
-                    Spacer()
-                }.hug().fillWidth()
-                if (state.detailSection.value == 0) {
-                    bookInfoSection(state)
-                } else if (state.detailSection.value == 1) {
-                    commentsSection(state)
+                if (isMobileLayout()) {
+                    // 手机：竖排。「简介」不再当右卡（那样会被挤成一条缝，
+                    // 见用户反馈截图），而是并进下方分段控件里切换。
+                    mobileDetailHero(state)
+                    mobileDetailSections(state)
                 } else {
-                    relatedSection(state)
+                    // 桌面：
+                    //   左卡：封面 + 书名 + 作者/元信息
+                    //   右卡：简介（与左卡同高，内部可滚动）
+                    detailTopCards(state)
+                    detailSections(state)
                 }
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
         }
     }.fillWidth().fillHeight()
+}
+
+/** 工具行：返回贴左；收藏、下载贴右。 */
+func detailToolRow(state: AppState): Unit {
+    HStack(spacing: vp(SELINE_SPACE_SM)) {
+        SelineButton("返回", {=> state.closeDetail()}, glyph: "home",
+            kind: SelineButtonKind.Ghost, compact: true)
+        Spacer()
+        // 收藏：星形图标 + 文案，已收藏用实心星并高亮
+        SelineButton(if (state.detailSaved.value) { "已收藏" } else { "收藏" },
+            {=> state.toggleDetailFavorite()},
+            glyph: if (state.detailSaved.value) { "star" } else { "star-o" },
+            kind: if (state.detailSaved.value) {
+                SelineButtonKind.Secondary
+            } else {
+                SelineButtonKind.Ghost
+            }, compact: true)
+        DownloadMenuButton(state)
+    }.hug().fillWidth().padding(PAGE_PAD, 10.0, PAGE_PAD, 2.0)
+}
+
+/** 桌面顶部两张卡：封面卡（6）+ 简介卡（4），同高。 */
+func detailTopCards(state: AppState): Unit {
+    let theme = selineTheme()
+    HStack(spacing: vp(SELINE_SPACE_MD)) {
+        HStack(spacing: vp(SELINE_SPACE_MD)) {
+            DetailCover(state, height: DETAIL_CARD_INNER_H)
+            VStack(spacing: vp(SELINE_SPACE_XS)) {
+                Label(state.detailTitle.value).fontSize(theme.fontHeading).bold()
+                    .wrap()
+                Label(if (state.detailAuthor.value.isEmpty()) {
+                    "未知作者"
+                } else {
+                    state.detailAuthor.value
+                }).fontSize(theme.fontBody).muted()
+                Label(state.detailMeta.value).fontSize(theme.fontCaption).muted()
+                Spacer()
+            }.flex()
+        }.flex(DETAIL_CARD_LEFT_WEIGHT)
+            .padding(DETAIL_CARD_PAD)
+            .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
+        VStack(spacing: vp(SELINE_SPACE_XS)) {
+            Label("简介").fontSize(theme.fontHeading).bold()
+            if (state.detailLoading.value &&
+                state.detailDescription.value.isEmpty()) {
+                descriptionSkeleton()
+                ()
+            } else if (state.detailDescription.value.isEmpty()) {
+                Label("暂无简介").fontSize(theme.fontBody).muted()
+                ()
+            } else {
+                DescriptionScroll(state, DETAIL_DESC_H)
+                ()
+            }
+        }.flex(DETAIL_CARD_RIGHT_WEIGHT)
+            .padding(DETAIL_CARD_PAD)
+            .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
+    }.height(DETAIL_TOP_HEIGHT).fillWidth()
+}
+
+/** 桌面分段：书籍信息 / 书籍评论 / 相关书籍。 */
+func detailSections(state: AppState): Unit {
+    HStack(spacing: vp(SELINE_SPACE_SM)) {
+        SelineSegmented(["书籍信息", "书籍评论", "相关书籍"],
+            state.detailSection.value,
+            {index => state.selectDetailSection(index)}, minSegment: 96.0)
+        Spacer()
+    }.hug().fillWidth()
+    match (state.detailSection.value) {
+        case 0 => bookInfoSection(state)
+        case 1 => commentsSection(state)
+        case _ => relatedSection(state)
+    }
+}
+
+/**
+ * 手机顶部：封面 + 书名/作者/元信息，单卡横排。
+ *
+ * 桌面左卡是「封面 + 文字」；手机上封面缩到 200 高，文字占剩余宽度。
+ */
+func mobileDetailHero(state: AppState): Unit {
+    let theme = selineTheme()
+    // 竖排：封面居中在上，书名/作者/元信息在下。
+    // 横排（封面 + 文字并排）在 390 宽下文字列只有 200 出头，长书名会折成
+    // 五六行、把卡片撑破（实测文字溢出到卡片外）。
+    VStack(spacing: vp(SELINE_SPACE_SM)) {
+        HStack(spacing: vp(0.0)) {
+            Spacer()
+            DetailCover(state, height: MOBILE_DETAIL_COVER_H)
+            Spacer()
+        }.hug().fillWidth()
+        // 封面居中，书名/作者/元信息也跟着居中（用户反馈"书名不居中"）
+        Label(state.detailTitle.value).fontSize(theme.fontHeading).bold().wrap()
+            .textAlign(TextAlign.Center).fillWidth()
+        Label(if (state.detailAuthor.value.isEmpty()) {
+            "未知作者"
+        } else {
+            state.detailAuthor.value
+        }).fontSize(theme.fontBody).muted().wrap()
+            .textAlign(TextAlign.Center).fillWidth()
+        Label(state.detailMeta.value).fontSize(theme.fontCaption).muted().wrap()
+            .textAlign(TextAlign.Center).fillWidth()
+    }.crossAxisAlignment(CrossAxisAlignment.Center).padding(DETAIL_CARD_PAD)
+        .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
+        .fillWidth()
+}
+
+/**
+ * 手机分段：书籍信息 / 简介 / 书籍评论 / 相关书籍。
+ *
+ * 「简介」在桌面上是右侧一张独立卡；手机宽度放不下两栏，所以并进这里
+ * 一起切换（用户要求："手机端给简介也放到下面 SegmentButton 里面切换"）。
+ */
+func mobileDetailSections(state: AppState): Unit {
+    // ⚠ 每个 segment 的最小宽度是 `max(minSegment, 文字宽 + 30)`：四个四字标签
+    // 在 390 宽下天然需要 ~336px，比内容宽 326 还宽 → 控件会向右溢出（用户看到
+    // "偏右、不居中"）。手机改用两字标签 + `stretch` 铺满内容宽，四项等分居中。
+    SelineSegmented(["信息", "简介", "评论", "相关"],
+        state.detailMobileSection.value,
+        {index => state.selectDetailMobileSection(index)},
+        stretch: true, minSegment: 60.0).fillWidth()
+    match (state.detailMobileSection.value) {
+        case 0 => bookInfoSection(state)
+        case 1 => mobileDescriptionSection(state)
+        case 2 => commentsSection(state)
+        case _ => relatedSection(state)
+    }
+}
+
+/** 手机「简介」：整卡排版，正文在卡片内独立滚动（与桌面同一控件）。 */
+func mobileDescriptionSection(state: AppState): Unit {
+    let theme = selineTheme()
+    VStack(spacing: vp(SELINE_SPACE_XS)) {
+        Label("简介").fontSize(theme.fontHeading).bold()
+        if (state.detailLoading.value && state.detailDescription.value.isEmpty()) {
+            descriptionSkeleton()
+            ()
+        } else if (state.detailDescription.value.isEmpty()) {
+            Label("暂无简介").fontSize(theme.fontBody).muted()
+            ()
+        } else {
+            DescriptionScroll(state, MOBILE_DETAIL_DESC_H)
+            ()
+        }
+    }.padding(DETAIL_CARD_PAD)
+        .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
+        .fillWidth()
 }
 
 /** 书籍信息：两列 key/value。 */
@@ -109,22 +204,39 @@ func bookInfoSection(state: AppState): Unit {
     let theme = selineTheme()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
         Label("书籍信息").fontSize(theme.fontHeading).bold()
-        HStack(spacing: vp(SELINE_SPACE_XL)) {
+        if (isMobileLayout()) {
+            // 手机：单列。两列并排时，长值（ISBN、作者名）会越过中缝压到
+            // 右列标签上（用户反馈截图里就是这么糊的）。
             VStack(spacing: vp(SELINE_SPACE_SM)) {
                 detailInfoRow("ISBN", state.detailIdentifier.value)
+                detailInfoRow("作者", state.detailAuthor.value)
                 detailInfoRow("出版社", state.detailPublisher.value)
                 detailInfoRow("年份", state.detailYear.value)
-                detailInfoRow("语言", state.detailLanguage.value)
-                detailInfoRow("页数", state.detailPages.value)
-            }.flex()
-            VStack(spacing: vp(SELINE_SPACE_SM)) {
                 detailInfoRow("版本", state.detailEdition.value)
                 detailInfoRow("系列", state.detailSeries.value)
                 detailInfoRow("格式", state.detailExtension.value)
+                detailInfoRow("语言", state.detailLanguage.value)
+                detailInfoRow("页数", state.detailPages.value)
                 detailInfoRow("文件大小", state.detailFilesize.value)
-                detailInfoRow("作者", state.detailAuthor.value)
-            }.flex()
-        }.hug().fillWidth()
+            }.hug().fillWidth()
+        } else {
+            HStack(spacing: vp(SELINE_SPACE_XL)) {
+                VStack(spacing: vp(SELINE_SPACE_SM)) {
+                    detailInfoRow("ISBN", state.detailIdentifier.value)
+                    detailInfoRow("出版社", state.detailPublisher.value)
+                    detailInfoRow("年份", state.detailYear.value)
+                    detailInfoRow("语言", state.detailLanguage.value)
+                    detailInfoRow("页数", state.detailPages.value)
+                }.flex()
+                VStack(spacing: vp(SELINE_SPACE_SM)) {
+                    detailInfoRow("版本", state.detailEdition.value)
+                    detailInfoRow("系列", state.detailSeries.value)
+                    detailInfoRow("格式", state.detailExtension.value)
+                    detailInfoRow("文件大小", state.detailFilesize.value)
+                    detailInfoRow("作者", state.detailAuthor.value)
+                }.flex()
+            }.hug().fillWidth()
+        }
     }.hug().fillWidth()
         .padding(12.0)
         .background(theme.palette.surfaceRaised, vp(10.0))
@@ -134,9 +246,16 @@ func detailInfoRow(label: String, value: String): Unit {
     let theme = selineTheme()
     HStack(spacing: vp(SELINE_SPACE_SM)) {
         Label(label).fontSize(theme.fontCaption).muted().width(72.0)
-        Label(if (value.isEmpty()) { "—" } else { value })
-            .fontSize(theme.fontBody).wrap()
-        Spacer()
+        if (isMobileLayout()) {
+            // 手机：值必须吃满剩余宽度才能折行；用 `Spacer()` 顶在右边时，
+            // 长值（作者名一串）会按单行测量、直接越过卡片右缘。
+            Label(if (value.isEmpty()) { "—" } else { value })
+                .fontSize(theme.fontBody).wrap().flex()
+        } else {
+            Label(if (value.isEmpty()) { "—" } else { value })
+                .fontSize(theme.fontBody).wrap()
+            Spacer()
+        }
     }.hug().fillWidth()
 }
 

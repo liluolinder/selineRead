@@ -994,6 +994,14 @@ public class AppState {
     public let detailFormatIndex = State<Int64>(0)
     /** 详情页分段：0 书籍信息 / 1 书籍评论 / 2 相关书籍。 */
     public let detailSection = State<Int64>(0)
+    /**
+     * 手机详情页分段：0=书籍信息 / 1=简介 / 2=书籍评论 / 3=相关书籍。
+     *
+     * 桌面上「简介」是右上角独立卡，手机放不下两栏，所以并进分段切换
+     *（用户要求）。用独立 state 是为了不改桌面 `detailSection`（0/1/2）的语义 ——
+     * 探针 `SELINE_READ_DETAIL_SECTION` 和详情历史快照都依赖它。
+     */
+    public let detailMobileSection = State<Int64>(0)
     /** 书籍信息（两列展示）。 */
     public let detailYear = State<String>("")
     public let detailPublisher = State<String>("")
@@ -2592,6 +2600,7 @@ public class AppState {
         detailDescription.value = ""
         detailFormats.value = ArrayList<BookFormat>()
         detailSection.value = 0
+        detailMobileSection.value = 0
         detailRelated.value = ArrayList<BookCell>()
         detailRelatedError.value = ""
         detailRelatedLoaded = false
@@ -2707,6 +2716,32 @@ public class AppState {
             return
         }
         detailFormats.value = formats
+    }
+
+    /** 验收用：延迟切手机详情页分段（避开 openBook 的重置）。 */
+    @When[debug]
+    public func postMobileDetailSectionForTest(index: Int64): Unit {
+        let _ = spawn {=>
+            sleep(3000 * Duration.millisecond)
+            postToUi({=>
+                selectDetailMobileSection(index)
+                writeDebugLog("mobile detail section -> ${detailMobileSection.value}")
+            })
+        }
+    }
+
+    /** 手机详情页分段切换：简介无需加载，评论/相关第一次点开才请求。 */
+    public func selectDetailMobileSection(index: Int64): Unit {
+        if (index < 0 || index > 3 || index == detailMobileSection.value) {
+            return
+        }
+        detailMobileSection.value = index
+        if (index == 2) {
+            ensureCommentsLoaded()
+        }
+        if (index == 3) {
+            ensureRelatedLoaded()
+        }
     }
 
     /** 详情页分段切换：评论/相关书籍第一次点开才加载。 */

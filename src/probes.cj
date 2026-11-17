@@ -266,6 +266,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             state.selectDetailSection(Int64.parse(detailSectionEnv))
             writeDebugLog("detail section -> ${state.detailSection.value}")
         }
+        // 验收：手机详情页分段（0 信息 / 1 简介 / 2 评论 / 3 相关）
+        // 延迟到详情数据加载完之后再切：`openBook` 会重置分段状态，
+        // 启动期立刻切会被覆盖回 0（实测）。
+        let mobileSectionEnv = getVariable("SELINE_READ_MOBILE_DETAIL_SECTION") ?? ""
+        if (!mobileSectionEnv.isEmpty()) {
+            state.postMobileDetailSectionForTest(Int64.parse(mobileSectionEnv))
+        }
         if (!options.downloadTarget.isEmpty()) {
             let parts = options.downloadTarget.split("|")
             if (parts.size >= 2) {
