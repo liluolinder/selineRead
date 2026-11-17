@@ -135,7 +135,7 @@ class SkeletonBooklistCard <: Widget {
 
 /** 书单网格骨架。 */
 func booklistSkeletonGrid(count!: Int64 = 6): Unit {
-    AdaptiveGrid(320.0, minColumns: 2, maxColumns: 3) {
+    AdaptiveGrid(320.0, minColumns: mobileAwareColumns(2, 1), maxColumns: 3) {
         var index: Int64 = 0
         while (index < count) {
             SkeletonBooklistCard()

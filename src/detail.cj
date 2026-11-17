@@ -30,7 +30,7 @@ let DETAIL_DESC_H: Float32 = 218.0
 func detailPage(state: AppState): Unit {
     VStack(spacing: vp(0.0)) {
         detailToolRow(state)
-        pageScrollView(scrollState: state.detailScroll) {
+        pageScrollView(scrollState: state.detailScroll, mobileBottomInset: false) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 if (!state.detailError.value.isEmpty()) {
                     state.toastIfChanged(state.detailError.value)
@@ -191,7 +191,10 @@ func mobileDescriptionSection(state: AppState): Unit {
             Label("暂无简介").fontSize(theme.fontBody).muted()
             ()
         } else {
-            DescriptionScroll(state, MOBILE_DETAIL_DESC_H)
+            // 手机不嵌内部滚动条：整段简介直接在校验里排版完（页面自己滚），
+            // 用户明确要求"简介不需要用滚动条，直接渲染完"。
+            Label(state.detailDescription.value)
+                .fontSize(theme.fontBody).wrap().fillWidth()
             ()
         }
     }.padding(DETAIL_CARD_PAD)
@@ -246,16 +249,10 @@ func detailInfoRow(label: String, value: String): Unit {
     let theme = selineTheme()
     HStack(spacing: vp(SELINE_SPACE_SM)) {
         Label(label).fontSize(theme.fontCaption).muted().width(72.0)
-        if (isMobileLayout()) {
-            // 手机：值必须吃满剩余宽度才能折行；用 `Spacer()` 顶在右边时，
-            // 长值（作者名一串）会按单行测量、直接越过卡片右缘。
-            Label(if (value.isEmpty()) { "—" } else { value })
-                .fontSize(theme.fontBody).wrap().flex()
-        } else {
-            Label(if (value.isEmpty()) { "—" } else { value })
-                .fontSize(theme.fontBody).wrap()
-            Spacer()
-        }
+        // 值必须吃满剩余宽度才能折行：用 `Spacer()` 顶在右边时，长值
+        //（作者名一串）会按**单行**测量、直接越过卡片右缘。桌面窄列也会这样。
+        Label(if (value.isEmpty()) { "—" } else { value })
+            .fontSize(theme.fontBody).wrap().flex()
     }.hug().fillWidth()
 }
 

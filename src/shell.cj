@@ -140,8 +140,12 @@ func mobileShell(state: AppState): Unit {
             }.alignment(Alignment.TopLeading).fillWidth().flex()
         }.fillWidth().fillHeight()
     }.fillWidth().fillHeight()
-    // 底部胶囊：**浮在内容区之上**，不占内容区高度（内容区一直铺到窗口底边）
-    mobileTabFloat(state)
+    // 底部胶囊：**浮在内容区之上**，不占内容区高度（内容区一直铺到窗口底边）。
+    // 二级页面（书籍详情 / 书单详情）不显示：它们自己带「返回」入口，
+    // 底部再压一条页签会挡住正文。
+    if (!state.detailOpen.value && !state.booklistOpen.value) {
+        mobileTabFloat(state)
+    }
 }
 
 /**

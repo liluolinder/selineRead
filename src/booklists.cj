@@ -37,7 +37,7 @@ func booklistsPage(state: AppState): Unit {
                     if (failed) {
                         state.toastIfChanged(state.booklistsError.value)
                     }
-                    AdaptiveGrid(BOOKLIST_CELL_W, minColumns: 2, maxColumns: 5) {
+                    AdaptiveGrid(BOOKLIST_CELL_W, minColumns: mobileAwareColumns(2, 1), maxColumns: 5) {
                         for (cell in cells) {
                             BooklistCard(state, cell)
                         }

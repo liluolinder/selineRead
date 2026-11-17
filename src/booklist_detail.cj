@@ -21,7 +21,7 @@ func booklistDetailPage(state: AppState): Unit {
                 kind: SelineButtonKind.Ghost, compact: true)
             Spacer()
         }.hug().fillWidth().padding(PAGE_PAD, 12.0, PAGE_PAD, 4.0)
-        pageScrollView(scrollState: state.booklistDetailScroll) {
+        pageScrollView(scrollState: state.booklistDetailScroll, mobileBottomInset: false) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 if (failedOnEmpty) {
                     VStack(spacing: vp(0.0)) {

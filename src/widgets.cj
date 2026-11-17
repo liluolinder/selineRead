@@ -67,7 +67,10 @@ func appScrollOptions(): ScrollOptions {
  *
  * `scrollState` 传入外部 State 时，滚动位置在切页（进详情再返回）后仍保留。
  */
-func pageScrollView(scrollState!: ?State<Float32> = None, body!: () -> Unit): ScrollView {
+// ⚠ 尾随闭包只绑定**最后一个**函数类型的命名参数，所以 `body` 必须放在最后：
+// 之前把 `mobileBottomInset` 排在它后面，所有调用点都报"缺少 body 实参"。
+func pageScrollView(scrollState!: ?State<Float32> = None,
+    mobileBottomInset!: Bool = true, body!: () -> Unit): ScrollView {
     // 手机视图里底部胶囊是**浮在内容上**的：滚动内容末尾多留一截，
     // 否则滚到底时最后一行会被胶囊永久遮住。
     // 条道在右侧、由 `Reserved` 布局从内容宽度里扣掉（见 `SCROLLBAR_LANE`）。
@@ -76,7 +79,8 @@ func pageScrollView(scrollState!: ?State<Float32> = None, body!: () -> Unit): Sc
         VStack(spacing: vp(0.0)) {
             VStack(spacing: vp(0.0)) {
                 body()
-                if (isMobileLayout()) {
+                // 只有"有底部胶囊"的一级页面才需要这段留白（二级页面不显示胶囊）
+                if (isMobileLayout() && mobileBottomInset) {
                     ZStack { }.fillWidth().height(MOBILE_TAB_BAR_SPACE)
                 }
             }.fillWidth()
