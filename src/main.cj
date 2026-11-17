@@ -224,7 +224,7 @@ main(args: Array<String>): Int64 {
     }
     writeDebugLog("bootstrap: local done")
     if (options.initialTab > 0) {
-        state.tab.value = options.initialTab
+        state.setRootTab(options.initialTab)
     }
     writeDebugLog("startup: popular=${state.popular.value.size} tab=${state.tab.value}")
 

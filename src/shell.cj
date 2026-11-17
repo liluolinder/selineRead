@@ -399,42 +399,53 @@ func titleBar(state: AppState): Unit {
 
 
 /** 按当前状态分派页面：详情页（二级）优先于一级页签。 */
+/** 上一次渲染的路由（只在变化时打日志，避免每帧刷屏）。 */
+private var lastNavDescribe: String = ""
+
 func pageFor(state: AppState): Unit {
-    if (state.detailOpen.value) {
-        detailPage(state)
-        return
-    }
-    if (state.booklistOpen.value) {
-        booklistDetailPage(state)
-        return
-    }
-    // 用 if 而不是 `match` + 常量：`case 常量名` 在这里是绑定模式，会匹配一切。
-    let tab = state.tab.value
-    if (tab == TAB_FAVORITES) {
-        favoritesPage(state)
-        return
-    }
-    if (tab == TAB_BOOKLISTS) {
-        booklistsPage(state)
-        return
-    }
-    if (tab == TAB_DOWNLOADS) {
-        downloadsPage(state)
-        return
-    }
-    if (tab == TAB_SETTINGS) {
-        settingsPage(state)
-        return
-    }
-    if (tab == TAB_ACCOUNT) {
-        accountPage(state)
-        return
-    }
-    // 搜索不再是独立页签：提交搜索后结果就显示在「热门」页签里
-    if (!state.lastKeyword.value.isEmpty()) {
-        searchPage(state)
-    } else {
-        homePage(state)
+    // 页面 = 当前路由的函数（立即模式）。一级页签是栈底，详情类二级页压在上面；
+    // 导航状态只来自 `nav`，旧的 detailOpen/booklistOpen 只是镜像。
+    SelineNavigationPage(state.nav) {route =>
+        let describe = route.describe()
+        if (describe != lastNavDescribe) {
+            lastNavDescribe = describe
+            writeDebugLog("NAV ${describe} depth=${state.nav.depth()}")
+        }
+        let name = route.name
+        if (name == ROUTE_DETAIL) {
+            detailPage(state)
+            return
+        }
+        if (name == ROUTE_BOOKLIST_DETAIL) {
+            booklistDetailPage(state)
+            return
+        }
+        if (name == ROUTE_FAVORITES) {
+            favoritesPage(state)
+            return
+        }
+        if (name == ROUTE_BOOKLISTS) {
+            booklistsPage(state)
+            return
+        }
+        if (name == ROUTE_DOWNLOADS) {
+            downloadsPage(state)
+            return
+        }
+        if (name == ROUTE_SETTINGS) {
+            settingsPage(state)
+            return
+        }
+        if (name == ROUTE_ACCOUNT) {
+            accountPage(state)
+            return
+        }
+        // ROUTE_HOME：搜索态优先显示搜索结果
+        if (!state.lastKeyword.value.isEmpty()) {
+            searchPage(state)
+        } else {
+            homePage(state)
+        }
     }
 }
 /**

@@ -28,7 +28,26 @@ import zlibraryAPI4CJ.booklist.*
 import zlibraryAPI4CJ.comment.*
 import zlibraryAPI4CJ.core.*
 import stdx.log.LogLevel
+
 import selineDownload.*
+
+/* ---------------------------------------------------------------- 路由名 */
+
+/*
+ * 页面路由名：一级页签 + 二级页。
+ *
+ * `SelineNavigator` 只认字符串名，应用侧用这些常量比较，避免各处手写字符串
+ * 拼错（拼错会静默落到首页，很难查）。
+ */
+let ROUTE_HOME = "home"
+let ROUTE_FAVORITES = "favorites"
+let ROUTE_BOOKLISTS = "booklists"
+let ROUTE_DOWNLOADS = "downloads"
+let ROUTE_SETTINGS = "settings"
+let ROUTE_ACCOUNT = "account"
+let ROUTE_DETAIL = "detail"
+let ROUTE_BOOKLIST_DETAIL = "booklistDetail"
+
 
 /** toast 语义：决定图标与颜色。 */
 public enum ToastKind {
@@ -886,6 +905,14 @@ func shortDownloadError(message: String): String {
 
 public class AppState {
     /** 当前一级页签：0 热门 / 1 搜索 / 2 下载 / 3 设置。 */
+    /**
+     * 页面导航（`seline_ui` 的通用路由栈）。
+     *
+     * 一级页签 = 栈底，详情/书单详情 = 压栈的二级页；`pageFor` 只按
+     * `nav.current()` 分派。旧的 `detailOpen` / `booklistOpen` 保留为**镜像**：
+     * 给"手机上要不要显示底部胶囊"这类非导航判断用（见 `setRootTab`）。
+     */
+    public let nav = SelineNavigator(SelineRoute(ROUTE_HOME))
     public let tab = State<Int64>(0)
     /** 标题栏搜索框内容。 */
     public let searchText = State<String>("")
@@ -1168,6 +1195,7 @@ public class AppState {
         detailGeneration += 1
         detailOpen.value = false
         detailHistory.clear()
+        nav.resetTo(SelineRoute(rootRouteName(tab.value)))
         quotaKnown.value = false
         quotaToday.value = 0
         quotaLimit.value = 0
@@ -1656,6 +1684,70 @@ public class AppState {
         searchLoadingMore.value = false
     }
 
+    /** 一级页签下标 → 根路由名。 */
+    public func rootRouteName(index: Int64): String {
+        if (index == TAB_HOME) {
+            return ROUTE_HOME
+        }
+        if (index == TAB_FAVORITES) {
+            return ROUTE_FAVORITES
+        }
+        if (index == TAB_BOOKLISTS) {
+            return ROUTE_BOOKLISTS
+        }
+        if (index == TAB_DOWNLOADS) {
+            return ROUTE_DOWNLOADS
+        }
+        if (index == TAB_SETTINGS) {
+            return ROUTE_SETTINGS
+        }
+        if (index == TAB_ACCOUNT) {
+            return ROUTE_ACCOUNT
+        }
+        ROUTE_HOME
+    }
+
+    /**
+     * 统一改一级页签：同步导航栈根 + 归位旧 bool 镜像。
+     *
+     * 所有"切一级页签"的路径（侧栏、手机胶囊、搜索提交、站点切换）都走这里，
+     * 保证导航栈和旧状态不会各说各话。
+     */
+    public func setRootTab(index: Int64): Unit {
+        tab.value = index
+        detailOpen.value = false
+        booklistOpen.value = false
+        nav.resetTo(SelineRoute(rootRouteName(index)))
+    }
+
+    /** 打开详情页：压栈 + 镜像。 */
+    private func pushDetailRoute(id: Int64): Unit {
+        nav.push(SelineRoute(ROUTE_DETAIL).withArg("id", "${id}"))
+        detailOpen.value = true
+    }
+
+    /** 关闭详情页：出栈；历史回退时栈顶仍是 detail，镜像保持 true。 */
+    private func popDetailRoute(): Unit {
+        if (nav.canGoBack() && nav.current().name == ROUTE_DETAIL) {
+            let _ = nav.pop()
+        }
+        detailOpen.value = nav.current().name == ROUTE_DETAIL
+    }
+
+    /** 打开书单详情：压栈 + 镜像。 */
+    private func pushBooklistDetailRoute(id: Int64) {
+        nav.push(SelineRoute(ROUTE_BOOKLIST_DETAIL).withArg("id", "${id}"))
+        booklistOpen.value = true
+    }
+
+    /** 关闭书单详情：出栈 + 镜像。 */
+    private func popBooklistDetailRoute(): Unit {
+        if (nav.canGoBack() && nav.current().name == ROUTE_BOOKLIST_DETAIL) {
+            let _ = nav.pop()
+        }
+        booklistOpen.value = nav.current().name == ROUTE_BOOKLIST_DETAIL
+    }
+
     /** 侧栏导航：切一级页签，并退出详情页。 */
     public func tabSelectFromRail(index: Int64): Unit {
         writeDebugLog("rail tab -> ${index}")
@@ -1668,7 +1760,7 @@ public class AppState {
             searchGeneration += 1
             resetSearchState()
         }
-        tab.value = index
+        setRootTab(index)
     }
 
     /**
@@ -2063,7 +2155,7 @@ public class AppState {
         searchGeneration += 1
         if (keyword.isEmpty()) {
             resetSearchState()
-            tab.value = TAB_HOME
+            setRootTab(TAB_HOME)
             return
         }
         let generation = searchGeneration
@@ -2074,9 +2166,7 @@ public class AppState {
                 return
         }
         // 搜索不再是独立页签：结果显示在「热门」页签里
-        detailOpen.value = false
-        booklistOpen.value = false
-        tab.value = TAB_HOME
+        setRootTab(TAB_HOME)
         lastKeyword.value = keyword
         results.value = ArrayList<BookCell>()
         searchPage = 1
@@ -2208,7 +2298,7 @@ public class AppState {
         if (!lastKeyword.value.isEmpty()) {
             searchGeneration += 1
             resetSearchState()
-            tab.value = TAB_HOME
+            setRootTab(TAB_HOME)
         }
     }
 
@@ -2312,6 +2402,7 @@ public class AppState {
         let site = "zh.eva101.ru"
         detailOpen.value = false
         booklistOpen.value = false
+        nav.resetTo(SelineRoute(rootRouteName(tab.value)))
         // 首页 / 搜索
         error.value = "加载热门失败：站点 ${site} 返回 503 Service Unavailable，可能是站方维护或网络被阻断"
         loading.value = false
@@ -2328,7 +2419,7 @@ public class AppState {
         booklists.value = ArrayList<BooklistCell>()
         // 书单详情（只在 mode=booklist 时打开，否则会盖住别的页面）
         if (mode == "booklist") {
-        booklistOpen.value = true
+        pushBooklistDetailRoute(424242)
         }
         if (mode == "booklist") {
         booklistId.value = 424242
@@ -2341,7 +2432,7 @@ public class AppState {
         }
         // 详情（只在 mode=detail 时打开）
         if (mode == "detail") {
-        detailOpen.value = true
+        pushDetailRoute(24126585)
         detailId.value = 24126585
         detailHash.value = "217fd6"
         detailTitle.value = "毛泽东选集(1-7卷)"
@@ -2363,9 +2454,7 @@ public class AppState {
     /** 验收用（离线可跑）：造一批假搜索结果，用来截图确认「加载更多」页脚渲染。 */
     @When[debug]
     public func forceFakeSearchForShot(): Unit {
-        lastKeyword.value = "fake"
-        tab.value = TAB_HOME
-        detailOpen.value = false
+        setRootTab(TAB_HOME)
         loading.value = false
         let cells = ArrayList<BookCell>()
         for (index in 0..20) {
@@ -2579,7 +2668,7 @@ public class AppState {
             detailHistory.add(DetailSnapshot(this))
         }
         detailScroll.value = 0.0
-        detailOpen.value = true
+        pushDetailRoute(cell.id)
         detailTitle.value = cell.title
         detailAuthor.value = cell.author
         detailMeta.value = cell.meta
@@ -2946,7 +3035,7 @@ public class AppState {
     /** 验收用：切到收藏页，等收藏加载完后打开第 index 本。 */
     @When[debug]
     public func openFavoriteForTest(index: Int64): Unit {
-        tab.value = TAB_FAVORITES
+        setRootTab(TAB_FAVORITES)
         let _ = spawn {=>
             var tries: Int64 = 0
             while (tries < 200) {
@@ -2969,9 +3058,10 @@ public class AppState {
             let previous = detailHistory[detailHistory.size - 1]
             detailHistory.remove(at: detailHistory.size - 1)
             restoreDetail(previous)
+            let _ = nav.pop()
             return
         }
-        detailOpen.value = false
+        popDetailRoute()
     }
 
     /** 恢复上一本详情（不重新请求；评论按需重新加载）。 */
@@ -3119,7 +3209,7 @@ public class AppState {
     /** 打开一份书单（二级页面）。 */
     public func openBooklist(cell: BooklistCell): Unit {
         booklistGeneration += 1
-        booklistOpen.value = true
+        pushBooklistDetailRoute(cell.id)
         booklistId.value = cell.id
         booklistTitle.value = cell.title
         booklistAuthor.value = cell.author
@@ -3134,7 +3224,7 @@ public class AppState {
     /** 关闭书单详情。 */
     public func closeBooklist(): Unit {
         booklistGeneration += 1
-        booklistOpen.value = false
+        popBooklistDetailRoute()
     }
 
     /** 加载书单里的某一页书。 */
@@ -3632,6 +3722,7 @@ public class AppState {
         booklistGeneration += 1
         booklistOpen.value = false
         detailHistory.clear()
+        nav.resetTo(SelineRoute(rootRouteName(tab.value)))
         downloadMenuOpen.value = false
 
         // 首页立刻重拉（它没有构建期懒加载）
