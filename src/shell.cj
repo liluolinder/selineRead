@@ -409,7 +409,7 @@ func pageFor(state: AppState): Unit {
         let describe = route.describe()
         if (describe != lastNavDescribe) {
             lastNavDescribe = describe
-            writeDebugLog("NAV ${describe} depth=${state.nav.depth()}")
+            writeDebugLog("NAV ${describe} size=${state.nav.size()}")
         }
         let name = route.name
         if (name == ROUTE_DETAIL) {

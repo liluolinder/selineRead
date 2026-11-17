@@ -1195,7 +1195,7 @@ public class AppState {
         detailGeneration += 1
         detailOpen.value = false
         detailHistory.clear()
-        nav.resetTo(SelineRoute(rootRouteName(tab.value)))
+        nav.resetTo(rootRouteName(tab.value))
         quotaKnown.value = false
         quotaToday.value = 0
         quotaLimit.value = 0
@@ -1717,12 +1717,15 @@ public class AppState {
         tab.value = index
         detailOpen.value = false
         booklistOpen.value = false
-        nav.resetTo(SelineRoute(rootRouteName(index)))
+        nav.resetTo(rootRouteName(index))
     }
 
     /** 打开详情页：压栈 + 镜像。 */
     private func pushDetailRoute(id: Int64): Unit {
-        nav.push(SelineRoute(ROUTE_DETAIL).withArg("id", "${id}"))
+        // HarmonyOS 式写法：push(页面名称, param)；多个参数用 HashMap
+        let args = HashMap<String, String>()
+        args["id"] = "${id}"
+        nav.push(ROUTE_DETAIL, args)
         detailOpen.value = true
     }
 
@@ -1736,7 +1739,9 @@ public class AppState {
 
     /** 打开书单详情：压栈 + 镜像。 */
     private func pushBooklistDetailRoute(id: Int64) {
-        nav.push(SelineRoute(ROUTE_BOOKLIST_DETAIL).withArg("id", "${id}"))
+        let args = HashMap<String, String>()
+        args["id"] = "${id}"
+        nav.push(ROUTE_BOOKLIST_DETAIL, args)
         booklistOpen.value = true
     }
 
