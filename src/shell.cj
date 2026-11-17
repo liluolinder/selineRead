@@ -80,8 +80,10 @@ func appShell(state: AppState): Unit {
     if (state.loginDialogOpen.value) {
         loginDialogPanel(state)
     }
-    // 底部右侧 toast：所有"横幅式"报错都走这里
-    ErrorToastOverlay(state)
+    // 底部右侧 toast：所有"横幅式"报错都走这里（几何由 seline_ui 统一处理：
+    // 手机上会收窄到视口内、并抬到底部胶囊上方）
+    SelineToastOverlay(state.toastText.value, state.toastSpring,
+        severity: readToastSeverity(state.toastKind.value))
     if (state.downloadMenuOpen.value || state.downloadMenuClosing.value) {
         SelineContextMenuOverlay(state.downloadMenuItems(),
             state.downloadMenuX(), state.downloadMenuY(),
@@ -501,96 +503,18 @@ class ThemeSyncProbe <: Widget {
     }
 }
 /**
- * 右下角错误 toast。
+ * 应用层的 Toast 语义 → `seline_ui` 的语义色。
  *
- * 之前错误是页面里的一条横幅（红字条），现在统一改成"浮在右下角的提示"：
- * 从底部滑入 + 淡入，3.2 秒后自动消失；不打断操作（`handle` 永远返回 false）。
+ * 之前每个应用都自己画一份 toast（read 里就是 `ErrorToastOverlay`），几何逻辑
+ * 复制了两份、手机视图两边一起算错。现在只保留 `SelineToastOverlay` 一份，
+ * 应用只负责把 `ToastKind` 映射成 severity。
  */
-class ErrorToastOverlay <: Widget {
-    private let state: AppState
-    private var frame = Rect.zero()
-
-    init(state: AppState) {
-        this.state = state
-        emit(this)
-    }
-
-    public func isFlexible(): Bool {
-        true
-    }
-
-    public func measure(_: UiContext, available: Size): Size {
-        Size(available.w, available.h)
-    }
-
-    public func layout(ctx: UiContext, rect: Rect): Unit {
-        frame = rect
-        // 用视口逻辑尺寸（= 整个窗口），不用 rect：ZStack 在测量阶段可能给它
-        // 一个更小的临时高度（例如扣掉标题栏的 768），按矩形算会误判边缘。
-        resizeWindowWidth = ctx.viewportWidth
-        resizeWindowHeight = ctx.viewportHeight
-        resizeDisplayScale = if (ctx.displayScale > Float32(0.1)) { ctx.displayScale } else { Float32(1.0) }
-    }
-
-    public func draw(ctx: UiContext): Unit {
-        let text = state.toastText.value
-        let target: Float32 = if (text.isEmpty()) { 0.0 } else { 1.0 }
-        let progress = state.toastSpring.animate(ctx, target: target)
-        if (text.isEmpty() && progress < 0.02) {
-            return
-        }
-        let theme = selineTheme()
-        let palette = theme.palette
-        let viewportW = ctx.viewportWidth
-        let viewportH = ctx.viewportHeight
-        let margin: Float32 = 18.0
-        let maxWidth: Float32 = 380.0
-        let lines = wrapTextByWidth(ctx, text, maxWidth - 52.0, theme.fontLabel, theme.fontFamily)
-        let lineHeight: Float32 = theme.fontLabel + 5.0
-        let textHeight: Float32 = lineHeight * Float32(lines.size)
-        let boxH: Float32 = textHeight + 24.0
-        let boxW: Float32 = maxWidth
-        let alpha = clamp01(progress)
-        let one: Float32 = 1.0
-        let offset: Float32 = (one - alpha) * 16.0
-        let box = Rect(viewportW - margin - boxW, viewportH - margin - boxH + offset, boxW, boxH)
-        let a = Int64(Float64(alpha) * 255.0)
-        paintCard(ctx.renderer, box, palette.surfaceRaised.withAlpha(a), 12.0,
-            border: palette.borderStrong.withAlpha(a),
-            shadow: palette.shadow.withAlpha(Int64(Float32(palette.shadow.a) * alpha)),
-            shadowSpread: 16.0, shadowOffsetY: 3.0)
-        // 图标/颜色跟随 toast 语义：成功=绿勾，错误=红叹号，信息=蓝叹号
-        let kind = state.toastKind.value
-        let glyph = match (kind) {
-            case ToastKind.Success => "check"
-            case _ => "warn"
-        }
-        let tone = match (kind) {
-            case ToastKind.Success => palette.success
-            case ToastKind.Error => palette.danger
-            case ToastKind.Info => palette.info
-        }
-        drawGlyph(ctx.renderer, glyph,
-            Rect(box.x + 14.0, box.y + (box.h - 16.0) * 0.5, 16.0, 16.0),
-            tone.withAlpha(a), 1.0)
-        var y = box.y + 12.0
-        for (line in lines) {
-            paintText(ctx.renderer, line,
-                Rect(box.x + 40.0, y, box.w - 52.0, lineHeight),
-                palette.text.withAlpha(a), theme.fontLabel, family: theme.fontFamily)
-            y += lineHeight
-        }
-        if (progress > 0.0 && progress < 1.0) {
-            ctx.requestFrame()
-        }
-    }
-
-    public func handle(_: UiContext, _: UiEvent): Bool {
-        false
-    }
-
-    public func acceptsStretch(_: Axis): Bool {
-        false
+func readToastSeverity(kind: ToastKind): SelineToastSeverity {
+    // ToastKind 没有派生 Equatable，不能直接 ==，用模式匹配（枚举构造器是编译期模式）。
+    match (kind) {
+        case ToastKind.Success => return SelineToastSeverity.Success
+        case ToastKind.Error => return SelineToastSeverity.Error
+        case _ => return SelineToastSeverity.Info
     }
 }
 /**
