@@ -23,6 +23,11 @@ let SETTINGS_TABS: Array<SelineRailItem> = [
 let SETTINGS_CONTENT_W: Float32 = 760.0
 
 func settingsPage(state: AppState): Unit {
+    // 手机视图没有横向空间放左侧图标列：页签改成顶部横排（见 mobileSettingsPage）。
+    if (isMobileLayout()) {
+        mobileSettingsPage(state)
+        return
+    }
     VStack(spacing: vp(0.0)) {
         pageHeader("设置", "外观、下载与网络", {=> ()})
         HStack(spacing: vp(SELINE_SPACE_LG)) {
@@ -38,13 +43,7 @@ func settingsPage(state: AppState): Unit {
                 HStack(spacing: vp(0.0)) {
                     Spacer()
                     VStack(spacing: vp(SELINE_SPACE_LG)) {
-                        if (state.settingsTab.value == 0) {
-                            displaySettings(state)
-                        } else if (state.settingsTab.value == 1) {
-                            downloadSettings(state)
-                        } else {
-                            networkSettings(state)
-                        }
+                        settingsSectionContent(state)
                     }.hug().width(SETTINGS_CONTENT_W)
                     Spacer()
                 }.hug().fillWidth()
@@ -54,6 +53,39 @@ func settingsPage(state: AppState): Unit {
         }.hug().fillWidth().fillHeight()
             .padding(PAGE_PAD, 0.0, 8.0, 0.0)
     }.fillWidth().fillHeight()
+}
+
+/**
+ * 手机视图的设置页：左侧竖排图标页签改成**顶部横排分段按钮**。
+ *
+ * 竖排图标列只有 56 宽，手机上会把设置内容挤成一条；横排分段与详情页的手机
+ * 分段是同一个控件（`SelineSegmented`），交互一致。
+ */
+func mobileSettingsPage(state: AppState): Unit {
+    VStack(spacing: vp(0.0)) {
+        pageHeader("设置", "外观、下载与网络", {=> ()})
+        SelineSegmented(["显示设置", "下载设置", "网络设置"],
+            state.settingsTab.value,
+            {index => state.selectSettingsTab(index)},
+            stretch: true, minSegment: 60.0).fillWidth()
+            .padding(vp(PAGE_PAD), vp(0.0), vp(PAGE_PAD), vp(SELINE_SPACE_MD))
+        pageScrollView(scrollState: state.settingsScroll) {
+            VStack(spacing: vp(SELINE_SPACE_LG)) {
+                settingsSectionContent(state)
+            }.fillWidth().padding(PAGE_PAD, SELINE_SPACE_SM, PAGE_PAD, 40.0)
+        }.fillWidth().flex()
+    }.fillWidth().fillHeight()
+}
+
+/** 当前选中的设置分区内容（桌面侧栏 / 手机分段共用）。 */
+func settingsSectionContent(state: AppState): Unit {
+    if (state.settingsTab.value == 0) {
+        displaySettings(state)
+    } else if (state.settingsTab.value == 1) {
+        downloadSettings(state)
+    } else {
+        networkSettings(state)
+    }
 }
 
 /** 设置页分区卡片：图标方块 + 标题 + 右侧提示 + 内容。 */
@@ -564,6 +596,16 @@ func networkSettings(state: AppState): Unit {
 }
 /* -------------------------------------------------- 下载管理器页 */
 
+/** 下载页悬浮按钮的底部避让：手机视图要把按钮抬到胶囊上方（否则被盖住、点不到）。 */
+func downloadFabInset(): Float32 {
+    if (isMobileLayout()) {
+        // 胶囊高 56 + 离底边 14；FAB 自身有 20 内边距，再留 10 间隙。
+        SELINE_MOBILE_TAB_BAR_HEIGHT + SELINE_MOBILE_TAB_BAR_GAP - 10.0
+    } else {
+        0.0
+    }
+}
+
 func downloadsPage(state: AppState): Unit {
     // 下载页不要页头（标题 / 路径 / 清空已结束 三个都去掉）：侧栏「下载」已经表明页面，
     // 列表直接从顶部开始；右下角放一个圆形悬浮按钮打开下载文件夹。
@@ -576,8 +618,9 @@ func downloadsPage(state: AppState): Unit {
                     "打开一本书 → 详情页点「下载」（需要先在「账号」页登录）")
                 Spacer()
             }.fillWidth().fillHeight()
-            SelineFab("folder-open", {=> selineOpenFolder(state.downloadDir.value)})
+            downloadFolderFab(state)
         }.alignment(Alignment.BottomTrailing).fillWidth().fillHeight()
+            .padding(vp(0.0), vp(0.0), vp(0.0), vp(downloadFabInset()))
     } else {
         ZStack {
             pageScrollView(scrollState: state.downloadsScroll) {
@@ -587,9 +630,20 @@ func downloadsPage(state: AppState): Unit {
                     }
                 }.padding(PAGE_PAD, 16.0, PAGE_PAD, 32.0)
             }.fillWidth().fillHeight()
-            SelineFab("folder-open", {=> selineOpenFolder(state.downloadDir.value)})
+            downloadFolderFab(state)
         }.alignment(Alignment.BottomTrailing).fillWidth().fillHeight()
+            .padding(vp(0.0), vp(0.0), vp(0.0), vp(downloadFabInset()))
     }
+}
+
+/**
+ * 右下角「打开下载文件夹」按钮。
+ *
+ * 手机视图的底部悬浮胶囊会盖住原来的右下角（胶囊几乎占满宽度），所以用
+ * `downloadFabInset()` 把按钮抬到胶囊上方。
+ */
+func downloadFolderFab(state: AppState): Unit {
+    SelineFab("folder-open", {=> selineOpenFolder(state.downloadDir.value)})
 }
 
 /** 一条下载记录：标题 + 进度条 + 状态/速度 + 停止。 */
