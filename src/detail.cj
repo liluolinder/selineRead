@@ -135,6 +135,18 @@ func mobileDetailHero(state: AppState): Unit {
     // 竖排：封面居中在上，书名/作者/元信息在下。
     // 横排（封面 + 文字并排）在 390 宽下文字列只有 200 出头，长书名会折成
     // 五六行、把卡片撑破（实测文字溢出到卡片外）。
+    // 文字宽度按视口算死，而不是靠 fillWidth 让布局去约束。
+    //
+    // 为什么：只写 `fillWidth() + wrap()` 时，居中 VStack 的第一遍测量可能拿到
+    // 未约束宽度 → 量成"一行高"，实际绘制却折成两三行，多出来的行就溢到下面的
+    // 分段按钮底下（用户截图：书名被「信息/简介」那一排压住）。显式宽度后
+    // 测量高度 = 绘制高度，长标题也不会和下一块重叠。
+    let rawTextWidth = SELINE_WINDOW.width - 2.0 * PAGE_PAD - 2.0 * DETAIL_CARD_PAD
+    let textWidth: Float32 = if (rawTextWidth < 160.0) {
+        160.0
+    } else {
+        rawTextWidth
+    }
     VStack(spacing: vp(SELINE_SPACE_SM)) {
         HStack(spacing: vp(0.0)) {
             Spacer()
@@ -143,15 +155,15 @@ func mobileDetailHero(state: AppState): Unit {
         }.hug().fillWidth()
         // 封面居中，书名/作者/元信息也跟着居中（用户反馈"书名不居中"）
         Label(state.detailTitle.value).fontSize(theme.fontHeading).bold().wrap()
-            .textAlign(TextAlign.Center).fillWidth()
+            .textAlign(TextAlign.Center).width(textWidth)
         Label(if (state.detailAuthor.value.isEmpty()) {
             "未知作者"
         } else {
             state.detailAuthor.value
         }).fontSize(theme.fontBody).muted().wrap()
-            .textAlign(TextAlign.Center).fillWidth()
+            .textAlign(TextAlign.Center).width(textWidth)
         Label(state.detailMeta.value).fontSize(theme.fontCaption).muted().wrap()
-            .textAlign(TextAlign.Center).fillWidth()
+            .textAlign(TextAlign.Center).width(textWidth)
     }.crossAxisAlignment(CrossAxisAlignment.Center).padding(DETAIL_CARD_PAD)
         .background(theme.palette.surfaceRaised, vp(DETAIL_CARD_RADIUS))
         .fillWidth()
