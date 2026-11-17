@@ -912,7 +912,7 @@ public class AppState {
      * `nav.current()` 分派。旧的 `detailOpen` / `booklistOpen` 保留为**镜像**：
      * 给"手机上要不要显示底部胶囊"这类非导航判断用（见 `setRootTab`）。
      */
-    public let nav = SelineNavigator(SelineRoute(ROUTE_HOME))
+    public let nav = SelineNavigator(ROUTE_HOME)
     public let tab = State<Int64>(0)
     /** 标题栏搜索框内容。 */
     public let searchText = State<String>("")
@@ -2407,7 +2407,7 @@ public class AppState {
         let site = "zh.eva101.ru"
         detailOpen.value = false
         booklistOpen.value = false
-        nav.resetTo(SelineRoute(rootRouteName(tab.value)))
+        nav.resetTo(rootRouteName(tab.value))
         // 首页 / 搜索
         error.value = "加载热门失败：站点 ${site} 返回 503 Service Unavailable，可能是站方维护或网络被阻断"
         loading.value = false
@@ -3727,7 +3727,7 @@ public class AppState {
         booklistGeneration += 1
         booklistOpen.value = false
         detailHistory.clear()
-        nav.resetTo(SelineRoute(rootRouteName(tab.value)))
+        nav.resetTo(rootRouteName(tab.value))
         downloadMenuOpen.value = false
 
         // 首页立刻重拉（它没有构建期懒加载）
