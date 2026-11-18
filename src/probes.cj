@@ -332,6 +332,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    if ((getVariable("SELINE_READ_BOOKLIST_DETAIL") ?? "") == "1") {
+        // 验收：离线打开一份假书单详情（截「在网页打开」入口用）
+        state.seedBooklistDetailForTest()
+    }
     if ((getVariable("SELINE_READ_FAVORITES_SELECT") ?? "") == "1") {
         // 验收：收藏页多选模式（离线种子），并选中前两本
         state.seedFavoritesForTest()

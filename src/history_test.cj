@@ -912,3 +912,20 @@ func cancelSelectedFavoritesWithoutSelectionJustHints(): Unit {
     @Expect(state.favoriteBusy.value, false)
     @Expect(state.selectedFavoritesCount(), 0)
 }
+
+/* -------------------------------------------------- 书单网页地址 */
+
+@Test
+func booklistWebUrlHandlesRelativeAbsoluteAndFallback(): Unit {
+    let state = AppState(persist: false)
+    // 接口给的相对地址 → 拼站点前缀
+    let relative = state.booklistWebUrl("/booklist/36258/31302b/btss.html", 36258)
+    @Expect(relative.endsWith("/booklist/36258/31302b/btss.html"), true)
+    // 绝对地址原样返回
+    @Expect(state.booklistWebUrl("https://example.com/booklist/1", 1),
+        "https://example.com/booklist/1")
+    // 没有 link 时退回 /booklist/{id}
+    @Expect(state.booklistWebUrl("", 42).endsWith("/booklist/42"), true)
+    // id 也没有：空串（调用方提示"还没加载出来"）
+    @Expect(state.booklistWebUrl("", 0), "")
+}

@@ -20,6 +20,9 @@ func booklistDetailPage(state: AppState): Unit {
             SelineButton("返回书单", {=> state.closeBooklist()}, glyph: "home",
                 kind: SelineButtonKind.Ghost, compact: true)
             Spacer()
+            // 书单也有网页版：看评论/订阅要到网站上，这里给个直达入口
+            SelineButton("在网页打开", {=> state.openBooklistWebPage()}, glyph: "globe",
+                kind: SelineButtonKind.Ghost, compact: true)
         }.hug().fillWidth().padding(PAGE_PAD, 12.0, PAGE_PAD, 4.0)
         pageScrollView(scrollState: state.booklistDetailScroll, mobileBottomInset: false) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {

@@ -146,10 +146,12 @@ public class BooklistCell {
     public let viewsCount: Int64
     public let favoritesCount: Int64
     public let covers: ArrayList<String>
+    /** 书单网页版的相对地址（`/booklist/{id}/{hash}/{slug}.html`），用于「在网页打开」。 */
+    public let link: String
 
     public init(id: Int64, title: String, author: String, description: String,
         booksCount: Int64, viewsCount: Int64, favoritesCount: Int64,
-        covers: ArrayList<String>) {
+        covers: ArrayList<String>, link!: String = "") {
         this.id = id
         this.title = title
         this.author = author
@@ -158,6 +160,7 @@ public class BooklistCell {
         this.viewsCount = viewsCount
         this.favoritesCount = favoritesCount
         this.covers = covers
+        this.link = link
     }
 }
 
@@ -182,7 +185,7 @@ func booklistCells(page: BooklistPage, siteUrl: String): ArrayList<BooklistCell>
         }
         cells.add(BooklistCell(readlist.id, readlist.title, readlist.ownerName(page),
             readlist.description, readlist.booksCount, readlist.viewsCount,
-            readlist.favoritesCount, covers))
+            readlist.favoritesCount, covers, link: readlist.link))
     }
     cells
 }
@@ -1675,6 +1678,8 @@ public class AppState {
     public let booklistOpen = State<Bool>(false)
     public let booklistId = State<Int64>(0)
     public let booklistTitle = State<String>("")
+    /** 书单网页版相对地址（空串 = 只有 id，用 `/booklist/{id}` 兜底）。 */
+    public let booklistLink = State<String>("")
     public let booklistAuthor = State<String>("")
     public let booklistDescription = State<String>("")
     public let booklistBooks = State<ArrayList<BookCell>>(ArrayList<BookCell>())
@@ -3860,6 +3865,7 @@ public class AppState {
         pushBooklistDetailRoute(cell.id)
         booklistId.value = cell.id
         booklistTitle.value = cell.title
+        booklistLink.value = cell.link
         booklistAuthor.value = cell.author
         booklistDescription.value = cell.description
         booklistBooks.value = ArrayList<BookCell>()
@@ -3867,6 +3873,36 @@ public class AppState {
         booklistNextPage.value = 1
         booklistError.value = ""
         loadBooklistBooks(1)
+    }
+
+    /**
+     * 书单网页版 URL。
+     *
+     * `link` 是接口给的相对地址（`/booklist/{id}/{hash}/{slug}.html`）；老数据/假数据可能没有，
+     * 那就退回 `/booklist/{id}`（站点会自己跳转）。也兼容接口哪天返回绝对地址。
+     */
+    public func booklistWebUrl(link: String, id: Int64): String {
+        if (link.startsWith("http")) {
+            return link
+        }
+        if (!link.isEmpty()) {
+            return "${currentSite()}${link}"
+        }
+        if (id > 0) {
+            return "${currentSite()}/booklist/${id}"
+        }
+        ""
+    }
+
+    /** 在浏览器打开当前书单的网页版。 */
+    public func openBooklistWebPage(): Unit {
+        let url = booklistWebUrl(booklistLink.value, booklistId.value)
+        if (url.isEmpty()) {
+            showToastNow("书单还没加载出来")
+            return
+        }
+        selineOpenUrl(url)
+        writeDebugLog("booklist web page: ${url}")
     }
 
     /** 关闭书单详情。 */
@@ -5589,6 +5625,28 @@ public class AppState {
     }
 
     /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */
+    /** 验收用：直接用假数据打开一份书单详情（离线截图用，不发请求）。 */
+    @When[debug]
+    public func seedBooklistDetailForTest(): Unit {
+        let books = ArrayList<BookCell>()
+        for (index in 0..6) {
+            books.add(BookCell(Int64(7000 + index), "blhash${index}",
+                "书单里的书 ${index + 1}", "作者 ${index + 1}", "epub · 1.2 MB", ""))
+        }
+        booklistId.value = 36258
+        booklistTitle.value = "科幻小说精选"
+        booklistLink.value = "/booklist/36258/31302b/btss-recommendations.html"
+        booklistAuthor.value = "书单作者"
+        booklistDescription.value = "一份用来验收「在网页打开」的假书单。"
+        booklistTotal.value = 42
+        booklistBooks.value = books
+        booklistNextPage.value = 0
+        booklistError.value = ""
+        booklistLoading.value = false
+        pushBooklistDetailRoute(36258)
+        writeDebugLog("booklist detail seeded: books=${books.size} link=${booklistLink.value}")
+    }
+
     @When[debug]
     public func seedBooklistOrderForTest(order: String): Unit {
         booklistOrder.value = order

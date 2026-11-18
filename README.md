@@ -72,6 +72,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 网络设置「连接测试」：一键测当前站点是否可达（HEAD + 5s 超时） | 完成 |
 | 下载设置「同时下载数」：每站点并发 2/4/8/16 可调，落盘并即时生效 | 完成 |
 | 收藏页多选批量取消（全选/筛后全选/逐本切换，Esc 退出） | 完成 |
+| 书单详情「在网页打开」（用接口给的 `link`，缺省退回 `/booklist/{id}`） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -233,6 +234,7 @@ $env:SELINE_READ_SETTINGS_TAB="2"          # 设置页切到「网络设置」�
 $env:SELINE_READ_TEST_CONNECTION="1"       # 启动后自动跑一次连接测试（验证用）
 $env:SELINE_READ_DOWNLOAD_CONCURRENCY="4"  # 设置下载并发档位（会写 config.json，验证用）
 $env:SELINE_READ_FAVORITES_SELECT="1"      # 收藏页多选模式 + 选中前两本（截图用）
+$env:SELINE_READ_BOOKLIST_DETAIL="1"       # 离线打开假书单详情（截图用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -319,6 +321,17 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 书单详情「在网页打开」
+
+- 书单详情的页头条右侧加「在网页打开」：看评论、订阅、分享都在网页端更完整；
+- 地址优先用接口返回的 `link`（`/booklist/{id}/{hash}/{slug}.html`，
+  `BooklistCell.link` 一路带到 `booklistLink`）；没有 `link` 时退回 `/booklist/{id}`；
+- `booklistWebUrl(link, id)` 是纯函数（相对地址拼站点前缀、绝对地址原样返回、都没有返回空串，
+  由调用方提示"书单还没加载出来"），四种情况都有单测。
+
+实测（离线假数据 + `SELINE_READ_BOOKLIST_DETAIL=1`）：桌面 1280 / 手机 390 都能看到
+「返回书单 … 在网页打开」，书单副标题同时显示「42 本书 · 已加载 6/42」。
 
 ## 收藏批量取消（多选模式）
 
