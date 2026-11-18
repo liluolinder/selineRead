@@ -216,18 +216,21 @@ class PendingTextMeasure {
         this.error = error
     }
 
-    static func load(client: ZlibClient, page: Int64, searchQuery: String): BooklistsPayload {
+    static func load(client: ZlibClient, page: Int64, searchQuery: String,
+        order: String): BooklistsPayload {
         try {
-            BooklistsPayload(Some(BooklistApi.list(client, page: page,
+            BooklistsPayload(Some(BooklistApi.list(client, page: page, order: order,
                 searchQuery: searchQuery)), "")
         } catch (failure: ZlibError) {
             BooklistsPayload(Option<BooklistPage>.None, friendlyErrorMessage(failure))
         }
     }
 
-    static func loadMine(client: ZlibClient, page: Int64): BooklistsPayload {
+    static func loadMine(client: ZlibClient, page: Int64, searchQuery: String,
+        order: String): BooklistsPayload {
         try {
-            BooklistsPayload(Some(BooklistApi.my(client, page: page)), "")
+            BooklistsPayload(Some(BooklistApi.my(client, page: page, order: order,
+                searchQuery: searchQuery)), "")
         } catch (failure: ZlibError) {
             BooklistsPayload(Option<BooklistPage>.None, friendlyErrorMessage(failure))
         }
@@ -1285,6 +1288,8 @@ public class AppState {
     public let booklistsNextPage = State<Int64>(0)
     /** 是否看「我的书单」（需要登录）。 */
     public let booklistsMine = State<Bool>(false)
+    /** 书单排序：`popular`（热门）/ `newest`（最新）—— papi 支持，原样透传。 */
+    public let booklistOrder = State<String>("popular")
     /** 是否停在书单详情（二级页面）。 */
     public let booklistOpen = State<Bool>(false)
     public let booklistId = State<Int64>(0)
@@ -3219,6 +3224,71 @@ public class AppState {
         autoOpenFirstBooklist = true
     }
 
+        /* -------------------------------------------------- 书单范围 / 排序 */
+
+    /** 书单范围下标：0 公开 / 1 我的（分段控件用）。 */
+    public func booklistsMineIndex(): Int64 {
+        if (booklistsMine.value) {
+            1
+        } else {
+            0
+        }
+    }
+
+    /** 切换「公开书单 / 我的书单」；未登录切「我的」只提示、保持公开。 */
+    public func setBooklistsScope(index: Int64): Unit {
+        let mine = index == 1
+        if (mine && !loggedIn.value) {
+            showToastNow("查看我的书单需要登录：请先在「账号」页登录", kind: ToastKind.Info)
+            return
+        }
+        if (booklistsMine.value == mine) {
+            return
+        }
+        booklistsMine.value = mine
+        resetBooklistsForReload()
+    }
+
+    /** 排序下标：0 热门 / 1 最新。 */
+    public func booklistSortIndex(): Int64 {
+        if (booklistOrder.value == "newest") {
+            1
+        } else {
+            0
+        }
+    }
+
+    /** 排序名称（按钮文案）。 */
+    public func booklistSortLabel(): String {
+        if (booklistOrder.value == "newest") {
+            "最新"
+        } else {
+            "热门"
+        }
+    }
+
+    public func setBooklistSort(index: Int64): Unit {
+        let next = if (index == 1) {
+            "newest"
+        } else {
+            "popular"
+        }
+        if (booklistOrder.value == next) {
+            return
+        }
+        booklistOrder.value = next
+        resetBooklistsForReload()
+    }
+
+    /** 切换范围/排序后清空列表并重拉第一页（分页状态必须一起重置）。 */
+    private func resetBooklistsForReload(): Unit {
+        booklistsLoaded = false
+        booklists.value = ArrayList<BooklistCell>()
+        booklistsNextPage.value = 0
+        booklistsError.value = ""
+        loadBooklists()
+    }
+
     /** 刷新/搜索公开书单。 */
     public func loadBooklists(reset!: Bool = true): Unit {
         let clientBox = match (this.client) {
@@ -3232,15 +3302,19 @@ public class AppState {
         }
         let query = booklistQuery.value
         let mine = booklistsMine.value
+        let order = booklistOrder.value
         booklistsGeneration += 1
         let generation = booklistsGeneration
         booklistsLoading.value = true
         booklistsError.value = ""
+        // 记下这次请求的参数：排查"切了排序/范围但结果没变"时，先看这一行
+        writeDebugLog("booklists: load page=${targetPage} mine=${mine} order=${order} " +
+            "query='${query}'")
         let _ = spawn {=>
             let payload = if (mine) {
-                BooklistsPayload.loadMine(clientBox.value, targetPage)
+                BooklistsPayload.loadMine(clientBox.value, targetPage, query, order)
             } else {
-                BooklistsPayload.load(clientBox.value, targetPage, query)
+                BooklistsPayload.load(clientBox.value, targetPage, query, order)
             }
             postToUi({=>
                 if (generation != booklistsGeneration) {
@@ -4907,6 +4981,13 @@ public class AppState {
             item.error = "网络连接中断"
         }
         item
+    }
+
+    /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */
+    @When[debug]
+    public func seedBooklistOrderForTest(order: String): Unit {
+        booklistOrder.value = order
+        writeDebugLog("booklist order seeded: ${order}")
     }
 
     /** 验收用：直接设置搜索筛选（不触发重搜，截图用）。 */

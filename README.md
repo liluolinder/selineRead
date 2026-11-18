@@ -49,7 +49,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 可伸缩侧栏（弹簧动画、分区组、账号入口，交互同 seline_bili） | 完成 |
 | 热门图书网格 + 网络封面（磁盘/内存缓存，默认封面占位） | 完成 |
 | 搜索 + 搜索结果页 | 完成 |
-| 书单页（papi 抓取公开书单 + 预览封面） | 完成 |
+| 书单页（papi 抓取公开书单 + 预览封面；公开/我的 + 热门/最新） | 完成 |
 | 书单详情（书单内图书网格） | 完成 |
 | 图书详情（元信息 / 下载菜单 / 简介 / 评论） | 完成 |
 | 登录（邮箱密码，凭证落盘，重启自动恢复） | 完成 |
@@ -193,6 +193,7 @@ $env:SELINE_READ_OPEN_SEARCH_HISTORY="1"  # 启动后展开搜索历史面板（
 $env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记录（不写盘）
 $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页的「取消收藏」星钮）
 $env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
+$env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认）/ newest
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）

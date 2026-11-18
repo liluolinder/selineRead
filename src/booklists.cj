@@ -29,6 +29,8 @@ func booklistsPage(state: AppState): Unit {
     VStack(spacing: vp(0.0)) {
         pageScrollView(scrollState: state.booklistsScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
+                // 范围（公开/我的）+ 排序（热门/最新）：papi 本来就支持这两个参数
+                booklistsToolbar(state)
                 if (state.forceSkeleton.value || !state.isClientReady() ||
                     (loading && cells.isEmpty())) {
                     // 骨架铺满一屏：加载中页面看起来仍是"满"的，底部也能滚到。
@@ -63,6 +65,23 @@ func booklistsPage(state: AppState): Unit {
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
         }
     }.fillWidth().fillHeight()
+}
+
+/** 书单页顶部：范围（公开 / 我的）+ 排序（热门 / 最新）。 */
+func booklistsToolbar(state: AppState): Unit {
+    let theme = selineTheme()
+    VStack(spacing: vp(SELINE_SPACE_SM)) {
+        SelineSegmented(["公开书单", "我的书单"], state.booklistsMineIndex(),
+            {index => state.setBooklistsScope(index)}, stretch: true, minSegment: 96.0)
+            .fillWidth()
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            Label("${state.booklists.value.size} 份书单").fontSize(theme.fontCaption).muted()
+            Spacer()
+            SelineButton("排序：${state.booklistSortLabel()}",
+                {=> state.setBooklistSort(if (state.booklistSortIndex() == 0) { 1 } else { 0 })},
+                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+        }.hug().fillWidth()
+    }.hug().fillWidth()
 }
 
 /** 书单卡片：左侧预览封面，右侧文字。 */

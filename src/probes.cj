@@ -328,6 +328,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot()
         state.markFakeSearchPageForShot("三体")
     }
+    // 验收：书单排序（popular / newest）
+    let booklistOrderEnv = getVariable("SELINE_READ_BOOKLIST_ORDER") ?? ""
+    if (!booklistOrderEnv.isEmpty()) {
+        state.seedBooklistOrderForTest(booklistOrderEnv)
+    }
     // 验收：搜索筛选（种入 + 展开面板；配合 SELINE_READ_SEARCH 看搜索结果页）
     let searchFilters = getVariable("SELINE_READ_SEARCH_FILTERS") ?? ""
     if (!searchFilters.isEmpty()) {

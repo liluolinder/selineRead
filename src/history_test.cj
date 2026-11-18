@@ -295,3 +295,27 @@ private func panelLeft(viewportW: Float32): Float32 {
 private func panelRowY(index: Int64): Float32 {
     TITLE_BAR_HEIGHT + 6.0 + 4.0 + SEARCH_HISTORY_ROW_H * Float32(index) + SEARCH_HISTORY_ROW_H * 0.5
 }
+
+/* -------------------------------------------------- 书单范围 / 排序 */
+
+@Test
+func booklistScopeRequiresLoginForMine(): Unit {
+    let state = AppState()
+    // 未登录点「我的书单」：只提示，范围保持公开
+    state.setBooklistsScope(1)
+    @Expect(state.booklistsMineIndex(), 0)
+    @Expect(state.toastText.value.isEmpty(), false)
+}
+
+@Test
+func booklistSortTogglesAndResets(): Unit {
+    let state = AppState()
+    @Expect(state.booklistSortIndex(), 0)
+    @Expect(state.booklistSortLabel(), "热门")
+    state.setBooklistSort(1)
+    @Expect(state.booklistSortIndex(), 1)
+    @Expect(state.booklistSortLabel(), "最新")
+    // 重复设置同一值不再触发重载（分页状态不该被清）
+    state.setBooklistSort(1)
+    @Expect(state.booklistSortIndex(), 1)
+}
