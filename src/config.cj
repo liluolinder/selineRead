@@ -169,6 +169,8 @@ public class AccountConfig {
     /** 是否默认账号（JSON 字段名沿用 `default`）。 */
     @JsonName["default"]
     public var isDefault: Bool = false
+    /** 账号备注（"工作号"/"小号"之类）：邮箱和 uid 都认不出人，多账号时靠它区分。 */
+    public var note: String = ""
 }
 
 /** 账号文件（`~/.seline-app/SelineRead/accounts.json`）。 */

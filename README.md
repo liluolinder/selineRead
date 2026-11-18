@@ -78,6 +78,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 首页「最近阅读」可隐藏（设置 → 首页，落盘、不删记录） | 完成 |
 | 界面缩放 100% / 125% / 150%（立即生效 + 落盘，重启保持） | 完成 |
 | 长列表「回到顶部」浮动按钮（滚过约一屏才出现，二级页也可用） | 完成 |
+| 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -248,6 +249,7 @@ $env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id�
 $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写 config.json，验证用）
 $env:SELINE_READ_MAXIMIZE="1"                # 1.2s 最大化 / 3.2s 还原（验证圆角切换）
 $env:SELINE_READ_SCROLL_TOP="1"              # 收藏页 24 本 + 滚到 600（截图看回到顶部按钮）
+$env:SELINE_READ_ACCOUNT_NOTE="1"            # 账号页假账号（带备注）；=open 再打开备注弹窗
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -334,6 +336,19 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 账号备注
+
+邮箱和 uid 都认不出人：多账号时最缺的是「这个是干嘛的」。
+
+- 账号卡片底部一行「备注 / 加备注 / 改备注」，点开小弹窗编辑（和登录框同一套样式）；
+- 存到 `accounts.json → accounts[].note`（CJson 字段，缺字段默认空）；清空保存 = 删除备注；
+- Esc 关闭弹窗（比退出多选模式更靠前）；
+- 顺带修了账号卡片在手机上的溢出：390 宽一行放不下「头像 + 名字 + 切换 + 设为默认 + 删除」
+  （实测「删除」被切掉），手机改成动作按钮放第二行右对齐。
+
+实测（`SELINE_READ_ACCOUNT_NOTE=1` / `=open`）：桌面 1280 显示「公司账号，下班别登」备注行 +
+第二张卡「没有备注 / 加备注」，弹窗预填正常；手机 390 两行布局、按钮不再被切。
 
 ## 回到顶部
 

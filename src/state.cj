@@ -796,15 +796,18 @@ public class AccountEntry <: ToString {
     public var userKey: String
     public var language: String
     public var isDefault: Bool
+    /** 备注（自定义标签，不参与登录）。 */
+    public var note: String
 
     public init(email: String, name: String, userId: String, userKey: String,
-        language: String, isDefault: Bool) {
+        language: String, isDefault: Bool, note!: String = "") {
         this.email = email
         this.name = name
         this.userId = userId
         this.userKey = userKey
         this.language = language
         this.isDefault = isDefault
+        this.note = note
     }
 
     /** 展示名：昵称 > 邮箱 > uid。 */
@@ -829,7 +832,8 @@ public class AccountEntry <: ToString {
     }
 
     public func toString(): String {
-        "${label()} (${userId})${if (isDefault) { " [默认]" } else { "" }}"
+        "${label()} (${userId})${if (isDefault) { " [默认]" } else { "" }}" +
+            (if (note.isEmpty()) { "" } else { " <${note}>" })
     }
 }
 
@@ -980,6 +984,55 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 账号备注 */
+
+    /** 打开某账号的备注编辑框（预填已有备注）。 */
+    public func openAccountNoteDialog(userId: String): Unit {
+        for (entry in accounts.value) {
+            if (entry.userId == userId) {
+                accountNoteUserId.value = userId
+                accountNoteText.value = entry.note
+                accountNoteOpen.value = true
+                writeDebugLog("account note dialog: userId=${userId} note='${entry.note}'")
+                return
+            }
+        }
+        showToastNow("找不到这个账号")
+    }
+
+    public func closeAccountNoteDialog(): Unit {
+        accountNoteOpen.value = false
+        accountNoteUserId.value = ""
+        accountNoteText.value = ""
+    }
+
+    /** 保存备注并落盘（空串 = 清掉备注）。 */
+    public func saveAccountNote(): Unit {
+        let userId = accountNoteUserId.value
+        if (userId.isEmpty()) {
+            return
+        }
+        let text = accountNoteText.value.trimAscii()
+        var saved = false
+        for (entry in accounts.value) {
+            if (entry.userId == userId) {
+                entry.note = text
+                saved = true
+                break
+            }
+        }
+        if (!saved) {
+            showToastNow("找不到这个账号")
+            closeAccountNoteDialog()
+            return
+        }
+        saveAccounts()
+        closeAccountNoteDialog()
+        showToastNow(if (text.isEmpty()) { "已清除备注" } else { "备注已保存：${text}" },
+            kind: ToastKind.Success)
+        writeDebugLog("account note saved: userId=${userId} note='${text}'")
+    }
+
     /* -------------------------------------------------- 回到顶部 */
 
     /** 当前页面（含二级页）的滚动量，"回到顶部"按钮靠它决定显隐。 */
@@ -1559,6 +1612,11 @@ public class AppState {
     /** 已选中的收藏 id（只在多选模式下有意义）。 */
     private let favoritesSelection = HashSet<Int64>()
 
+    /** 账号备注对话框：打开的 userId（空 = 关闭）+ 输入框内容。 */
+    public let accountNoteOpen = State<Bool>(false)
+    public let accountNoteUserId = State<String>("")
+    public let accountNoteText = State<String>("")
+
     /** 界面缩放（1.0 = 100%）。 */
     public let uiScale = State<Float64>(1.0)
 
@@ -1596,13 +1654,21 @@ public class AppState {
                 continue
             }
             accounts.value.add(AccountEntry(item.email, item.name, item.userId,
-                item.userKey, item.language, item.isDefault))
+                item.userKey, item.language, item.isDefault, note: item.note))
         }
         writeDebugLog("accounts loaded: ${accounts.value.size}")
     }
 
-    /** 把内存里的账号写回 `accounts.json`（CJson 序列化）。 */
+    /**
+     * 把内存里的账号写回 `accounts.json`（CJson 序列化）。
+     *
+     * 和 `saveUserConfig` 一样尊重 `persist: false`：单测里造账号不能覆盖用户的真实账号文件
+     *（第四十六轮就踩了：账号备注的单测把用户 accounts.json 覆盖成了一个假账号）。
+     */
     public func saveAccounts(): Unit {
+        if (!persistenceEnabled) {
+            return
+        }
         ensureAppDataDir()
         let file = AccountsConfig()
         for (entry in accounts.value) {
@@ -1613,6 +1679,7 @@ public class AppState {
             item.userKey = entry.userKey
             item.language = entry.language
             item.isDefault = entry.isDefault
+            item.note = entry.note
             file.accounts.add(item)
         }
         writeAccountsConfig(accountsJsonPath(), file)
@@ -5769,6 +5836,17 @@ public class AppState {
     }
 
     /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */
+    /** 验收用：填入两个假账号（其中一个带备注），截图账号页用。 */
+    @When[debug]
+    public func seedAccountsForTest(): Unit {
+        accounts.value = ArrayList<AccountEntry>()
+        accounts.value.add(AccountEntry("work@example.com", "工作号", "51234001",
+            "fakekey1", "zh", true, note: "公司账号，下班别登"))
+        accounts.value.add(AccountEntry("", "", "33445566", "fakekey2", "en", false))
+        fakeClientReady = true
+        writeDebugLog("accounts seeded: ${accounts.value.size}")
+    }
+
     /** 验收用：填一页假书单（离线截图用，不发请求）。 */
     @When[debug]
     public func seedBooklistsForTest(): Unit {
@@ -6642,6 +6720,10 @@ public class AppState {
     public func handleEscapeShortcut(): Bool {
         if (shortcutHelpOpen.value) {
             closeShortcutHelp()
+            return true
+        }
+        if (accountNoteOpen.value) {
+            closeAccountNoteDialog()
             return true
         }
         if (favoritesSelectMode.value) {

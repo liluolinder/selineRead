@@ -1100,3 +1100,37 @@ func scrollActivePageToTopCoversPagesAndDetail(): Unit {
     state.scrollActivePageToTop()
     @Expect(state.detailScroll.value, 0.0)
 }
+
+/* -------------------------------------------------- 账号备注 */
+
+@Test
+func accountNoteSavesAndClears(): Unit {
+    let state = AppState(persist: false)
+    state.accounts.value = ArrayList<AccountEntry>()
+    state.accounts.value.add(AccountEntry("a@b.c", "A", "1001", "k1", "zh", true))
+    // 打开预填空串
+    state.openAccountNoteDialog("1001")
+    @Expect(state.accountNoteOpen.value, true)
+    @Expect(state.accountNoteText.value, "")
+    state.accountNoteText.value = "  工作号  "
+    state.saveAccountNote()
+    @Expect(state.accountNoteOpen.value, false)
+    @Expect(state.accounts.value[0].note, "工作号")
+    // 再打开：预填已有备注；清空保存 = 删除备注
+    state.openAccountNoteDialog("1001")
+    @Expect(state.accountNoteText.value, "工作号")
+    state.accountNoteText.value = ""
+    state.saveAccountNote()
+    @Expect(state.accounts.value[0].note, "")
+}
+
+@Test
+func accountNoteDialogOnUnknownAccountIsSafe(): Unit {
+    let state = AppState(persist: false)
+    state.openAccountNoteDialog("nope")
+    @Expect(state.accountNoteOpen.value, false)
+    // 关闭 + 保存空操作也不会崩
+    state.closeAccountNoteDialog()
+    state.saveAccountNote()
+    @Expect(state.accountNoteOpen.value, false)
+}

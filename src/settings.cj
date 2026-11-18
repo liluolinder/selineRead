@@ -329,12 +329,29 @@ func accountPage(state: AppState): Unit {
     }.fillWidth().fillHeight()
 }
 
+/** 账号卡片上的动作按钮（桌面放第一行右侧、手机放第二行）。 */
+func accountRowActions(state: AppState, entry: AccountEntry, isCurrent: Bool): Unit {
+    if (!isCurrent) {
+        SelineButton("切换", {=> state.switchToAccount(entry.userId)},
+            glyph: "refresh", kind: SelineButtonKind.Secondary, compact: true)
+    }
+    if (!entry.isDefault) {
+        SelineButton("设为默认", {=> state.setDefaultAccount(entry.userId)},
+            kind: SelineButtonKind.Ghost, compact: true)
+    }
+    // 当前账号也用「删除」：删掉当前账号会自动退出登录
+    SelineButton("删除", {=> state.removeAccount(entry.userId)},
+        glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
+}
+
 /** 一条账号：头像 + 身份 + 当前账号的额度；当前项高亮（底色 + 强调色）。 */
 func accountRow(state: AppState, entry: AccountEntry): Unit {
     let theme = selineTheme()
     let palette = theme.palette
     let isCurrent = state.loggedIn.value && state.accountId.value == entry.userId
     VStack(spacing: vp(SELINE_SPACE_SM)) {
+        // 手机 390 一行放不下「头像 + 名字 + 切换 + 设为默认 + 删除」（实测删除被切掉），
+        // 所以手机上把动作按钮挪到第二行右对齐。
         HStack(spacing: vp(SELINE_SPACE_MD)) {
             AccountAvatar(entry.label(), 44.0, accent: isCurrent)
             VStack(spacing: vp(2.0)) {
@@ -356,18 +373,16 @@ func accountRow(state: AppState, entry: AccountEntry): Unit {
                 }).fontSize(theme.fontCaption).muted()
             }.hug()
             Spacer()
-            if (!isCurrent) {
-                SelineButton("切换", {=> state.switchToAccount(entry.userId)},
-                    glyph: "refresh", kind: SelineButtonKind.Secondary, compact: true)
+            if (!isMobileLayout()) {
+                accountRowActions(state, entry, isCurrent)
             }
-            if (!entry.isDefault) {
-                SelineButton("设为默认", {=> state.setDefaultAccount(entry.userId)},
-                    kind: SelineButtonKind.Ghost, compact: true)
-            }
-            // 当前账号也用「删除」：删掉当前账号会自动退出登录
-            SelineButton("删除", {=> state.removeAccount(entry.userId)},
-                glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
         }.hug().fillWidth()
+        if (isMobileLayout()) {
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                Spacer()
+                accountRowActions(state, entry, isCurrent)
+            }.hug().fillWidth()
+        }
         if (isCurrent) {
             // 当前账号的今日额度：数字 + 进度条 + 刷新
             VStack(spacing: vp(6.0)) {
@@ -402,6 +417,19 @@ func accountRow(state: AppState, entry: AccountEntry): Unit {
             }.hug().fillWidth().padding(10.0)
                 .background(palette.surfaceSunken, vp(8.0))
         }
+        // 账号备注：多个账号时最缺的是"这个是干嘛的"（邮箱/uid 都认不出人）
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            SelineIcon("list", size: 14.0, color: palette.textFaint)
+            if (entry.note.isEmpty()) {
+                Label("没有备注").fontSize(theme.fontCaption).muted()
+            } else {
+                Label(entry.note).fontSize(theme.fontCaption).muted()
+            }
+            Spacer()
+            SelineButton(if (entry.note.isEmpty()) { "加备注" } else { "改备注" },
+                {=> state.openAccountNoteDialog(entry.userId)},
+                kind: SelineButtonKind.Ghost, compact: true)
+        }.hug().fillWidth()
     }.hug().fillWidth()
         .padding(12.0)
         .background(if (isCurrent) { palette.accentSoft } else { palette.surfaceRaised },
@@ -509,6 +537,41 @@ func loginDialogPanel(state: AppState): Unit {
                 .padding(24.0, 22.0, 24.0, 22.0)
                 .background(palette.surfaceRaised, vp(16.0))
             Spacer()
+            }.hug().fillWidth()
+            Spacer()
+        }.fillWidth().fillHeight()
+    }.fillWidth().fillHeight()
+}
+
+/** 账号备注编辑框（小弹窗，和登录框同一套样式）。 */
+func accountNoteDialogPanel(state: AppState): Unit {
+    let theme = selineTheme()
+    let palette = theme.palette
+    ZStack {
+        DialogScrim({=> state.closeAccountNoteDialog()})
+        VStack(spacing: vp(0.0)) {
+            Spacer()
+            HStack(spacing: vp(0.0)) {
+                Spacer()
+                VStack(spacing: vp(SELINE_SPACE_MD)) {
+                    Label("账号备注").fontSize(theme.fontHeading).bold()
+                    Label("只给自己看，用来区分「工作号 / 小号」这类账号；清空就是删除备注。")
+                        .fontSize(theme.fontCaption).muted().wrap()
+                    SelineTextField(state.accountNoteText.value,
+                        {text => state.accountNoteText.value = text},
+                        placeholder: "例如：工作号", glyph: "list", height: 38.0,
+                        width: 340.0, onSubmit: {=> state.saveAccountNote()})
+                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                        Spacer()
+                        SelineButton("取消", {=> state.closeAccountNoteDialog()},
+                            kind: SelineButtonKind.Ghost, compact: true)
+                        SelineButton("保存", {=> state.saveAccountNote()}, glyph: "check",
+                            kind: SelineButtonKind.Secondary, compact: true)
+                    }.hug().fillWidth()
+                }.hug().width(400.0)
+                    .padding(24.0, 22.0, 24.0, 22.0)
+                    .background(palette.surfaceRaised, vp(16.0))
+                Spacer()
             }.hug().fillWidth()
             Spacer()
         }.fillWidth().fillHeight()

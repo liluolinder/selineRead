@@ -294,6 +294,22 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    let noteProbe = getVariable("SELINE_READ_ACCOUNT_NOTE") ?? ""
+    if (!noteProbe.isEmpty()) {
+        // 验收：种两个假账号（其中一个带备注），可选打开备注对话框
+        // 探针在其它文件里，ArrayList 要显式导入；fakeClientReady 是 private，
+        // 改用公开的 seed 方法（下面用 seedAccountsForTest）
+        state.seedAccountsForTest()
+        state.loggedIn.value = true
+        state.accountId.value = "51234001"
+        state.setRootTab(TAB_ACCOUNT)
+        if (noteProbe == "open") {
+            let _ = spawn {=>
+                sleep(1200 * Duration.millisecond)
+                app.postToUi({=> state.openAccountNoteDialog("33445566") })
+            }
+        }
+    }
     if ((getVariable("SELINE_READ_SCROLL_TOP") ?? "") == "1") {
         // 验收：收藏页 24 本 + 滚到 600 → 右下角应出现「回到顶部」按钮
         state.seedFavoritesForTest(count: 24)
