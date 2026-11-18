@@ -249,6 +249,9 @@ $env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id�
 $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写 config.json，验证用）
 $env:SELINE_READ_MAXIMIZE="1"                # 1.2s 最大化 / 3.2s 还原（验证圆角切换）
 $env:SELINE_READ_SCROLL_TOP="1"              # 收藏页 24 本 + 滚到 600（截图看回到顶部按钮）
+$env:SELINE_READ_DETAIL_ONLY="40"            # 打开假详情屏（评论几条），配合 --perf 量详情页帧时间
+$env:SELINE_READ_DETAIL_COMMENTS="20"        # 详情滚动压测的评论条数（默认 20）
+$env:SELINE_READ_DETAIL_DESC_PARAS="0"       # 假详情简介段落数（0 = 短简介，分离排版成本）
 $env:SELINE_READ_ACCOUNT_NOTE="1"            # 账号页假账号（带备注）；=open 再打开备注弹窗
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
@@ -714,6 +717,9 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 | 收藏页连续滚动（24 张卡，手机 390） | — | avg 17ms，滚动期无 slow 帧 |
 | 搜索结果页滚动（60 条假结果，桌面 1280） | — | 滚动期最多 **21ms**（个别 19~21ms），滚动停下后一帧 25ms |
 | 搜索结果页滚动（60 条假结果，手机 390） | — | 滚动期无 slow 帧，停下后一帧 25ms |
+| 详情页（无评论）静止 | — | avg 18ms（正常） |
+| 详情页（40 条评论）静止 | — | **avg 88ms**（每帧重建 40 行评论，见下方"已知问题"） |
+| 详情页（20 条评论）滚动 | — | avg 41ms（本轮加了两处缓解，仍偏高） |
 | 首帧（打开窗口那一帧） | — | 300~359ms（一次性：字体/字形光栅化 + 首屏布局） |
 
 > 搜索页那两行用 `SELINE_READ_SCROLL_PERF_TARGET=search`（60 条假结果）。
@@ -728,6 +734,23 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 >
 > 后半段数字是后来补完下载/搜索/快捷键等功能之后**复测**的：新增功能没有再引入滚动卡顿
 > （复测方法：`SELINE_READ_SCROLL_PERF=180` + 解析 `%TEMP%/seline_read_debug.log` 的 `FRAME tick=` 行）。
+
+### 已知问题：详情页评论多时滚动偏慢（本轮测出，未彻底解决）
+
+`--perf` + `SELINE_READ_DETAIL_ONLY=<n>`（详情页静止不滚动）测得：**0 条评论 18ms/帧，
+40 条评论 88ms/帧** —— 成本随评论条数线性增长，归因到**每帧重建评论行**：
+每行 4~5 个带 `.wrap()` 的 `Label`，折行要在 chui 的测量阶段逐行做文本测量。
+
+本轮做了两处缓解（都有实测数字）：
+1. `wrapTextByWidth` 加折行结果缓存（宽度 8px 分桶 + 字号 + 字体 + 正文做 key，上限 1024 条）——
+   消除"同一段正文每帧重新二分折行"，但**单独看收益很小**（88ms → 87ms），说明瓶颈在
+   chui 的 Label 测量，不在我们自己的折行函数；
+2. 滚动中（`isFastScrolling()`）只构造前 8 条评论，停下那一帧立刻补齐 ——
+   40 条评论滚动：87ms → 61ms（仍偏高）。
+
+**下一步方案（未做）**：把 `commentRow` 从"多个 Label 组合"改成**自绘行控件**
+（像 `BookCard` 那样 `measure` 只按缓存行数算高度、`draw` 直接 `paintText` 每行），
+绕开 chui 的逐帧文本测量；顺带能按视口只画可见的几行。
 
 滚动卡顿的两刀：
 

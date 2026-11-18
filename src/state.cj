@@ -5847,6 +5847,43 @@ public class AppState {
     }
 
     /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */
+    /** 验收用：打开一个带 40 条评论的假详情（离线，详情滚动压测/截图用）。 */
+    @When[debug]
+    public func seedDetailWithCommentsForTest(count!: Int64 = 40,
+        descriptionParagraphs!: Int64 = 12): Unit {
+        openBook(BookCell(8802, "detailhash", "详情滚动测试书", "测试作者",
+            "epub · 1.2 MB", ""))
+        detailTitle.value = "详情滚动测试书"
+        detailAuthor.value = "测试作者"
+        detailMeta.value = "epub · 1.2 MB"
+        // 简介长度可由探针控制：短简介用来分离"排版成本"和"评论数量成本"
+        var description = "一段简短的简介。"
+        var repeatIndex: Int64 = 0
+        while (repeatIndex < descriptionParagraphs) {
+            description += "这是一段用来把详情页撑高的简介，重复内容用于产生足够的滚动高度。"
+            repeatIndex += 1
+        }
+        detailDescription.value = description
+        detailId.value = 8802
+        detailOpen.value = true
+        let cells = ArrayList<CommentCell>()
+        var index: Int64 = 0
+        while (index < count) {
+            cells.add(CommentCell(9000 + index, 0, "读者 ${index + 1}", "${index + 1} 天前",
+                "这是第 ${index + 1} 条评论，用来把详情页撑高，方便量滚动帧时间。", index,
+                false, false))
+            index += 1
+        }
+        comments.value = cells
+        commentsLoaded = true
+        commentsLoading.value = false
+        commentsVisible.value = count
+        detailSection.value = 1
+        detailMobileSection.value = 3
+        pushDetailRoute(8802)
+        writeDebugLog("detail seeded: comments=${cells.size}")
+    }
+
     /** 验收用：填入两个假账号（其中一个带备注），截图账号页用。 */
     @When[debug]
     public func seedAccountsForTest(): Unit {
@@ -5968,6 +6005,8 @@ public class AppState {
                     postToUi({=> favoritesScroll.value = favoritesScroll.value + 12.0 })
                 } else if (target == "search") {
                     postToUi({=> searchScroll.value = searchScroll.value + 12.0 })
+                } else if (target == "detail") {
+                    postToUi({=> detailScroll.value = detailScroll.value + 12.0 })
                 } else {
                     postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
                 }

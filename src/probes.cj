@@ -362,6 +362,23 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot(count: 20, idsFrom: 9100)
         state.markFakeSearchPageForShot("三体")
     }
+    let detailOnlyProbe = getVariable("SELINE_READ_DETAIL_ONLY") ?? ""
+    if (!detailOnlyProbe.isEmpty()) {
+        // 验收：只打开假详情、不滚动（量"详情页本身每帧成本"）
+        let paras = Int64.parse(getVariable("SELINE_READ_DETAIL_DESC_PARAS") ?? "0")
+        let comments = Int64.parse(detailOnlyProbe)
+        state.seedDetailWithCommentsForTest(count: comments, descriptionParagraphs: paras)
+    }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "detail") {
+        // 详情页滚动压测：40 条评论把页面撑高，配合 --perf 看帧时间
+        // 简介段数可用 SELINE_READ_DETAIL_DESC_PARAS 控制（0 = 短简介，用来分离排版成本）
+        let descParas = Int64.parse(getVariable("SELINE_READ_DETAIL_DESC_PARAS") ?? "0")
+        let commentCount = Int64.parse(getVariable("SELINE_READ_DETAIL_COMMENTS") ?? "20")
+        state.seedDetailWithCommentsForTest(count: commentCount,
+            descriptionParagraphs: descParas)
+        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(steps, target: "detail")
+    }
     if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "search") {
         // 搜索结果页滚动压测：60 条假结果（必须比视口高，否则滚动被正常夹住）
         state.forceFakeSearchForShot(count: 60)

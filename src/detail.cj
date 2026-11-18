@@ -6,7 +6,7 @@
  */
 package seline_read
 
-import std.collection.ArrayList
+import std.collection.{ArrayList, HashMap}
 import chui.*
 import seline_ui.*
 
@@ -293,9 +293,22 @@ func commentsSection(state: AppState): Unit {
         if (state.commentsLoading.value && state.comments.value.isEmpty()) {
             commentSkeleton(rows: 3)
         }
+        // 滚动中只构造前几条：每条评论的正文折行 + 多个 Label 测量都发生在 build，
+        // 40 条评论实测 85ms/帧（--perf）。滚动时先少建，停下那一帧立刻补齐
+        // （滚动状态在 FrameHandler 里已算好，build 期读到的是本帧的值）。
+        let limit = if (state.isFastScrolling()) {
+            let fast = if (state.commentsVisible.value < 8) {
+                state.commentsVisible.value
+            } else {
+                8
+            }
+            fast
+        } else {
+            state.commentsVisible.value
+        }
         var shown: Int64 = 0
         for (comment in state.comments.value) {
-            if (shown >= state.commentsVisible.value) {
+            if (shown >= limit) {
                 break
             }
             commentRow(comment)
@@ -585,9 +598,27 @@ class DescriptionScroll <: Widget {
     }
 }
 
-/** 把文本按像素宽度折行（贪心 + 二分查找每行结尾，结果由 AppState 缓存）。 */
+/**
+ * 折行结果缓存（键 = 宽度分桶 | 字号 | 字体 | 正文）。
+ *
+ * 为什么必须有：折行是「每行结尾二分查找 + 每个候选都调 renderer.textWidth」，
+ * 40 条评论在详情页每帧重算一次实测 **~85ms/帧**（`--perf` 量出来的，慢帧全是 80~90ms）。
+ * 评论正文不会变、宽度也只在窗口缩放时变，缓存命中后这一项开销直接归零。
+ *
+ * 宽度按 8px 分桶（同 `AppState.fittedText`）：侧栏展开/缩放时宽度微抖动不该导致整屏 miss。
+ */
+private let wrapCache = HashMap<String, ArrayList<String>>()
+private let WRAP_CACHE_LIMIT: Int64 = 1024
+
+/** 把文本按像素宽度折行（贪心 + 二分查找每行结尾，结果缓存）。 */
 func wrapTextByWidth(ctx: UiContext, text: String, width: Float32, pointSize: Float32,
     family: String): ArrayList<String> {
+    let bucket = Int64(width / 8.0) * 8
+    let key = "${bucket}|${Int64(pointSize)}|${family}|${text}"
+    match (wrapCache.get(key)) {
+        case Some(cached) => return cached
+        case None => ()
+    }
     let out = ArrayList<String>()
     let fontValue: ?String = if (family.isEmpty()) {
         None<String>
@@ -620,6 +651,11 @@ func wrapTextByWidth(ctx: UiContext, text: String, width: Float32, pointSize: Fl
             start = best
         }
     }
+    // 写缓存：超过上限整表清空（评论折行结果不贵在内存，贵在重算）
+    if (Int64(wrapCache.size) > WRAP_CACHE_LIMIT) {
+        wrapCache.clear()
+    }
+    wrapCache[key] = out
     out
 }
 
