@@ -181,12 +181,9 @@ func appShell(state: AppState): Unit {
             pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
             pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
     }
-    // 搜索历史面板：点搜索框弹出，条目点一下直接搜
+    // 搜索历史面板：点搜索框弹出；每行「点正文 = 搜索、点右侧 ✕ = 删除这条」
     if (state.searchHistoryOpen.value) {
-        SelineContextMenuOverlay(state.searchHistoryMenuItems(),
-            searchHistoryMenuX(), searchHistoryMenuY(),
-            {=> state.closeSearchHistory()}, width: 260.0,
-            spring: state.searchHistorySpring)
+        SearchHistoryPanel(state, {=> state.closeSearchHistory()})
     }
     // 全局快捷键必须最后挂：chui 按"后画的先派发"，它才能比内容区先拿到键盘。
     // 不处理的键返回 false，正常落到聚焦的输入框里。
@@ -194,19 +191,6 @@ func appShell(state: AppState): Unit {
     // 全窗口覆盖：边缘 6px 内按下进入缩放，其余事件下传（不挡标题栏/按钮）
     WindowResizeEdges(state)
     }.alignment(Alignment.TopLeading).fillWidth().fillHeight()
-}
-
-/** 搜索历史面板的锚点：贴在搜索框正下方（桌面搜索框居中，手机靠左）。 */
-private func searchHistoryMenuX(): Float32 {
-    if (SELINE_WINDOW.mobile()) {
-        16.0
-    } else {
-        SELINE_WINDOW.width * 0.5 - 130.0
-    }
-}
-
-private func searchHistoryMenuY(): Float32 {
-    TITLE_BAR_HEIGHT + 6.0
 }
 
 /* ---------------------------------------------------------------- 手机视图 */

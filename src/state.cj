@@ -964,8 +964,6 @@ public class AppState {
     public let searchExtension = State<String>("")
     /** 搜索结果上方的筛选面板是否展开。 */
     public let searchFilterOpen = State<Bool>(false)
-    /** 搜索历史面板的弹出弹簧（跨帧稳定，和下载菜单同一套用法）。 */
-    public let searchHistorySpring = Spring(0.0, stiffness: 260.0, damping: 26.0)
     /** 下载历史是否已经从磁盘载入（每个进程只载一次）。 */
     private var downloadHistoryLoaded = false
     private let downloadTasks = HashMap<String, DownloadTask>()
@@ -4854,19 +4852,6 @@ public class AppState {
         searchHistory.value = ArrayList<String>()
         searchHistoryOpen.value = false
         saveUserConfig()
-    }
-
-    /** 搜索历史面板的菜单项（shell 渲染用）。 */
-    public func searchHistoryMenuItems(): Array<SelineMenuItem> {
-        let items = ArrayList<SelineMenuItem>()
-        for (keyword in searchHistory.value) {
-            let kw = keyword
-            items.add(SelineMenuItem(kw, {=> selectSearchKeyword(kw)}, glyph: "history"))
-        }
-        if (!items.isEmpty()) {
-            items.add(SelineMenuItem("清空搜索历史", {=> clearSearchHistory()}, glyph: "trash"))
-        }
-        items.toArray()
     }
 
     /* -------------------------------------------------- 验收探针（仅 debug） */

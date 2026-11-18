@@ -7,6 +7,8 @@ package seline_read
 
 import std.collection.ArrayList
 import std.fs.Path
+import chui.*
+import seline_ui.*
 import std.unittest.*
 import std.unittest.testmacro.*
 
@@ -225,4 +227,71 @@ func downloadViewSortsByStatusThenName(): Unit {
     @Expect(byName[0].title, "a-running")
     @Expect(byName[1].title, "b-failed")
     @Expect(byName[2].title, "c-done")
+}
+
+/* -------------------------------------------------- 搜索历史面板（自绘浮层） */
+
+/** 捕获面板回调写出的结果（仓颉 lambda 不能捕获可变 var，用对象持有）。 */
+private class PanelCapture {
+    public var selected: String = ""
+    public var dismissed: Bool = false
+}
+
+private func makeHistoryPanel(ctx: UiContext, state: AppState,
+    capture: PanelCapture): SearchHistoryPanel {
+    state.searchHistory.value = ArrayList<String>()
+    state.searchHistory.value.add("三体")
+    state.searchHistory.value.add("活着")
+    let panel = SearchHistoryPanel(state, {=> capture.dismissed = true})
+    // 覆盖层铺满视口；给个 800x600 的视口让锚点/行矩形可算
+    ctx.viewportWidth = 800.0
+    ctx.viewportHeight = 600.0
+    panel.layout(ctx, Rect(0.0, 0.0, 800.0, 600.0))
+    panel
+}
+
+@Test
+func searchHistoryPanelClickSearchesKeyword(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let state = AppState()
+    let capture = PanelCapture()
+    let panel = makeHistoryPanel(ctx, state, capture)
+    // 第 0 行正文区：点一下 → 该关键词进入搜索（searchText + lastKeyword 由 submitSearch 落）
+    let y = panelRowY(0)
+    let x = panelLeft(800.0) + 20.0
+    let _ = panel.handle(ctx, UiEvent.MouseDown(MouseButton.Left, x, y))
+    let _ = panel.handle(ctx, UiEvent.MouseUp(MouseButton.Left, x, y))
+    @Expect(state.searchHistoryOpen.value, false)
+    @Expect(state.searchText.value, "三体")
+}
+
+@Test
+func searchHistoryPanelDeleteRemovesOneRow(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let state = AppState()
+    let capture = PanelCapture()
+    let panel = makeHistoryPanel(ctx, state, capture)
+    // 第 0 行右侧删除区：点一下 → 删掉「三体」，面板保持打开（可连续删）
+    let y = panelRowY(0)
+    // 删除区：面板右缘往左 34 的条带中间
+    let x = panelLeft(800.0) + SEARCH_HISTORY_PANEL_W - 4.0 - SEARCH_HISTORY_DELETE_W * 0.5
+    let _ = panel.handle(ctx, UiEvent.MouseDown(MouseButton.Left, x, y))
+    let _ = panel.handle(ctx, UiEvent.MouseUp(MouseButton.Left, x, y))
+    @Expect(state.searchHistory.value.size, 1)
+    @Expect(state.searchHistory.value[0], "活着")
+    @Expect(capture.dismissed, false)
+}
+
+/** 面板左缘 X（与面板实现同一套几何：手机靠左 16，桌面视口居中）。 */
+private func panelLeft(viewportW: Float32): Float32 {
+    if (SELINE_WINDOW.mobile()) {
+        Float32(16.0)
+    } else {
+        viewportW * 0.5 - SEARCH_HISTORY_PANEL_W * 0.5
+    }
+}
+
+/** 行中心 Y（与面板实现同一套几何：标题栏 52 + 6 + 4 + 行高/2）。 */
+private func panelRowY(index: Int64): Float32 {
+    TITLE_BAR_HEIGHT + 6.0 + 4.0 + SEARCH_HISTORY_ROW_H * Float32(index) + SEARCH_HISTORY_ROW_H * 0.5
 }
