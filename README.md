@@ -338,12 +338,16 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 - **立即生效**：调 `DesktopApp.setScaling(WindowScaleSettings(followSystem: true, zoom))`，
   不用重启；同时写进 `config.json → display.uiScale`；
 - 启动时 `windowSpecFor()` 优先用命令行 `--zoom=`，否则读配置里的值 —— 重启后保持上次缩放；
-- 说明里写清楚副作用：缩放改变窗口的**逻辑像素**宽度（1100 逻辑宽在 125% 下只剩 880），
-  可能因此跨过手机布局断点（860），这是预期行为。
+- 副作用（**实测后修正的说法**）：缩放是"整个界面等比放大、窗口一起变大"，**不会改变布局
+  断点判断**——`LAYOUT` 日志在 900x700@125% 报 `size=899x699 mobile=false`、
+  1280x820@150% 报 `size=1280x820 mobile=false`，即断点仍按窗口宽度（899 / 1280）算，
+  不会因为缩放把桌面布局切成手机布局。
 
 实测：
 - `SELINE_READ_UI_SCALE=1.25` 启动 → 日志 `ui scale -> 1.250000`，`config.json` 写入
   `"uiScale": 1.25`，截图里字号/间距整体放大、分段显示 125% 选中；
+- 断点行为：900x700@125% 与 1280x820@150% 的 `LAYOUT` 日志分别是 `size=899x699 mobile=false`、
+  `size=1280x820 mobile=false`（缩放不改断点）；390x844@125% 是 `mobile=true`（窗口本身窄）；
 - 再**不带探针**重启 → 日志 `window zoom: 1.250000`，窗口物理像素 2400x1537（100% 时是 1920x1230）
   —— 同一 1280x820 逻辑窗口被 125% 放大，说明重启也保持；
 - 验证后已把用户配置还原（原文件没有 `uiScale` 字段）。

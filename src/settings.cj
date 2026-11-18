@@ -225,7 +225,9 @@ func displaySettings(state: AppState): Unit {
     }
     settingsSection("moon", "界面缩放", hint: "立即生效") {
         settingsRow("缩放比例",
-            detail: "高分屏或字太小就调大；会改变窗口逻辑宽度（可能触发手机布局）") {
+            // 实测：缩放按比例放大整界面（窗口等比变大），布局断点仍按窗口宽度判断，
+            // 不会因为缩放把桌面布局切成手机布局 —— 说明文案不能写反
+            detail: "高分屏或字太小就调大；整个界面等比放大（窗口会一起变大）") {
             SelineSegmented(["100%", "125%", "150%"], state.uiScaleIndex(),
                 {index => state.setUiScaleIndex(index)}, minSegment: 64.0)
         }
