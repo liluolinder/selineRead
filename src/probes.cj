@@ -362,6 +362,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot(count: 20, idsFrom: 9100)
         state.markFakeSearchPageForShot("三体")
     }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "downloads") {
+        // 下载页滚动压测：需要先种足够多记录（SELINE_READ_DOWNLOADS_SEED=63）
+        state.setRootTab(3)
+        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(steps, target: "downloads")
+    }
     let detailOnlyProbe = getVariable("SELINE_READ_DETAIL_ONLY") ?? ""
     if (!detailOnlyProbe.isEmpty()) {
         // 验收：只打开假详情、不滚动（量"详情页本身每帧成本"）
@@ -616,7 +622,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.seedFavoritesForTest()
     }
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
-    if ((getVariable("SELINE_READ_DOWNLOADS_SEED") ?? "") == "1") {
+    let dlFilterEnv = getVariable("SELINE_READ_DOWNLOAD_FILTER") ?? ""
+    if (!dlFilterEnv.isEmpty()) {
+        // 诊断：下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
+        state.downloadFilter.value = Int64.parse(dlFilterEnv)
+    }
+    let downloadsSeedEnv = getVariable("SELINE_READ_DOWNLOADS_SEED") ?? ""
+    if (!downloadsSeedEnv.isEmpty() && downloadsSeedEnv != "1") {
+        // 验收：种入指定条数（压测下载页很多记录时的帧成本）
+        state.seedDownloadHistoryForTest(extraCount: Int64.parse(downloadsSeedEnv))
+    }
+    if (downloadsSeedEnv == "1") {
         state.seedDownloadHistoryForTest()
     }
     if ((getVariable("SELINE_READ_DOWNLOADS_PERSIST") ?? "") == "1") {

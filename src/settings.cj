@@ -11,6 +11,7 @@ import std.fs.Path
 import chui.*
 import seline_ui.*
 
+
 /* -------------------------------------------------- 设置页 */
 
 let SETTINGS_TABS: Array<SelineRailItem> = [
@@ -852,8 +853,29 @@ func downloadsPage(state: AppState): Unit {
                             emptyBlock("tune", "没有符合筛选的下载", "把筛选切回「全部」看看")
                         }
                     } else {
+                        // 只构造前 N 行：每行 5~8 个组合控件，63 行实测 167ms/帧（--perf）。
+                        // 滚动中再收紧到 8 行（文案/按钮的测量发生在 build 期）。
+                        let cap = if (state.isFastScrolling()) {
+                            let fast = if (state.downloadsVisible.value < 8) {
+                                state.downloadsVisible.value
+                            } else {
+                                8
+                            }
+                            fast
+                        } else {
+                            state.downloadsVisible.value
+                        }
+                        var rendered: Int64 = 0
                         for (item in visible) {
+                            if (rendered >= cap) {
+                                break
+                            }
                             downloadRow(state, item)
+                            rendered += 1
+                        }
+                        if (rendered < Int64(visible.size)) {
+                            // 滚到底自动加 20 行（和评论、书单的加载更多一致）
+                            LoadMoreNotice(trigger: {=> state.showMoreDownloads()})
                         }
                     }
                 }.padding(PAGE_PAD, 12.0, PAGE_PAD, 96.0)

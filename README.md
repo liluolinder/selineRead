@@ -250,6 +250,9 @@ $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写
 $env:SELINE_READ_MAXIMIZE="1"                # 1.2s 最大化 / 3.2s 还原（验证圆角切换）
 $env:SELINE_READ_SCROLL_TOP="1"              # 收藏页 24 本 + 滚到 600（截图看回到顶部按钮）
 $env:SELINE_READ_DETAIL_ONLY="40"            # 打开假详情屏（评论几条），配合 --perf 量详情页帧时间
+$env:SELINE_READ_DOWNLOADS_SEED="63"         # 种 63 条下载记录（配合 --tab=3 --perf 量下载页）
+$env:SELINE_READ_SCROLL_PERF_TARGET="downloads"  # 下载页滚动压测
+$env:SELINE_READ_DOWNLOAD_FILTER="1"         # 下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
 $env:SELINE_READ_DETAIL_COMMENTS="20"        # 详情滚动压测的评论条数（默认 20）
 $env:SELINE_READ_DETAIL_DESC_PARAS="0"       # 假详情简介段落数（0 = 短简介，分离排版成本）
 $env:SELINE_READ_ACCOUNT_NOTE="1"            # 账号页假账号（带备注）；=open 再打开备注弹窗
@@ -720,6 +723,8 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 | 详情页（无评论）静止 | — | avg 18ms |
 | 详情页（40 条评论）静止 | avg 88ms | **avg 18ms**（评论行改自绘后） |
 | 详情页（40 条评论）连续滚动 | avg 87ms | **avg 17ms，slow=1（只有启动那一帧）** |
+| 下载页 63 条记录（静止） | avg 167ms | **avg 61ms**（限制只构造 20 行 + 滚到底加 20 行） |
+| 下载页 0 行 / 8 条记录滚动 | — | 17ms / 28ms（说明成本确实随"渲染行数"涨） |
 | 首帧（打开窗口那一帧） | — | 300~359ms（一次性：字体/字形光栅化 + 首屏布局） |
 
 > 搜索页那两行用 `SELINE_READ_SCROLL_PERF_TARGET=search`（60 条假结果）。
@@ -772,6 +777,23 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 **下一步方案（未做）**：把 `commentRow` 从"多个 Label 组合"改成**自绘行控件**
 （像 `BookCard` 那样 `measure` 只按缓存行数算高度、`draw` 直接 `paintText` 每行），
 绕开 chui 的逐帧文本测量；顺带能按视口只画可见的几行。
+
+### 下载页很多记录：已限流，未根治（本轮部分解决）
+
+`SELINE_READ_DOWNLOADS_SEED=<n>` 种入 n 条记录后测得：**63 条记录静止 167ms/帧**（每行
+5~8 个组合控件：Label / 三个按钮 / 进度条），63 行就是 63 份测量。
+
+本轮做了两件事：
+1. **渲染限流**：默认只构造 20 行，滚到底自动 +20（`downloadsVisible`，切换排序/筛选/过滤词时
+   重置为 20）→ 167ms 降到 **61ms**；滚动中进一步收到 8 行。截图确认 63 条记录时列表正常、
+   顶部计数「63 个任务」不变；
+2. **`LoadMoreNotice` 改成"进入触发区只触发一次"**：它原来每帧都调 `trigger()`，而触发方常写
+   State / 写日志 —— 滚动时每帧都在重排/写文件。这是通用修复（首页/书单/收藏/评论都受益）。
+
+**仍未解决**：63 条记录滚动时即使只构造 8 行，实测仍是 61~65ms/帧（8 条记录滚动只要 28ms，
+0 行只要 17ms）。已排除日志、LoadMoreNotice 重复触发、排序/过滤这些因素，残留原因还没定位；
+下一步按详情页评论的经验把**下载行改自绘控件**（`measure` 只算行高、`draw` 用 `paintText`），
+再用同一套探针复测。
 
 滚动卡顿的两刀：
 

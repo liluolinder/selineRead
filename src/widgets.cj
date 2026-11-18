@@ -127,6 +127,14 @@ func visibleInViewport(ctx: UiContext, frame: Rect, margin!: Float32 = 96.0): Bo
 class LoadMoreNotice <: Widget {
     private let trigger: () -> Unit
     private var frame = Rect.zero()
+    /**
+     * 本次进入触发区是否已经触发过。
+     *
+     * 之前 `draw` 每帧都调 `trigger()`：触发方往往会写 State（"显示更多"、"加载下一页"）
+     * 或写日志，于是滚动时每帧都在重排/写文件 —— 下载页 63 条记录滚动实测 165ms/帧，
+     * 排除行渲染因素后定位到这里。改成"进区触发一次"，离开触发区再复位。
+     */
+    private var fired = false
 
     init(trigger!: () -> Unit) {
         this.trigger = trigger
@@ -143,7 +151,13 @@ class LoadMoreNotice <: Widget {
 
     public func draw(ctx: UiContext): Unit {
         if (frame.y < ctx.viewportHeight + 120.0) {
-            trigger()
+            if (!fired) {
+                fired = true
+                trigger()
+            }
+        } else if (fired) {
+            // 内容变长了/往上滚回去了：离开触发区后复位，下次滚到底还能再触发
+            fired = false
         }
     }
 
