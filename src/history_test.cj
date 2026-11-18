@@ -636,3 +636,29 @@ func favoritesFilterRebuildsSnapshot(): Unit {
     state.clearFavoritesFilter()
     @Expect(state.visibleFavorites().size, 2)
 }
+
+/* -------------------------------------------------- 搜索筛选辅助 */
+
+@Test
+func searchFilterHelpersDetectAndClear(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.hasActiveSearchFilters(), false)
+    state.setSearchOrder(1)
+    @Expect(state.hasActiveSearchFilters(), true)
+    state.setSearchLanguage(1)
+    state.setSearchExtension(1)
+    // 一键清空三种筛选
+    state.clearSearchFilters()
+    @Expect(state.hasActiveSearchFilters(), false)
+    @Expect(state.searchOrder.value, "")
+    @Expect(state.searchLanguage.value, "")
+    @Expect(state.searchExtension.value, "")
+}
+
+@Test
+func clearSearchFiltersIsNoOpWhenAlreadyClear(): Unit {
+    let state = AppState(persist: false)
+    // 没有筛选时调用不该有副作用（也不该重搜）
+    state.clearSearchFilters()
+    @Expect(state.hasActiveSearchFilters(), false)
+}

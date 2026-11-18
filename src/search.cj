@@ -28,8 +28,16 @@ func searchPage(state: AppState): Unit {
                 } else {
                     bookGrid(state, state.results.value)
                     if (state.results.value.isEmpty()) {
-                        emptyBlock("search", "没有找到匹配的书",
-                            "换个关键词，或检查站点状态")
+                        // 有筛选时先提示"可能是筛掉了"，并给一键清除；否则才是关键词问题
+                        if (state.hasActiveSearchFilters()) {
+                            emptyBlock("tune", "没有符合筛选的书",
+                                "当前筛选：${state.searchFilterSummary()}；清除后再试一次",
+                                actionLabel: "清除筛选",
+                                onAction: Some({=> state.clearSearchFilters()}))
+                        } else {
+                            emptyBlock("search", "没有找到匹配的书",
+                                "换个关键词，或检查站点状态")
+                        }
                     } else if (state.searchHasMore.value || state.searchLoadingMore.value) {
                         // 滚到底自动取下一页（之前只加载第一页，往下滚没有内容）
                         LoadMoreNotice(trigger: {=>
@@ -63,6 +71,10 @@ func searchFilterBar(state: AppState): Unit {
                 kind: SelineButtonKind.Ghost, compact: true)
             Label(state.searchFilterSummary()).fontSize(theme.fontCaption).muted()
             Spacer()
+            if (!state.results.value.isEmpty()) {
+                Label("已加载 ${state.results.value.size} 本")
+                    .fontSize(theme.fontCaption).muted()
+            }
         }.hug().fillWidth()
         if (state.searchFilterOpen.value) {
             SelineSegmented(["默认排序", "最新上传", "最热门"], state.searchOrderIndex(),

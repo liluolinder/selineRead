@@ -323,9 +323,14 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_FAKE_SEARCH_PAGE") ?? "") == "1") {
+    let fakeSearchMode = getVariable("SELINE_READ_FAKE_SEARCH_PAGE") ?? ""
+    if (fakeSearchMode == "1") {
         // 离线截图搜索结果页（筛选条 + 假书卡），不依赖网络
         state.forceFakeSearchForShot()
+        state.markFakeSearchPageForShot("三体")
+    } else if (fakeSearchMode == "empty") {
+        // 离线截图「0 结果」空态（配合 SELINE_READ_SEARCH_FILTERS 看"清除筛选"入口）
+        state.forceFakeSearchForShot(empty: true)
         state.markFakeSearchPageForShot("三体")
     }
     if ((getVariable("SELINE_READ_SHORTCUT_HELP") ?? "") == "1") {

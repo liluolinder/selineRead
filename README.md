@@ -61,6 +61,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 收藏页取消收藏（卡片右上角星钮） | 完成 |
 | 收藏页排序（最近收藏 / 按书名 / 按作者，本地排序） | 完成 |
 | 收藏页本地筛选（书名/作者关键词，不重新请求） | 完成 |
+| 搜索 0 结果时识别"被筛选筛掉"并给一键清除 | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -206,6 +207,7 @@ $env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记
 $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页的「取消收藏」星钮）
 $env:SELINE_READ_FAVORITES_FILTER="测试收藏 3"  # 收藏页本地筛选关键词（配合 SEED）
 $env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
+$env:SELINE_READ_FAKE_SEARCH_PAGE="empty" # 离线空结果（配合 SEARCH_FILTERS 看"清除筛选"空态）
 $env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认）/ newest
 $env:SELINE_READ_CLIENT_STALL_TEST="1"    # 强制进入「站点连接失败」卡片（不等 20s 看门狗）
 $env:SELINE_READ_DELETABLE_DOWNLOAD="1"   # 在下载目录真建一个文件 + 种一条「已完成」记录（测删除）
@@ -299,6 +301,17 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 搜索 0 结果的空态
+
+- 0 结果且**有筛选生效**时，不再笼统说"没有找到匹配的书"，而是
+  「没有符合筛选的书 / 当前筛选：最新上传 · 中文 · EPUB；清除后再试一次」+「清除筛选」按钮
+  （`clearSearchFilters()` 一次性清空排序/语言/格式并重搜，同时落盘）；
+- 没有筛选时仍是「换个关键词，或检查站点状态」；
+- 筛选条右侧顺带显示「已加载 N 本」，翻页时能看出还在加载。
+
+实测（断网，`SELINE_READ_FAKE_SEARCH_PAGE=empty` + `SELINE_READ_SEARCH_FILTERS=year|chinese|epub`）：
+桌面 1280 / 手机 390 都显示带筛选摘要的空态与清除按钮（截图确认）。
 
 ## 收藏排序
 

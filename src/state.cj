@@ -2656,9 +2656,19 @@ public class AppState {
 
     /** 验收用（离线可跑）：造一批假搜索结果，用来截图确认「加载更多」页脚渲染。 */
     @When[debug]
-    public func forceFakeSearchForShot(): Unit {
+    public func forceFakeSearchForShot(empty!: Bool = false): Unit {
         setRootTab(TAB_HOME)
         loading.value = false
+        if (empty) {
+            // 空结果验收：只把"搜索态"建起来，结果列表故意留空
+            results.value = ArrayList<BookCell>()
+            searchPage = 1
+            searchHasMore.value = false
+            searchLoadingMore.value = false
+            status.value = "搜索「fake」：0 本"
+            writeDebugLog("fake search: empty result")
+            return
+        }
         let cells = ArrayList<BookCell>()
         for (index in 0..20) {
             cells.add(BookCell(Int64(index + 1), "fake${index}", "测试书籍 ${index + 1}",
@@ -5528,6 +5538,31 @@ public class AppState {
     /** 下载页展示列表：按当前排序 + 筛选生成快照。 */
     public func visibleDownloads(): ArrayList<DownloadItem> {
         downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
+    }
+
+    /* -------------------------------------------------- 搜索筛选辅助 */
+
+    /** 是否有生效中的搜索筛选（排序/语言/格式任一非空）。 */
+    public func hasActiveSearchFilters(): Bool {
+        !searchOrder.value.isEmpty() || !searchLanguage.value.isEmpty() ||
+            !searchExtension.value.isEmpty()
+    }
+
+    /**
+     * 清空搜索筛选并用当前关键词重搜。
+     *
+     * 0 结果时如果筛选还开着，用户很容易以为"站里没有这本书" —— 其实是被条件筛掉了。
+     */
+    public func clearSearchFilters(): Unit {
+        if (!hasActiveSearchFilters()) {
+            return
+        }
+        searchOrder.value = ""
+        searchLanguage.value = ""
+        searchExtension.value = ""
+        saveUserConfig()
+        writeDebugLog("search filters cleared")
+        resubmitSearch()
     }
 
     /* -------------------------------------------------- 收藏排序 */
