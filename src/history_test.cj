@@ -1065,3 +1065,13 @@ func uiScaleStepsMapToIndices(): Unit {
     state.setUiScaleIndex(-3)
     @Expect(state.uiScale.value, 1.0)
 }
+
+/* -------------------------------------------------- 最大化圆角 */
+
+@Test
+func cornerRadiusZeroWhenMaximized(): Unit {
+    // 最大化贴边：圆角必须是 0，否则四角会露出桌面底色
+    @Expect(cornerRadiusFor(true), 0.0)
+    // 普通窗口保持设计圆角
+    @Expect(cornerRadiusFor(false), WINDOW_CORNER_RADIUS)
+}

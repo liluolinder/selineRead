@@ -245,6 +245,7 @@ $env:SELINE_READ_HIDE_RECENTS="1"            # 关闭首页最近阅读（种入
 $env:SELINE_READ_SCROLL_RESTORE="1"          # 验收滚动位置在进详情/切页签后是否保持
 $env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id，截图看"已收藏"星标
 $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写 config.json，验证用）
+$env:SELINE_READ_MAXIMIZE="1"                # 1.2s 最大化 / 3.2s 还原（验证圆角切换）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -331,6 +332,25 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 最大化时去掉窗口圆角
+
+普通窗口用 12px 圆角（自绘标题栏 + 无边框窗口的观感需要）；最大化后窗口贴屏幕边缘，
+圆角会在四角露出一圈桌面底色，很难看。
+
+- 每帧读 `windowGeometry.maximized`（`WindowGeometryTracker` 已经采集），
+  **只在状态变化时**调 `app.setWindowCornerRadius(0 / 12)`，不会每帧下发；
+- `cornerRadiusFor(maximized)` 是纯函数（单测覆盖 0 / 12 两个值）。
+
+实测（`SELINE_READ_MAXIMIZE=1`：1.2s 最大化、3.2s 还原）日志：
+
+```
+window corner radius -> 12.000000 maximized=false   # 启动
+probe: maximized
+window corner radius -> 0.000000 maximized=true     # 最大化 → 归零
+probe: restored
+window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
+```
 
 ## 界面缩放
 

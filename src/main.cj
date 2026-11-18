@@ -328,6 +328,8 @@ main(args: Array<String>): Int64 {
                 traceState.tick += 1
                 // 比 30ms 轮询更及时：用户拖完窗口立刻关闭也不会漏掉
                 windowGeometry.capture(app, SELINE_WINDOW.width, SELINE_WINDOW.height)
+                // 最大化时窗口贴屏幕边缘：圆角会露出一圈桌面底色，这里跟着状态归零/恢复
+                syncWindowCornerRadius(app)
                 // 手动测试诊断：慢帧逐帧记录 + 每秒心跳（见 src/diag.cj）
                 diagFrame(state, traceState.tick, Float32(info.deltaMs))
                 if (frameTrace) {
@@ -440,6 +442,42 @@ func centerWindowOnDisplay(app: DesktopApp, options: LaunchOptions): Unit {
         writeDebugLog("window centered: (${x}, ${y}) window=${windowW}x${windowH} area=${area.w}x${area.h}")
     } catch (_: Exception) {
         ()
+    }
+}
+
+/** 最大化时的圆角：贴屏幕边缘，圆角会露出一圈桌面底色，所以归零。 */
+func cornerRadiusFor(maximized: Bool): Float32 {
+    if (maximized) {
+        0.0
+    } else {
+        WINDOW_CORNER_RADIUS
+    }
+}
+
+/** 上次应用的圆角状态（None = 还没应用过）。 */
+private var lastCornerMaximized: Option<Bool> = None
+
+/** 最大化/还原切换时同步窗口圆角（每帧调用，只在变化时真正下发）。 */
+func syncWindowCornerRadius(app: DesktopApp): Unit {
+    let live = windowGeometry
+    if (!live.valid) {
+        return
+    }
+    let maximized = live.maximized
+    let changed = match (lastCornerMaximized) {
+        case Some(previous) => previous != maximized
+        case None => true
+    }
+    if (!changed) {
+        return
+    }
+    lastCornerMaximized = Some(maximized)
+    let radius = cornerRadiusFor(maximized)
+    try {
+        let _ = app.setWindowCornerRadius(radius)
+        writeDebugLog("window corner radius -> ${radius} maximized=${maximized}")
+    } catch (failure: Exception) {
+        writeDebugLog("window corner radius failed: ${failure.message}")
     }
 }
 

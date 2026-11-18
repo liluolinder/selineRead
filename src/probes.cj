@@ -294,6 +294,21 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    if ((getVariable("SELINE_READ_MAXIMIZE") ?? "") == "1") {
+        // 验收：1.2s 最大化（圆角应归零）→ 3.2s 还原（圆角应恢复 12）
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=>
+                app.toggleMaximizeWindow()
+                writeDebugLog("probe: maximized")
+            })
+            sleep(2000 * Duration.millisecond)
+            app.postToUi({=>
+                app.toggleMaximizeWindow()
+                writeDebugLog("probe: restored")
+            })
+        }
+    }
     let uiScaleEnv = getVariable("SELINE_READ_UI_SCALE") ?? ""
     if (!uiScaleEnv.isEmpty()) {
         // 验收：设置界面缩放（立即 setWindowScaling + 落盘）
