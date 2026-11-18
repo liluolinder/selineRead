@@ -303,6 +303,9 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
         state.startScrollPerfForTest(steps)
     }
+    if ((getVariable("SELINE_READ_FAVORITES_SEED") ?? "") == "1") {
+        state.seedFavoritesForTest()
+    }
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
     if ((getVariable("SELINE_READ_DOWNLOADS_SEED") ?? "") == "1") {
         state.seedDownloadHistoryForTest()

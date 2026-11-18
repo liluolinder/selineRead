@@ -41,7 +41,8 @@ func favoritesPage(state: AppState): Unit {
                         !state.isClientReady()) {
                         bookSkeletonGrid(count: 12)
                     } else {
-                        bookGrid(state, state.favorites.value)
+                        // 收藏页的卡片带「取消收藏」星钮（点一下直接从收藏移除）
+                        bookGrid(state, state.favorites.value, unfavorite: true)
                     }
                     if (state.favoritesNextPage.value > 0) {
                         LoadMoreNotice(trigger: {=>

@@ -57,6 +57,9 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 评论（papi：书/书单评论、点赞、回复关系，offset 分页） | 完成 |
 | 收藏（eapi `user/book/saved`，登录后分页加载） | 完成 |
 | 搜索历史（点搜索框弹出最近 10 条，可清空） | 完成 |
+| 收藏页取消收藏（卡片右上角星钮） | 完成 |
+| 详情页「网页」打开（浏览器看完整页面） | 完成 |
+| 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
@@ -118,7 +121,9 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 - 下载记录只覆盖**本应用发起的下载**：手动丢进下载目录的文件不会被扫进来（按文件名猜书名不可靠）。
 - 书单与评论都来自网站前端 papi（eapi 没有这两类接口）。
 - 评论接口忽略 `limit`、每页固定最多 100 条，分页只能按 offset 递增。
-- 首屏偶发某张封面空白：CDN 请求失败时显示默认封面占位图，不会反复重试。\n- 首页不设页头与底部状态栏（用户要求）：直接一墙封面；只有获取失败时才出现「重新加载」按钮。
+- 评论**点赞 / 发表回复**目前只读：`zlibraryAPI4CJ` 只有评论读取接口，写接口（like/reply）还没接，
+  所以评论卡片只展示点赞数与「回复」关系，不提供点赞/回复按钮。
+- 封面失败改为**有限次退避重试**（约 2s / 4s，3 次后放弃并显示占位图）；可在设置 → 下载设置 → 封面缓存里清理。\n- 首页不设页头与底部状态栏（用户要求）：直接一墙封面；只有获取失败时才出现「重新加载」按钮。
 - 窗口最大化时圆角暂未归零（普通窗口态 12px 圆角）。
 - Windows 上底层 TLS 偶发原生崩溃（`0xc0000374`，环境问题，非本工程代码）。
 
@@ -182,6 +187,7 @@ $env:SELINE_READ_TEST_NAV="1"             # 自检详情返回栈（日志 navse
 $env:SELINE_READ_SEARCH_HISTORY_SEED="三体,活着"   # 种入搜索历史（不写盘）
 $env:SELINE_READ_OPEN_SEARCH_HISTORY="1"  # 启动后展开搜索历史面板（截图用）
 $env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记录（不写盘）
+$env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页的「取消收藏」星钮）
 $env:SELINE_READ_DOWNLOADS_PERSIST="1"    # 把当前已结束的记录落盘（验证持久化写入）
 $env:SELINE_READ_SCROLL_PERF="180"        # 启动 1.2s 后连续滚动 180 步，量滚动期帧时间
 $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载一本书，日志 dlselftest）

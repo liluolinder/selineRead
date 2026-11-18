@@ -1329,8 +1329,12 @@ public class AppState {
     private let decodedImages = HashMap<String, DecodedImage>()
     /** URL → 是否已有后台任务在跑（防重复下载）。 */
     private let pendingImages = HashMap<String, Bool>()
-    /** 下载/解码失败的 URL：不再重试，避免每帧重复请求。 */
+    /** 下载/解码失败的 URL：不再重试，避免每帧重复请求（只在重试次数用尽后才写入）。 */
     private let failedCovers = HashMap<String, Bool>()
+    /** URL → 已失败次数（有限次退避重试，见 cover_retry.cj）。 */
+    private let coverFailureCounts = HashMap<String, Int64>()
+    /** URL → 下次允许重试的帧号。 */
+    private let coverRetryFrame = HashMap<String, Int64>()
     /** 解码失败后的重试次数（缓存文件损坏时删掉重下一次）。 */
     private let decodeRetries = HashMap<String, Int64>()
     /** 图片后台队列 + 固定 worker（替代「每张图 spawn 一个线程」）。 */
@@ -1490,6 +1494,8 @@ public class AppState {
     public var diagCardCount: Int64 = 0
     public var diagUploadCount: Int64 = 0
 
+    /** 帧计数器：封面退避重试、滚动检测这类"按帧计"的逻辑用。 */
+    private var frameCounter: Int64 = 0
     /** 上一帧的滚动位置快照（判断"这一帧是不是在滚动"）。 */
     private var lastScrollSnapshot: Float32 = 0.0
     /** 本帧是否在滚动中：卡片只画封面、不画文字（滚动跟手优先，停下立刻补字）。 */
@@ -1502,6 +1508,7 @@ public class AppState {
 
     /** 帧回调开头调用：重置本帧文本测量预算。 */
     public func beginFrameTextBudget(): Unit {
+        frameCounter += 1
         textMeasuresThisFrame = 0
         cardTextsPaintedThisFrame = 0
         // 滚动检测：所有页面的滚动状态求快照，单帧位移 >3px 就算"正在滚动"。
@@ -4226,6 +4233,8 @@ public class AppState {
                 glyph: "download"))
             index += 1
         }
+        // 网页版入口放这里：手机顶栏放不下第 4 个按钮（实测 360 宽会把「下载」挤出去）
+        items.add(SelineMenuItem("在网页打开", {=> openBookWebPage()}, glyph: "globe"))
         items.toArray()
     }
 
@@ -4873,6 +4882,25 @@ public class AppState {
         item
     }
 
+    /** 验收用：种入 6 本假收藏（不联网），用来看收藏页的「取消收藏」按钮。 */
+    @When[debug]
+    public func seedFavoritesForTest(): Unit {
+        loggedIn.value = true
+        favoritesLoaded = true
+        favoritesLoading.value = false
+        favoritesError.value = ""
+        favoritesNextPage.value = 0
+        let seeded = ArrayList<BookCell>()
+        var index: Int64 = 0
+        while (index < 6) {
+            seeded.add(BookCell(9100 + index, "testhash${index}",
+                "测试收藏 ${index + 1}", "测试作者", "", "epub · 1 MB"))
+            index += 1
+        }
+        favorites.value = seeded
+        writeDebugLog("favorites seeded: ${seeded.size}")
+    }
+
     /** 验收用：模拟连续滚动热门页（每 16ms 往下 12px），用来量滚动期帧时间。 */
     @When[debug]
     public func startScrollPerfForTest(steps: Int64): Unit {
@@ -4895,6 +4923,169 @@ public class AppState {
     public func persistDownloadsForTest(): Unit {
         persistDownloadHistory()
         writeDebugLog("download history persisted")
+    }
+
+    /* -------------------------------------------------- 封面失败重试 */
+
+    /**
+     * 这个封面现在是否要跳过：已放弃（失败 3 次）或在退避窗口内。
+     *
+     * 之前是"失败一次永久占位图"，CDN 抖一下就再也恢复不了；现在是有限次退避。
+     */
+    private func coverBlocked(url: String): Bool {
+        let attempts = match (coverFailureCounts.get(url)) {
+            case Some(value) => value
+            case None => 0
+        }
+        if (coverRetryGaveUp(attempts)) {
+            return true
+        }
+        if (attempts <= 0) {
+            return false
+        }
+        let retryAt = match (coverRetryFrame.get(url)) {
+            case Some(value) => value
+            case None => 0
+        }
+        frameCounter < retryAt
+    }
+
+    /** 记一次封面失败：次数 +1，按退避安排下次重试；到上限才永久放弃。 */
+    private func noteCoverFailure(url: String): Unit {
+        let attempts = match (coverFailureCounts.get(url)) {
+            case Some(value) => value + 1
+            case None => 1
+        }
+        coverFailureCounts[url] = attempts
+        if (coverRetryGaveUp(attempts)) {
+            failedCovers[url] = true
+            writeDebugLog("cover gave up: ${url} attempts=${attempts}")
+        } else {
+            coverRetryFrame[url] = frameCounter + coverRetryDelayFrames(attempts)
+            writeDebugLog("cover retry scheduled: ${url} attempts=${attempts}")
+        }
+    }
+
+    /* -------------------------------------------------- 封面缓存 */
+
+    /** 封面缓存目录（设置页「打开缓存目录」用）。 */
+    public func coverCacheDir(): String {
+        match (this.store) {
+            case Some(value) => value.directoryFor(SelineImageKind.Cover)
+            case None => ""
+        }
+    }
+
+    /** 封面缓存文件数。 */
+    public func coverCacheCount(): Int64 {
+        let directory = coverCacheDir()
+        if (directory.isEmpty()) {
+            return 0
+        }
+        try {
+            Int64(Directory.readFrom(Path(directory)).size)
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    /** 封面缓存占用字节数。 */
+    public func coverCacheBytes(): Int64 {
+        let directory = coverCacheDir()
+        if (directory.isEmpty()) {
+            return 0
+        }
+        var bytes: Int64 = 0
+        try {
+            for (info in Directory.readFrom(Path(directory))) {
+                bytes += info.size
+            }
+        } catch (_: Exception) {
+            ()
+        }
+        bytes
+    }
+
+    /** 清空封面磁盘缓存 + 内存里的纹理/解码结果（设置页按钮）。 */
+    public func clearCoverCache(): Unit {
+        match (this.store) {
+            case Some(value) =>
+                try {
+                    value.clear(kind: Some(SelineImageKind.Cover))
+                } catch (_: Exception) {
+                    ()
+                }
+            case None => ()
+        }
+        coverTextures.clear()
+        decodedImages.clear()
+        pendingImages.clear()
+        failedCovers.clear()
+        coverFailureCounts.clear()
+        coverRetryFrame.clear()
+        decodeRetries.clear()
+        showToastNow("已清理封面缓存", kind: ToastKind.Success)
+    }
+
+    /* -------------------------------------------------- 收藏页取消收藏 */
+
+    /** 收藏页：取消某本书的收藏（本地列表立刻移除，后台调 unsave）。 */
+    public func removeFavorite(bookId: Int64): Unit {
+        if (!loggedIn.value) {
+            showToastNow("取消收藏需要登录")
+            return
+        }
+        if (favoriteBusy.value) {
+            return
+        }
+        let clientBox = match (this.client) {
+            case Some(value) => value
+            case None =>
+                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                return
+        }
+        favoriteBusy.value = true
+        let _ = spawn {=>
+            try {
+                BookApi.unsave(clientBox.value, bookId)
+                postToUi({=>
+                    favoriteBusy.value = false
+                    let kept = ArrayList<BookCell>()
+                    for (cell in favorites.value) {
+                        if (cell.id != bookId) {
+                            kept.add(cell)
+                        }
+                    }
+                    favorites.value = kept
+                    showToastNow("已取消收藏", kind: ToastKind.Info)
+                })
+            } catch (failure: ZlibError) {
+                postToUi({=>
+                    favoriteBusy.value = false
+                    showToastNow("取消收藏失败：${friendlyErrorMessage(failure)}", kind: ToastKind.Error)
+                })
+            } catch (failure: Exception) {
+                postToUi({=>
+                    favoriteBusy.value = false
+                    showToastNow("取消收藏失败：${failure.message}", kind: ToastKind.Error)
+                })
+            }
+        }
+    }
+
+    /* -------------------------------------------------- 网页打开 */
+
+    /** 在浏览器里打开当前详情页的网页版（方便看完整简介/评论/加入书架）。 */
+    public func openBookWebPage(): Unit {
+        if (detailId.value <= 0 || detailHash.value.isEmpty()) {
+            showToastNow("正在获取中，请稍后")
+            return
+        }
+        if (this.client.isNone()) {
+            showToastNow("客户端未就绪", kind: ToastKind.Error)
+            return
+        }
+        selineOpenUrl("${currentSite()}/book/${detailId.value}/${detailHash.value}")
     }
 
     /* -------------------------------------------------- 网络封面 */
@@ -4972,7 +5163,7 @@ public class AppState {
     }
 
     private func scheduleDecode(path: String, url: String): Unit {
-        if (failedCovers.contains(url) || pendingImages.contains(url) ||
+        if (coverBlocked(url) || pendingImages.contains(url) ||
             decodedImages.contains(url) || coverTextures.contains(url)) {
             return
         }
@@ -4982,7 +5173,7 @@ public class AppState {
 
     private func scheduleImageFetch(url: String, kind: SelineImageKind,
         imageStore: SelineImageStore): Unit {
-        if (failedCovers.contains(url) || pendingImages.contains(url)) {
+        if (coverBlocked(url) || pendingImages.contains(url)) {
             return
         }
         // 同时压太多 HTTPS 请求会拖慢整体（底层 TLS 在部分环境下还不稳定），
@@ -5088,7 +5279,7 @@ public class AppState {
             case Some(image) =>
                 decodedImages[job.url] = image
             case None =>
-                failedCovers[job.url] = true
+                noteCoverFailure(job.url)
         }
     }
 
@@ -5117,7 +5308,7 @@ public class AppState {
                         case None => ()
                     }
                 } else {
-                    failedCovers[job.url] = true
+                    noteCoverFailure(job.url)
                 }
         }
     }

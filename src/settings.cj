@@ -511,6 +511,34 @@ func downloadSettings(state: AppState): Unit {
             Spacer()
         }.hug().fillWidth()
     }
+    settingsSection("grid", "封面缓存", hint: "可随时清理") {
+        // 手机放不下一行"统计 + 两个按钮"（实测 390 宽会把第二个按钮挤出卡片），
+        // 所以手机改成两行：统计一行、按钮一行。
+        if (isMobileLayout()) {
+            VStack(spacing: vp(SELINE_SPACE_SM)) {
+                Label("${state.coverCacheCount()} 张 · ${formatBytes(state.coverCacheBytes())}")
+                    .fontSize(theme.fontBody).muted()
+                HStack(spacing: vp(SELINE_SPACE_SM)) {
+                    SelineButton("清理缓存", {=> state.clearCoverCache()}, glyph: "trash",
+                        kind: SelineButtonKind.Ghost, compact: true)
+                    SelineButton("打开缓存目录", {=> selineOpenFolder(state.coverCacheDir())},
+                        glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
+                    Spacer()
+                }.hug().fillWidth()
+            }.hug().fillWidth()
+        } else {
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                Label("${state.coverCacheCount()} 张 · ${formatBytes(state.coverCacheBytes())}")
+                    .fontSize(theme.fontBody).muted()
+                Spacer()
+                SelineButton("清理缓存", {=> state.clearCoverCache()}, glyph: "trash",
+                    kind: SelineButtonKind.Ghost, compact: true)
+                SelineButton("打开缓存目录", {=> selineOpenFolder(state.coverCacheDir())},
+                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
+            }.hug().fillWidth()
+        }
+        settingsHint("about", "封面缓存在临时目录（%TEMP%\\SelineRead\\covers）：删掉只影响下次加载速度。")
+    }
     settingsSection("warn", "下载说明", hint: "zlib 链接的限制") {
         settingsHint("warn", "zlib 的下载链接不支持 Range / 多线程，所以是单线程下载。")
         settingsHint("warn", "「停止」后需要重新下载，不会从中间继续。")

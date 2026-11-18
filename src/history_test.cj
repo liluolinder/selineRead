@@ -107,3 +107,20 @@ func downloadsFileMissingIsEmpty(): Unit {
     let loaded = readDownloadsFile(Path("target").join("missing-downloads.json").toString())
     @Expect(loaded.records.size, 0)
 }
+/* -------------------------------------------------- 封面重试策略 */
+
+@Test
+func coverRetryBacksOff(): Unit {
+    // 退避：第 1 次失败等 120 帧（约 2s），第 2 次 240 帧（约 4s）
+    @Expect(coverRetryDelayFrames(1), 120)
+    @Expect(coverRetryDelayFrames(2), 240)
+    // 防御：0/负数按第 1 次算，别算出 0 帧（等于立刻重试）
+    @Expect(coverRetryDelayFrames(0), 120)
+}
+
+@Test
+func coverRetryGivesUpAtLimit(): Unit {
+    @Expect(coverRetryGaveUp(0), false)
+    @Expect(coverRetryGaveUp(2), false)
+    @Expect(coverRetryGaveUp(3), true)
+}

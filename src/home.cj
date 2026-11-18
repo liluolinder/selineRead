@@ -54,7 +54,8 @@ func homePage(state: AppState): Unit {
 }
 
 /** 书脊网格：列数随窗口宽度自适应；`limit > 0` 时只渲染前 N 张（懒加载用）。 */
-func bookGrid(state: AppState, items: ArrayList<BookCell>, limit!: Int64 = -1): Unit {
+func bookGrid(state: AppState, items: ArrayList<BookCell>, limit!: Int64 = -1,
+    unfavorite!: Bool = false): Unit {
     if (items.isEmpty()) {
         return
     }
@@ -66,7 +67,7 @@ func bookGrid(state: AppState, items: ArrayList<BookCell>, limit!: Int64 = -1): 
             if (index >= count) {
                 break
             }
-            BookCard(state, item)
+            BookCard(state, item, unfavorite: unfavorite)
             index += 1
         }
     }.spacing(SELINE_SPACE_MD, SELINE_SPACE_MD)
@@ -86,12 +87,21 @@ let BOOK_CARD_PAD: Float32 = 8.0
 class BookCard <: Widget {
     private let state: AppState
     private let cell: BookCell
+    /**
+     * 收藏页专用：封面右上角画「取消收藏」星钮。
+     *
+     * 放进卡片本身而不是另做一个收藏专用卡片：网格/懒加载/骨架/深色适配全复用，
+     * 只是多一个可点区域（手机没有 hover，所以按钮常显）。
+     */
+    private let unfavorite: Bool
     private var frame = Rect.zero()
     private var hovered = false
+    private var unfavHovered = false
 
-    init(state: AppState, cell: BookCell) {
+    init(state: AppState, cell: BookCell, unfavorite!: Bool = false) {
         this.state = state
         this.cell = cell
+        this.unfavorite = unfavorite
         emit(this)
     }
 
@@ -106,6 +116,14 @@ class BookCard <: Widget {
 
     public func layout(_: UiContext, rect: Rect): Unit {
         frame = rect
+    }
+
+    /** 「取消收藏」星钮的矩形：贴在封面右上角。 */
+    private func unfavRect(): Rect {
+        let coverW = frame.w - BOOK_CARD_PAD * 2.0
+        let size: Float32 = 26.0
+        Rect(frame.x + BOOK_CARD_PAD + coverW - size - 6.0,
+            frame.y + BOOK_CARD_PAD + 6.0, size, size)
     }
 
     public func draw(ctx: UiContext): Unit {
@@ -124,6 +142,14 @@ class BookCard <: Widget {
         let cover = Rect(frame.x + BOOK_CARD_PAD, frame.y + BOOK_CARD_PAD, coverW, coverH)
         // 封面圆角 = 卡片圆角 - 内边距，两条圆弧同心
         drawBookCover(ctx, state, cell.cover, cover, BOOK_CARD_RADIUS - BOOK_CARD_PAD)
+        // 收藏页：封面右上角「取消收藏」（深色圆底 + 星，hover 变红提示是"移除"）
+        if (unfavorite) {
+            let target = unfavRect()
+            let tint = if (unfavHovered) { palette.danger } else { palette.text }
+            paintSurface(ctx.renderer, target, Color.rgba(0, 0, 0, 120), target.w * 0.5)
+            drawGlyph(ctx.renderer, "star",
+                centeredSquare(target.centerX(), target.centerY(), 15.0), tint, 1.0)
+        }
         // 滚动中的帧只画封面：文字 shaping 是滚动帧的大头，跟手优先；停下就补字
         if (state.isFastScrolling()) {
             return
@@ -155,11 +181,19 @@ class BookCard <: Widget {
         match (event) {
             case UiEvent.MouseMove(x, y) =>
                 hovered = frame.contains(x, y)
+                unfavHovered = unfavorite && unfavRect().contains(x, y)
                 false
             case UiEvent.MouseDown(MouseButton.Left, x, y) =>
-                frame.contains(x, y)
+                if (unfavorite && unfavRect().contains(x, y)) {
+                    true
+                } else {
+                    frame.contains(x, y)
+                }
             case UiEvent.MouseUp(MouseButton.Left, x, y) =>
-                if (frame.contains(x, y)) {
+                if (unfavorite && unfavRect().contains(x, y)) {
+                    state.removeFavorite(cell.id)
+                    true
+                } else if (frame.contains(x, y)) {
                     state.openBook(cell)
                     true
                 } else {

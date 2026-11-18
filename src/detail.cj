@@ -67,6 +67,12 @@ func detailToolRow(state: AppState): Unit {
             } else {
                 SelineButtonKind.Ghost
             }, compact: true)
+        // 网页版：浏览器打开完整页面（简介/评论/加入书架那边更全）。
+        // 手机顶栏 360 宽放不下第 4 个按钮，入口改到「下载」菜单里。
+        if (!isMobileLayout()) {
+            SelineButton("网页", {=> state.openBookWebPage()}, glyph: "globe",
+                kind: SelineButtonKind.Ghost, compact: true)
+        }
         DownloadMenuButton(state)
     }.hug().fillWidth().padding(PAGE_PAD, 10.0, PAGE_PAD, 2.0)
 }
