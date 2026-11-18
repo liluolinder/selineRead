@@ -955,3 +955,25 @@ func clearBooklistQueryResetsBothSides(): Unit {
     @Expect(state.booklistQuery.value, "")
     @Expect(state.searchText.value, "")
 }
+
+/* -------------------------------------------------- 下载页书名过滤 */
+
+@Test
+func downloadQueryFiltersByTitle(): Unit {
+    let state = AppState(persist: false)
+    state.downloadItems.value = ArrayList<DownloadItem>()
+    state.downloadItems.value.add(dlItem("a", DL_COMPLETED))
+    state.downloadItems.value.add(dlItem("b", DL_FAILED))
+    state.downloadItems.value.add(dlItem("c", DL_COMPLETED))
+    // dlItem 的标题是「书 <id>」：过滤 "书 a" 只命中 a
+    state.setDownloadQuery("书 a")
+    let visible = state.visibleDownloads()
+    @Expect(visible.size, 1)
+    @Expect(visible[0].taskId, "a")
+    // 大小写与前后空格不敏感
+    state.setDownloadQuery("  书 A ")
+    @Expect(state.visibleDownloads().size, 1)
+    // 清掉过滤：全部回来
+    state.clearDownloadQuery()
+    @Expect(state.visibleDownloads().size, 3)
+}

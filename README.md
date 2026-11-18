@@ -74,6 +74,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 收藏页多选批量取消（全选/筛后全选/逐本切换，Esc 退出） | 完成 |
 | 书单详情「在网页打开」（用接口给的 `link`，缺省退回 `/booklist/{id}`） | 完成 |
 | 书单页搜索词可见化（工具条显示"书单搜索：…" + 清除；切页签时搜索框自动换内容） | 完成 |
+| 下载页按书名过滤（本地匹配，标题行显示"匹配 N 个"） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -237,6 +238,7 @@ $env:SELINE_READ_DOWNLOAD_CONCURRENCY="4"  # 设置下载并发档位（会写 c
 $env:SELINE_READ_FAVORITES_SELECT="1"      # 收藏页多选模式 + 选中前两本（截图用）
 $env:SELINE_READ_BOOKLIST_DETAIL="1"       # 离线打开假书单详情（截图用）
 $env:SELINE_READ_BOOKLIST_QUERY="科幻"       # 书单页带搜索词 + 假书单列表（截图用）
+$env:SELINE_READ_DOWNLOAD_QUERY="三体"       # 下载页按书名过滤（配合 DOWNLOADS_SEED）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -323,6 +325,19 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 下载页按书名过滤
+
+下载任务一多，只有"全部 / 进行中 / 已结束"三段就不够用了。
+
+- 工具条加「按书名过滤下载记录」输入框 + 清除；**只在本地记录里匹配**，不发请求；
+- 大小写、前后空格不敏感（与收藏页的本地筛选同一套写法）；
+- 标题行变成「N 个任务 · 匹配 M 个」，空结果给「没有匹配的下载记录 + 书名过滤：xxx + 清除过滤」；
+- 手机上「计数 + 重试 + 排序 + 清空」一行放不下（实测排序被切掉），
+  改成手机第二行放「排序 / 清空已结束」，桌面仍是一行。
+
+实测（`SELINE_READ_DOWNLOADS_SEED=1` + `SELINE_READ_DOWNLOAD_QUERY=三体`）：
+桌面 1280 显示「3 个任务 · 匹配 1 个」且只剩「三体全集」；手机 390 两行工具条不溢出。
 
 ## 书单搜索：把"正在筛什么"显示出来
 

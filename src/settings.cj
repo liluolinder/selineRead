@@ -759,7 +759,14 @@ func downloadsPage(state: AppState): Unit {
                     downloadToolbar(state)
                     let visible = state.visibleDownloads()
                     if (visible.isEmpty()) {
-                        emptyBlock("tune", "没有符合筛选的下载", "把筛选切回「全部」看看")
+                        if (!state.downloadQuery.value.trimAscii().isEmpty()) {
+                            emptyBlock("search", "没有匹配的下载记录",
+                                "书名过滤：${state.downloadQuery.value}；清除后再看",
+                                actionLabel: "清除过滤",
+                                onAction: Some({=> state.clearDownloadQuery()}))
+                        } else {
+                            emptyBlock("tune", "没有符合筛选的下载", "把筛选切回「全部」看看")
+                        }
                     } else {
                         for (item in visible) {
                             downloadRow(state, item)
@@ -794,27 +801,53 @@ func downloadToolbar(state: AppState): Unit {
     let clearOnTopRow = hasFinished && !isMobileLayout()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
         HStack(spacing: vp(SELINE_SPACE_SM)) {
-            Label("${state.downloadItems.value.size} 个任务").fontSize(theme.fontCaption).muted()
+            let query = state.downloadQuery.value.trimAscii()
+            let countText = if (query.isEmpty()) {
+                "${state.downloadItems.value.size} 个任务"
+            } else {
+                "${state.downloadItems.value.size} 个任务 · 匹配 ${state.visibleDownloads().size} 个"
+            }
+            Label(countText).fontSize(theme.fontCaption).muted()
             Spacer()
             if (retryable > 0) {
                 SelineButton("重试失败 ${retryable}", {=> state.retryAllFailedDownloads()},
                     glyph: "refresh", kind: SelineButtonKind.Secondary, compact: true)
             }
             // 排序做成"点一下换一种"：三个模式不值得占一行分段控件
-            SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
-                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
-            if (clearOnTopRow) {
-                SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
-                    glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+            // 手机上「匹配 N 个 + 重试 + 排序 + 清空」一行放不下（实测排序被切掉），
+            // 所以手机把排序/清空挪到第二行。
+            if (!isMobileLayout()) {
+                SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
+                    glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+                if (clearOnTopRow) {
+                    SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                        glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+                }
             }
         }.hug().fillWidth()
-        if (hasFinished && isMobileLayout()) {
-            HStack(spacing: vp(0.0)) {
+        if (isMobileLayout()) {
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
                 Spacer()
-                SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
-                    glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+                SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
+                    glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+                if (hasFinished) {
+                    SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                        glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+                }
             }.hug().fillWidth()
         }
+        // 书名过滤：任务多时状态筛选不够用（只筛本地记录，不发请求）
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            SelineTextField(state.downloadQuery.value,
+                {text => state.setDownloadQuery(text)},
+                placeholder: "按书名过滤下载记录", glyph: "search", height: 34.0,
+                width: if (isMobileLayout()) { 0.0 } else { 320.0 })
+                .flex()
+            if (!state.downloadQuery.value.trimAscii().isEmpty()) {
+                SelineButton("清除", {=> state.clearDownloadQuery()}, glyph: "close",
+                    kind: SelineButtonKind.Ghost, compact: true)
+            }
+        }.hug().fillWidth()
         SelineSegmented(DOWNLOAD_FILTER_LABELS, state.downloadFilter.value,
             {index => state.setDownloadFilter(index)}, stretch: true, minSegment: 72.0)
             .fillWidth()

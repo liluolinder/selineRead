@@ -1459,6 +1459,9 @@ public class AppState {
     /** 已选中的收藏 id（只在多选模式下有意义）。 */
     private let favoritesSelection = HashSet<Int64>()
 
+    /** 下载页书名过滤关键词（本地匹配，空串 = 不过滤）。 */
+    public let downloadQuery = State<String>("")
+
     /** 每站点同时下载数（0 = 库默认 16）。 */
     public let downloadConcurrency = State<Int64>(0)
 
@@ -6048,7 +6051,31 @@ public class AppState {
 
     /** 下载页展示列表：按当前排序 + 筛选生成快照。 */
     public func visibleDownloads(): ArrayList<DownloadItem> {
-        downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
+        let base = downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
+        let needle = downloadQuery.value.trimAscii().toAsciiLower()
+        if (needle.isEmpty()) {
+            return base
+        }
+        // 书名过滤是本地匹配：任务多到要翻的时候，状态筛选不够用
+        let kept = ArrayList<DownloadItem>()
+        for (item in base) {
+            if (item.title.toAsciiLower().contains(needle)) {
+                kept.add(item)
+            }
+        }
+        kept
+    }
+
+    /** 下载页"书名过滤"输入；空串 = 不过滤。 */
+    public func setDownloadQuery(text: String): Unit {
+        downloadQuery.value = text
+    }
+
+    public func clearDownloadQuery(): Unit {
+        if (downloadQuery.value.isEmpty()) {
+            return
+        }
+        downloadQuery.value = ""
     }
 
     /* -------------------------------------------------- 书籍右键菜单 */

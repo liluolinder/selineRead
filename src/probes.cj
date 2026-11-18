@@ -352,6 +352,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             state.toggleFavoriteSelected(state.favorites.value[1].id)
         }
     }
+    let downloadQueryEnv = getVariable("SELINE_READ_DOWNLOAD_QUERY") ?? ""
+    if (!downloadQueryEnv.isEmpty()) {
+        // 验收：下载页按书名过滤（配合 SELINE_READ_DOWNLOADS_SEED）
+        state.downloadQuery.value = downloadQueryEnv
+    }
     let concurrencyEnv = getVariable("SELINE_READ_DOWNLOAD_CONCURRENCY") ?? ""
     if (!concurrencyEnv.isEmpty()) {
         // 验收：设置并发档位（会写 config.json，也会调库的 setMaxConnectionsPerHost）
