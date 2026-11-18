@@ -42,6 +42,93 @@ func warmUpTextPipelines(ctx: UiContext): Unit {
 
 /** 标题栏高度（窗口按钮、居中搜索框都按它对齐）。 */let TITLE_BAR_HEIGHT: Float32 = 52.0
 
+/** 搜索框的固定焦点 id：Ctrl+F 用它把光标送进标题栏搜索框。 */
+let SEARCH_FOCUS_ID: String = "read-search-field"
+
+/**
+ * 全局快捷键（桌面）：
+ *
+ * - `Ctrl+F` 聚焦搜索框；`Ctrl+R` 刷新当前列表；`Ctrl+1..6` 切换一级页签；
+ * - `Esc` 按层级关闭（筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索）。
+ *
+ * 它是 ZStack 的最后一个子节点：chui 后画的先派发键盘事件，所以能比内容区先看到按键；
+ * 不处理的键返回 false，正常落进聚焦的输入框（打字不受影响）。
+ */
+class GlobalShortcuts <: Widget {
+    private let state: AppState
+
+    init(state: AppState) {
+        this.state = state
+        emit(this)
+    }
+
+    public func measure(_: UiContext, _: Size): Size {
+        Size(0.0, 0.0)
+    }
+
+    public func layout(_: UiContext, _: Rect): Unit {
+        ()
+    }
+
+    public func draw(_: UiContext): Unit {
+        ()
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+
+    public func handle(ctx: UiContext, event: UiEvent): Bool {
+        match (event) {
+            case UiEvent.KeyDown(key, repeated) =>
+                if (repeated) {
+                    return false
+                }
+                match (key) {
+                    case Key.Escape =>
+                        if (state.handleEscapeShortcut()) {
+                            writeDebugLog("shortcut: esc handled")
+                            return true
+                        }
+                        return false
+                    case Key.Letter(code) =>
+                        return handleCommandLetter(ctx, code)
+                    case Key.Digit(code) =>
+                        if (!ctx.keyModifiers().command) {
+                            return false
+                        }
+                        let index = Int64(code) - 49
+                        if (index >= 0 && index <= 5) {
+                            state.tabSelectFromRail(index)
+                            writeDebugLog("shortcut: ctrl+${index + 1} -> tab ${index}")
+                            return true
+                        }
+                        return false
+                    case _ => return false
+                }
+            case _ => return false
+        }
+    }
+
+    private func handleCommandLetter(ctx: UiContext, code: UInt8): Bool {
+        if (!ctx.keyModifiers().command) {
+            return false
+        }
+        // 65 = 'A'：sdl 的 Letter 用 ASCII 大写。
+        if (code == 70) {
+            ctx.focus(SEARCH_FOCUS_ID)
+            writeDebugLog("shortcut: ctrl+f focus search")
+            return true
+        }
+        if (code == 82) {
+            state.reloadCurrentPage()
+            writeDebugLog("shortcut: ctrl+r reload")
+            return true
+        }
+        false
+    }
+}
+
 /** 整个窗口的树。 */
 func appShell(state: AppState): Unit {
     let palette = selineTheme().palette
@@ -101,6 +188,9 @@ func appShell(state: AppState): Unit {
             {=> state.closeSearchHistory()}, width: 260.0,
             spring: state.searchHistorySpring)
     }
+    // 全局快捷键必须最后挂：chui 按"后画的先派发"，它才能比内容区先拿到键盘。
+    // 不处理的键返回 false，正常落到聚焦的输入框里。
+    GlobalShortcuts(state)
     // 全窗口覆盖：边缘 6px 内按下进入缩放，其余事件下传（不挡标题栏/按钮）
     WindowResizeEdges(state)
     }.alignment(Alignment.TopLeading).fillWidth().fillHeight()
@@ -192,7 +282,8 @@ func mobileTitleBar(state: AppState): Unit {
                 placeholder: "搜索书名、作者…", glyph: "search",
                 width: fieldWidth, height: 36.0,
                 onSubmit: {=> state.submitSearch()},
-                onClick: {=> state.openSearchHistory()})
+                onClick: {=> state.openSearchHistory()},
+                focusId: SEARCH_FOCUS_ID)
             Spacer()
             SelineCaptionControls(state.window(), barHeight: TITLE_BAR_HEIGHT)
         }.crossAxisAlignment(CrossAxisAlignment.Center).hug().fillWidth()

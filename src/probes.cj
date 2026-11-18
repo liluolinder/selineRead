@@ -303,6 +303,26 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
         state.startScrollPerfForTest(steps)
     }
+    // 验收：直接驱动 Esc / 刷新逻辑（真实的键→widget 派发由外部 OS 级按键测试覆盖，
+    // DesktopApp 不暴露合成键盘事件的公开 API，见 README「验收开关」说明）。
+    let shortcutTest = getVariable("SELINE_READ_SHORTCUT_TEST") ?? ""
+    if (!shortcutTest.isEmpty()) {
+        let _ = spawn {=>
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("shortcut: test='${shortcutTest}' before detail=${state.detailOpen.value} " +
+                    "search='${state.lastKeyword.value}' tab=${state.tab.value}")
+                if (shortcutTest == "escape") {
+                    let handled = state.handleEscapeShortcut()
+                    writeDebugLog("shortcut: esc handled=${handled} after detail=${state.detailOpen.value} " +
+                        "search='${state.lastKeyword.value}'")
+                } else if (shortcutTest == "reload") {
+                    state.reloadCurrentPage()
+                    writeDebugLog("shortcut: reload done tab=${state.tab.value}")
+                }
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_FAKE_SEARCH_PAGE") ?? "") == "1") {
         // 离线截图搜索结果页（筛选条 + 假书卡），不依赖网络
         state.forceFakeSearchForShot()

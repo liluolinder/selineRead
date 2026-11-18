@@ -5241,6 +5241,70 @@ public class AppState {
         }
     }
 
+    /* -------------------------------------------------- 全局快捷键 */
+
+    /**
+     * Esc 的优先级：从最上层浮层开始关。
+     *
+     * 顺序：搜索筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索。
+     * 返回 true 表示按键被消费；调用方据此决定是否继续往下传。
+     */
+    public func handleEscapeShortcut(): Bool {
+        if (searchFilterOpen.value) {
+            searchFilterOpen.value = false
+            return true
+        }
+        if (searchHistoryOpen.value) {
+            searchHistoryOpen.value = false
+            return true
+        }
+        if (downloadMenuOpen.value) {
+            closeDownloadMenu()
+            return true
+        }
+        if (loginDialogOpen.value) {
+            closeLoginDialog()
+            return true
+        }
+        if (detailOpen.value) {
+            closeDetail()
+            return true
+        }
+        if (booklistOpen.value) {
+            closeBooklist()
+            return true
+        }
+        if (!lastKeyword.value.isEmpty()) {
+            searchGeneration += 1
+            resetSearchState()
+            setRootTab(TAB_HOME)
+            return true
+        }
+        false
+    }
+
+    /** Ctrl+R：按当前页面重新加载列表数据（二级页面请先 Esc 返回）。 */
+    public func reloadCurrentPage(): Unit {
+        if (detailOpen.value || booklistOpen.value) {
+            showToastNow("当前页面不支持直接刷新；按 Esc 返回后再试", kind: ToastKind.Info)
+            return
+        }
+        if (!lastKeyword.value.isEmpty()) {
+            submitSearch()
+            return
+        }
+        if (tab.value == TAB_FAVORITES) {
+            invalidateFavorites()
+            loadFavorites()
+            return
+        }
+        if (tab.value == TAB_BOOKLISTS) {
+            loadBooklists()
+            return
+        }
+        reloadPopular()
+    }
+
     /* -------------------------------------------------- 网络封面 */
 
     /**

@@ -145,3 +145,34 @@ func searchFilterUnknownFallsBackToAll(): Unit {
     @Expect(searchFilterValue(SEARCH_ORDER_VALUES, -1), "")
     @Expect(searchFilterValue(SEARCH_LANGUAGE_VALUES, 1), "chinese")
 }
+
+/* -------------------------------------------------- Esc 优先级 */
+
+@Test
+func escapeClosesSearchFilterFirst(): Unit {
+    let state = AppState()
+    state.searchFilterOpen.value = true
+    state.searchHistoryOpen.value = true
+    @Expect(state.handleEscapeShortcut(), true)
+    @Expect(state.searchFilterOpen.value, false)
+    // 只关最上面一层：历史面板还开着
+    @Expect(state.searchHistoryOpen.value, true)
+    @Expect(state.handleEscapeShortcut(), true)
+    @Expect(state.searchHistoryOpen.value, false)
+}
+
+@Test
+func escapeWithoutLayersIsIgnored(): Unit {
+    let state = AppState()
+    // 没有任何浮层/二级页/搜索态：Esc 不消费，避免"按了没反应还吃键"
+    @Expect(state.handleEscapeShortcut(), false)
+}
+
+@Test
+func escapeExitsSearchMode(): Unit {
+    let state = AppState()
+    state.searchText.value = "三体"
+    state.lastKeyword.value = "三体"
+    @Expect(state.handleEscapeShortcut(), true)
+    @Expect(state.lastKeyword.value, "")
+}

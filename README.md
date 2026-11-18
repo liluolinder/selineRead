@@ -192,10 +192,33 @@ $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页
 $env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
+$env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
 $env:SELINE_READ_DOWNLOADS_PERSIST="1"    # 把当前已结束的记录落盘（验证持久化写入）
 $env:SELINE_READ_SCROLL_PERF="180"        # 启动 1.2s 后连续滚动 180 步，量滚动期帧时间
 $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载一本书，日志 dlselftest）
 ```
+## 快捷键（桌面）
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Ctrl+F` | 聚焦标题栏搜索框 |
+| `Ctrl+R` | 刷新当前列表（搜索态重搜；收藏/书单/热门各自重拉；二级页面提示先 Esc） |
+| `Ctrl+1..6` | 切换一级页签（热门 / 收藏 / 书单 / 下载 / 设置 / 账号） |
+| `Esc` | 按层级关闭：筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索 |
+
+实现要点：
+
+- `GlobalShortcuts` 挂在窗口 `ZStack` 的**最后一个**子节点：chui 按"后画的先派发"处理
+  键盘事件，所以它比内容区先看到按键；不处理的键返回 `false`，正常落进聚焦的输入框，
+  打字不受影响；
+- 键盘事件路由（`chui/core/keyboard_capture.cj`）在"没有 capture 绑定"时会传到
+  `root.handle`，所以全局快捷键不需要抢焦点；
+- `SelineTextField` 新增 `focusId` 参数：自动 id 按构建顺序生成、外部算不出来，
+  传固定名后 `Ctrl+F` 才能 `ctx.focus(...)` 到搜索框。
+
+验收：`SELINE_READ_SHORTCUT_TEST=escape|reload` 直接驱动逻辑；真实键派发用 OS 级
+`keybd_event` + 点击标题栏激活窗口验证（日志 `shortcut: esc handled` → `NAV home`）。
+
 ## 搜索筛选
 
 结果页顶部一行摘要（如「最新上传 · 中文 · EPUB」）+「筛选」按钮，点开后三个分段控件：
