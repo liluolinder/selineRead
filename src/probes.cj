@@ -373,6 +373,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_FILTER") ?? "") == "1") {
         state.openSearchFilterForTest()
     }
+    let favoritesFilter = getVariable("SELINE_READ_FAVORITES_FILTER") ?? ""
+    if (!favoritesFilter.isEmpty()) {
+        state.setFavoritesFilter(favoritesFilter)
+    }
     if ((getVariable("SELINE_READ_FAVORITES_SEED") ?? "") == "1") {
         state.seedFavoritesForTest()
     }

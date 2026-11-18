@@ -14,16 +14,34 @@ import std.sort.sort
 let FAVORITES_SORT_LABELS: Array<String> = ["最近收藏", "按书名", "按作者"]
 
 /**
+ * 一条收藏是否命中本地筛选（书名 / 作者，忽略大小写）。
+ *
+ * 空筛选 = 全都要。收藏是本地已有的数据，筛选不必再发请求。
+ */
+func favoriteMatchesFilter(cell: BookCell, filter: String): Bool {
+    let needle = filter.trimAscii().toAsciiLower()
+    if (needle.isEmpty()) {
+        return true
+    }
+    cell.title.toAsciiLower().contains(needle) || cell.author.toAsciiLower().contains(needle)
+}
+
+/**
  * 按模式生成排好序的新列表（不改动入参）。
  *
  * - 0 最近收藏：保持接口顺序（服务端就是最近在前）
  * - 1 按书名：忽略大小写
  * - 2 按作者：作者相同再按书名，避免同一作者的书顺序随机
+ *
+ * `filter` 非空时先按书名/作者过滤，再排序。
  */
-func sortedFavorites(items: ArrayList<BookCell>, mode: Int64): ArrayList<BookCell> {
+func sortedFavorites(items: ArrayList<BookCell>, mode: Int64,
+    filter!: String = ""): ArrayList<BookCell> {
     let copy = ArrayList<BookCell>()
     for (cell in items) {
-        copy.add(cell)
+        if (favoriteMatchesFilter(cell, filter)) {
+            copy.add(cell)
+        }
     }
     if (mode == 1) {
         sort(copy, key: {cell => cell.title.toAsciiLower()}, stable: true)

@@ -63,6 +63,13 @@ func favoritesPage(state: AppState): Unit {
                     if (!state.favoritesLoading.value && state.favorites.value.isEmpty() &&
                         state.favoritesError.value.isEmpty()) {
                         emptyBlock("star", "还没有收藏", "在 Z-Library 网页端收藏书籍后会显示在这里")
+                    } else if (!state.favoritesLoading.value && !state.favorites.value.isEmpty() &&
+                        state.visibleFavorites().isEmpty()) {
+                        // 有收藏、只是筛不出来：给一条"清除筛选"的出口，别让用户以为收藏没了
+                        emptyBlock("search", "没有匹配的收藏",
+                            "换个关键词，或清除筛选看全部 ${state.favorites.value.size} 本",
+                            actionLabel: "清除筛选",
+                            onAction: Some({=> state.clearFavoritesFilter()}))
                     }
                 }
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
@@ -71,14 +78,33 @@ func favoritesPage(state: AppState): Unit {
 }
 
 
-/** 收藏页工具条：数量 + 排序（点一下换一种）。 */
+/** 收藏页工具条：数量 + 本地筛选 + 排序（点一下换一种）。 */
 func favoritesToolbar(state: AppState): Unit {
     let theme = selineTheme()
-    HStack(spacing: vp(SELINE_SPACE_SM)) {
-        Label("${state.favorites.value.size} 本收藏")
-            .fontSize(theme.fontCaption).muted()
-        Spacer()
-        SelineButton("排序：${state.favoritesSortLabel()}", {=> state.cycleFavoritesSort()},
-            glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+    let filtering = !state.favoritesFilter.value.trimAscii().isEmpty()
+    VStack(spacing: vp(SELINE_SPACE_SM)) {
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            let count = if (filtering) {
+                "${state.favorites.value.size} 本收藏 · 筛选后 ${state.visibleFavorites().size} 本"
+            } else {
+                "${state.favorites.value.size} 本收藏"
+            }
+            Label(count).fontSize(theme.fontCaption).muted()
+            Spacer()
+            SelineButton("排序：${state.favoritesSortLabel()}", {=> state.cycleFavoritesSort()},
+                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+        }.hug().fillWidth()
+        // 本地筛选：只筛已经加载的收藏，不发请求
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            SelineTextField(state.favoritesFilter.value,
+                {text => state.setFavoritesFilter(text)},
+                placeholder: "在收藏里搜索书名 / 作者", glyph: "search",
+                height: 34.0, width: if (isMobileLayout()) { 0.0 } else { 320.0 })
+                .flex()
+            if (filtering) {
+                SelineButton("清除", {=> state.clearFavoritesFilter()}, glyph: "close",
+                    kind: SelineButtonKind.Ghost, compact: true)
+            }
+        }.hug().fillWidth()
     }.hug().fillWidth()
 }

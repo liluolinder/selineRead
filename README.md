@@ -60,6 +60,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 搜索筛选（排序 / 语言 / 格式，随配置持久化） | 完成 |
 | 收藏页取消收藏（卡片右上角星钮） | 完成 |
 | 收藏页排序（最近收藏 / 按书名 / 按作者，本地排序） | 完成 |
+| 收藏页本地筛选（书名/作者关键词，不重新请求） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -203,6 +204,7 @@ $env:SELINE_READ_SEARCH_HISTORY_SEED="三体,活着"   # 种入搜索历史（�
 $env:SELINE_READ_OPEN_SEARCH_HISTORY="1"  # 启动后展开搜索历史面板（截图用）
 $env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记录（不写盘）
 $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页的「取消收藏」星钮）
+$env:SELINE_READ_FAVORITES_FILTER="测试收藏 3"  # 收藏页本地筛选关键词（配合 SEED）
 $env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
 $env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认）/ newest
 $env:SELINE_READ_CLIENT_STALL_TEST="1"    # 强制进入「站点连接失败」卡片（不等 20s 看门狗）
@@ -307,6 +309,15 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 
 实测：断网时用 `SELINE_READ_FAVORITES_SEED=1` 种入 6 条收藏截图（桌面 1280 / 手机 390），
 工具条「6 本收藏 + 排序：最近收藏」正常显示；连续切换排序的三条路径由单测覆盖。
+
+### 本地筛选
+
+- 工具条第二行是筛选框：按**书名 / 作者**做不区分大小写的包含匹配，只筛已加载的收藏
+  （不发请求）；数量文案变成「6 本收藏 · 筛选后 1 本」；
+- 筛不出来时给「没有匹配的收藏 + 清除筛选」空态，而不是空白页；
+- 筛选与排序在同一个快照里算（`sortedFavorites(items, mode, filter)`），缓存机制不变；
+- 实测：`SELINE_READ_FAVORITES_FILTER="测试收藏 3"` → 桌面/手机都只剩 1 本，数量文案正确；
+  无命中时显示空态卡片（截图确认）。
 
 ## 最近阅读
 

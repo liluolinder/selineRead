@@ -1409,6 +1409,8 @@ public class AppState {
     public let favoritesSort = State<Int64>(0)
     /** 排序后的展示列表（只在数据/排序变化时重算，别每帧排几百条）。 */
     private let favoritesSorted = State<ArrayList<BookCell>>(ArrayList<BookCell>())
+    /** 收藏页本地筛选关键词（书名/作者，空串 = 不筛）。 */
+    public let favoritesFilter = State<String>("")
     public let favoritesLoading = State<Bool>(false)
     public let favoritesError = State<String>("")
     /** 下一页页码；0 表示没有更多（或未登录）。 */
@@ -5546,14 +5548,29 @@ public class AppState {
         }
     }
 
-    /** 收藏页展示列表（排序快照）。 */
+    /** 收藏页展示列表（筛选 + 排序快照）。 */
     public func visibleFavorites(): ArrayList<BookCell> {
         favoritesSorted.value
     }
 
-    /** 重算排序快照（收藏数据变化 / 切换排序时调用）。 */
+    /** 设置本地筛选关键词（空串 = 清除）。 */
+    public func setFavoritesFilter(text: String): Unit {
+        if (favoritesFilter.value == text) {
+            return
+        }
+        favoritesFilter.value = text
+        rebuildFavoritesSorted()
+    }
+
+    public func clearFavoritesFilter(): Unit {
+        setFavoritesFilter("")
+        writeDebugLog("favorites filter cleared")
+    }
+
+    /** 重算展示快照（收藏数据变化 / 切换排序 / 改筛选时调用）。 */
     private func rebuildFavoritesSorted(): Unit {
-        favoritesSorted.value = sortedFavorites(favorites.value, favoritesSort.value)
+        favoritesSorted.value = sortedFavorites(favorites.value, favoritesSort.value,
+            filter: favoritesFilter.value)
     }
 
     /* -------------------------------------------------- 最近阅读 */

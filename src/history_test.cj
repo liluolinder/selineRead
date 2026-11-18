@@ -592,3 +592,47 @@ func favoritesSortCyclesAndRebuilds(): Unit {
     state.cycleFavoritesSort()
     @Expect(state.favoritesSortLabel(), "最近收藏")
 }
+
+@Test
+func favoritesFilterMatchesTitleAndAuthor(): Unit {
+    let items = ArrayList<BookCell>()
+    items.add(favCell("三体", "刘慈欣"))
+    items.add(favCell("活着", "余华"))
+    items.add(favCell("Human History", "Harari"))
+    // 书名命中（中文）
+    @Expect(sortedFavorites(items, 0, filter: "三体").size, 1)
+    // 作者命中
+    @Expect(sortedFavorites(items, 0, filter: "余华").size, 1)
+    // 忽略大小写
+    @Expect(sortedFavorites(items, 0, filter: "human").size, 1)
+    @Expect(sortedFavorites(items, 0, filter: "HUMAN").size, 1)
+    // 空筛选 = 全部
+    @Expect(sortedFavorites(items, 0, filter: "").size, 3)
+    @Expect(sortedFavorites(items, 0, filter: "   ").size, 3)
+    // 无命中
+    @Expect(sortedFavorites(items, 0, filter: "不存在的书").size, 0)
+}
+
+@Test
+func favoritesFilterCombinesWithSort(): Unit {
+    let items = ArrayList<BookCell>()
+    items.add(favCell("b-测试", "同一作者"))
+    items.add(favCell("a-测试", "同一作者"))
+    items.add(favCell("z-其它", "别的作者"))
+    let result = sortedFavorites(items, 1, filter: "测试")
+    @Expect(result.size, 2)
+    @Expect(result[0].title, "a-测试")
+    @Expect(result[1].title, "b-测试")
+}
+
+@Test
+func favoritesFilterRebuildsSnapshot(): Unit {
+    let state = AppState(persist: false)
+    state.favorites.value.add(favCell("三体", "刘慈欣"))
+    state.favorites.value.add(favCell("活着", "余华"))
+    state.setFavoritesFilter("余华")
+    @Expect(state.visibleFavorites().size, 1)
+    @Expect(state.visibleFavorites()[0].title, "活着")
+    state.clearFavoritesFilter()
+    @Expect(state.visibleFavorites().size, 2)
+}
