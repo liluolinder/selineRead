@@ -35,6 +35,13 @@ public class DownloadSettings {
     public var dir: String = ""
 }
 
+/** 搜索设置（`config.json` → `search`）。 */
+@JsonSerializable
+public class SearchSettings {
+    /** 最近搜索关键词（最近在前，最多 10 条）。 */
+    public var history: ArrayList<String> = ArrayList<String>()
+}
+
 /** 网络设置（`config.json` → `network`）。 */
 @JsonSerializable
 public class NetworkSettings {
@@ -64,6 +71,7 @@ public class AppConfig {
     public var display: DisplaySettings = DisplaySettings()
     public var download: DownloadSettings = DownloadSettings()
     public var network: NetworkSettings = NetworkSettings()
+    public var search: SearchSettings = SearchSettings()
 }
 
 /** 已保存账号（`accounts.json` 的列表项）。 */

@@ -56,6 +56,8 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 下载（点「下载」弹出菜单：默认链接 + 可选格式 → `BookApi.file` → 落盘） | 完成 |
 | 评论（papi：书/书单评论、点赞、回复关系，offset 分页） | 完成 |
 | 收藏（eapi `user/book/saved`，登录后分页加载） | 完成 |
+| 搜索历史（点搜索框弹出最近 10 条，可清空） | 完成 |
+| 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
 | 本地阅读器 | 未开始（下载后可先用系统阅读器打开） |
@@ -113,7 +115,7 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 ## 已知限制
 
-- 下载列表目前只记录本次会话（重启后不重新扫描目录）。
+- 下载记录只覆盖**本应用发起的下载**：手动丢进下载目录的文件不会被扫进来（按文件名猜书名不可靠）。
 - 书单与评论都来自网站前端 papi（eapi 没有这两类接口）。
 - 评论接口忽略 `limit`、每页固定最多 100 条，分页只能按 offset 递增。
 - 首屏偶发某张封面空白：CDN 请求失败时显示默认封面占位图，不会反复重试。\n- 首页不设页头与底部状态栏（用户要求）：直接一墙封面；只有获取失败时才出现「重新加载」按钮。
@@ -150,6 +152,10 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 - 依赖 `../selineDownload`；下载页展示任务列表：标题、状态、进度条、`已下载/总大小 · 速度`、失败原因；
 - 每个进行中的任务有「停止」按钮（`DownloadTask.cancel`），另有「清空已结束」；
+- **记录持久化**：完成 / 失败 / 停止的任务写进 `~/.seline-app/SelineRead/downloads.json`
+  （最多 200 条），重启后列表还在；进行中的任务不落盘，载入时统一显示成「已停止」；
+- 已结束的任务带文件操作：「打开」（系统默认程序，如本地阅读器）、「文件夹」（资源管理器定位）、
+  「重新下载」（失败/停止后可重试）；
 - zlib 链接不支持 Range / 多线程，所以固定**单线程 + 关闭断点续传**：停止后只能重新下载；
 - 进度回调经 `postToUi` 回到 UI 线程，每 100ms 刷新一次。
 
@@ -173,8 +179,34 @@ $env:SELINE_READ_SETTINGS_TAB="2"         # 设置页直接切到网络设置（
 $env:SELINE_READ_DETAIL_SECTION="1"       # 详情页切到评论（0 信息 / 1 评论 / 2 相关）
 $env:SELINE_READ_DETAIL_SCROLL="1400"; $env:SELINE_READ_SCROLL_AFTER_MS="2500"  # 内容加载完后再滚到指定位置
 $env:SELINE_READ_TEST_NAV="1"             # 自检详情返回栈（日志 navselftest）
+$env:SELINE_READ_SEARCH_HISTORY_SEED="三体,活着"   # 种入搜索历史（不写盘）
+$env:SELINE_READ_OPEN_SEARCH_HISTORY="1"  # 启动后展开搜索历史面板（截图用）
+$env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记录（不写盘）
+$env:SELINE_READ_DOWNLOADS_PERSIST="1"    # 把当前已结束的记录落盘（验证持久化写入）
+$env:SELINE_READ_SCROLL_PERF="180"        # 启动 1.2s 后连续滚动 180 步，量滚动期帧时间
 $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载一本书，日志 dlselftest）
 ```
+## 性能
+
+实测（1280x820，debug 构建，`FRAME` 心跳日志）：
+
+| 场景 | 优化前 | 优化后 |
+| --- | --- | --- |
+| 首页静止（60fps vsync 封顶） | p50 18ms | p50 18ms |
+| 首页连续滚动 3s | 9 帧超 30ms，最大 50ms（约 33fps） | 2 帧超 30ms，最大 33ms（约 55-60fps） |
+
+滚动卡顿的两刀：
+
+1. **滚动中卡片只画封面、不画文字**：`beginFrameTextBudget()` 每帧比较各页面滚动状态
+   快照，单帧位移 >3px 判定为"正在滚动"，`BookCard` / `BooklistCard` 直接 return，
+   滚动停下后的第一帧立刻补字（这次状态变化本身会再请求一帧）。文字 shaping 是滚动帧的大头。
+2. **滚动配置只构造一次**：`appScrollOptions()` 之前每帧每个滚动容器都 `ScrollOptions.web(...)`
+   新建一份，现在共享模块级 `APP_SCROLL_OPTIONS`，滚动时每秒少 60 份小对象喂 GC。
+3. 另外首页卡片的"文字首绘"缓存键改成 `BookCell.warmKey` 预计算，绘制期不再每帧拼字符串。
+
+空闲时不重绘：`app.run` 的 `keepsAlive` 只在侧栏动画 / 截图 / perf 时持续请求帧，
+静态页面交给 chui 的脏帧机制（首页 100 张卡每帧重绘会吃满 CPU）。
+
 ## 构建配置（release / debug）
 
 - `cjpm build`：**release**（`target/release`），静态链接仓颉运行时（`--static`），

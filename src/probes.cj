@@ -286,6 +286,30 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                 }
             }
         }
+    // 验收：搜索历史（种入 + 打开面板；截图用，不写盘）
+    let seedHistory = getVariable("SELINE_READ_SEARCH_HISTORY_SEED") ?? ""
+    if (!seedHistory.isEmpty()) {
+        state.seedSearchHistoryForTest(seedHistory)
+    }
+    if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
+        state.openSearchHistoryForTest()
+    }
+    let scrollPerf = getVariable("SELINE_READ_SCROLL_PERF") ?? ""
+    if (!scrollPerf.isEmpty()) {
+        let steps = if (scrollPerf == "1") {
+            180
+        } else {
+            Int64.parse(scrollPerf)
+        }
+        state.startScrollPerfForTest(steps)
+    }
+    // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
+    if ((getVariable("SELINE_READ_DOWNLOADS_SEED") ?? "") == "1") {
+        state.seedDownloadHistoryForTest()
+    }
+    if ((getVariable("SELINE_READ_DOWNLOADS_PERSIST") ?? "") == "1") {
+        state.persistDownloadsForTest()
+    }
 }
 
 /** release 构建里的空实现：调用点无需条件编译。 */

@@ -1,0 +1,109 @@
+/*
+ * 搜索历史 / 下载历史的纯逻辑与序列化回归测试。
+ *
+ * 这些函数不碰窗口、不联网，所以直接单测；`AppState` 那一层只做接线。
+ */
+package seline_read
+
+import std.collection.ArrayList
+import std.fs.Path
+import std.unittest.*
+import std.unittest.testmacro.*
+
+/* -------------------------------------------------- 搜索历史 */
+
+@Test
+func searchHistoryKeepsMostRecentFirst(): Unit {
+    var history = ArrayList<String>()
+    history = pushSearchHistory(history, "三体")
+    history = pushSearchHistory(history, "活着")
+    @Expect(history.size, 2)
+    @Expect(history[0], "活着")
+    @Expect(history[1], "三体")
+}
+
+@Test
+func searchHistoryTrimsAndDeduplicates(): Unit {
+    var history = ArrayList<String>()
+    history = pushSearchHistory(history, " 三体 ")
+    history = pushSearchHistory(history, "活着")
+    history = pushSearchHistory(history, "三体")
+    @Expect(history.size, 2)
+    @Expect(history[0], "三体")
+    @Expect(history[1], "活着")
+}
+
+@Test
+func searchHistoryCapsLength(): Unit {
+    var history = ArrayList<String>()
+    var i: Int64 = 0
+    while (i < 15) {
+        history = pushSearchHistory(history, "k${i}", cap: 3)
+        i += 1
+    }
+    @Expect(history.size, 3)
+    @Expect(history[0], "k14")
+}
+
+@Test
+func searchHistoryIgnoresBlank(): Unit {
+    var history = ArrayList<String>()
+    history = pushSearchHistory(history, "三体")
+    history = pushSearchHistory(history, "   ")
+    @Expect(history.size, 1)
+    @Expect(history[0], "三体")
+}
+
+@Test
+func removeSearchHistoryDropsOnlyMatch(): Unit {
+    var history = ArrayList<String>()
+    history = pushSearchHistory(history, "a")
+    history = pushSearchHistory(history, "b")
+    let next = removeSearchHistory(history, "a")
+    @Expect(next.size, 1)
+    @Expect(next[0], "b")
+}
+
+/* -------------------------------------------------- 下载记录 */
+
+@Test
+func downloadStatusSanitize(): Unit {
+    @Expect(sanitizeLoadedDownloadStatus(DL_RUNNING), DL_STOPPED)
+    @Expect(sanitizeLoadedDownloadStatus(DL_PENDING), DL_STOPPED)
+    @Expect(sanitizeLoadedDownloadStatus(DL_COMPLETED), DL_COMPLETED)
+    @Expect(sanitizeLoadedDownloadStatus(DL_FAILED), DL_FAILED)
+    @Expect(downloadRecordIsFinal(DL_PENDING), false)
+    @Expect(downloadRecordIsFinal(DL_COMPLETED), true)
+}
+
+@Test
+func downloadsFileRoundTrip(): Unit {
+    let path = Path("target").join("test-downloads.json").toString()
+    let file = DownloadsFile()
+    let record = DownloadRecord()
+    record.taskId = "123-1"
+    record.bookId = 123
+    record.hash = "abc"
+    record.title = "三体"
+    record.fileName = "三体.epub"
+    record.savePath = "C:\\tmp\\三体.epub"
+    record.status = DL_COMPLETED
+    record.totalBytes = 1024
+    record.downloadedBytes = 1024
+    file.records.add(record)
+    writeDownloadsFile(path, file)
+    let loaded = readDownloadsFile(path)
+    @Expect(loaded.records.size, 1)
+    let first = loaded.records[0]
+    @Expect(first.taskId, "123-1")
+    @Expect(first.bookId, 123)
+    @Expect(first.title, "三体")
+    @Expect(first.savePath, "C:\\tmp\\三体.epub")
+    @Expect(first.totalBytes, 1024)
+}
+
+@Test
+func downloadsFileMissingIsEmpty(): Unit {
+    let loaded = readDownloadsFile(Path("target").join("missing-downloads.json").toString())
+    @Expect(loaded.records.size, 0)
+}

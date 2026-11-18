@@ -615,7 +615,7 @@ func downloadsPage(state: AppState): Unit {
             VStack(spacing: vp(0.0)) {
                 Spacer()
                 emptyBlock("download", "还没有下载",
-                    "打开一本书 → 详情页点「下载」（需要先在「账号」页登录）")
+                    "打开一本书 → 详情页点「下载」（需要先在「账号」页登录）；下载记录会保存在本地")
                 Spacer()
             }.fillWidth().fillHeight()
             downloadFolderFab(state)
@@ -625,10 +625,11 @@ func downloadsPage(state: AppState): Unit {
         ZStack {
             pageScrollView(scrollState: state.downloadsScroll) {
                 VStack(spacing: vp(SELINE_SPACE_SM)) {
+                    downloadToolbar(state)
                     for (item in state.downloadItems.value) {
                         downloadRow(state, item)
                     }
-                }.padding(PAGE_PAD, 16.0, PAGE_PAD, 32.0)
+                }.padding(PAGE_PAD, 12.0, PAGE_PAD, 96.0)
             }.fillWidth().fillHeight()
             downloadFolderFab(state)
         }.alignment(Alignment.BottomTrailing).fillWidth().fillHeight()
@@ -644,6 +645,19 @@ func downloadsPage(state: AppState): Unit {
  */
 func downloadFolderFab(state: AppState): Unit {
     SelineFab("folder-open", {=> selineOpenFolder(state.downloadDir.value)})
+}
+
+/** 下载页顶部小工具条：任务数 + 「清空已结束」。 */
+func downloadToolbar(state: AppState): Unit {
+    let theme = selineTheme()
+    HStack(spacing: vp(SELINE_SPACE_SM)) {
+        Label("${state.downloadItems.value.size} 个任务").fontSize(theme.fontCaption).muted()
+        Spacer()
+        if (state.hasFinishedDownloads()) {
+            SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+        }
+    }.hug().fillWidth().padding(2.0, 0.0, 2.0, 0.0)
 }
 
 /** 一条下载记录：标题 + 进度条 + 状态/速度 + 停止。 */
@@ -669,6 +683,20 @@ func downloadRow(state: AppState, item: DownloadItem): Unit {
             if (!item.error.isEmpty()) {
                 Label(item.error).fontSize(theme.fontCaption)
                     .foregroundColor(palette.danger).wrap()
+            }
+            // 已结束的任务给文件操作：打开（看内容）/ 文件夹（定位）/ 重新下载
+            if (!item.active()) {
+                HStack(spacing: vp(SELINE_SPACE_XS)) {
+                    if (item.status == DL_COMPLETED) {
+                        SelineButton("打开", {=> state.openDownloadedFile(item.taskId)},
+                            glyph: "doc", kind: SelineButtonKind.Ghost, compact: true)
+                    } else {
+                        SelineButton("重新下载", {=> state.retryDownload(item.taskId)},
+                            glyph: "refresh", kind: SelineButtonKind.Ghost, compact: true)
+                    }
+                    SelineButton("文件夹", {=> state.revealDownloadedFile(item.taskId)},
+                        glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
+                }.hug()
             }
         }.flex()
         if (item.active()) {

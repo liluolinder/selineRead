@@ -94,9 +94,29 @@ func appShell(state: AppState): Unit {
             pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
             pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
     }
+    // 搜索历史面板：点搜索框弹出，条目点一下直接搜
+    if (state.searchHistoryOpen.value) {
+        SelineContextMenuOverlay(state.searchHistoryMenuItems(),
+            searchHistoryMenuX(), searchHistoryMenuY(),
+            {=> state.closeSearchHistory()}, width: 260.0,
+            spring: state.searchHistorySpring)
+    }
     // 全窗口覆盖：边缘 6px 内按下进入缩放，其余事件下传（不挡标题栏/按钮）
     WindowResizeEdges(state)
     }.alignment(Alignment.TopLeading).fillWidth().fillHeight()
+}
+
+/** 搜索历史面板的锚点：贴在搜索框正下方（桌面搜索框居中，手机靠左）。 */
+private func searchHistoryMenuX(): Float32 {
+    if (SELINE_WINDOW.mobile()) {
+        16.0
+    } else {
+        SELINE_WINDOW.width * 0.5 - 130.0
+    }
+}
+
+private func searchHistoryMenuY(): Float32 {
+    TITLE_BAR_HEIGHT + 6.0
 }
 
 /* ---------------------------------------------------------------- 手机视图 */
@@ -171,7 +191,8 @@ func mobileTitleBar(state: AppState): Unit {
                 },
                 placeholder: "搜索书名、作者…", glyph: "search",
                 width: fieldWidth, height: 36.0,
-                onSubmit: {=> state.submitSearch()})
+                onSubmit: {=> state.submitSearch()},
+                onClick: {=> state.openSearchHistory()})
             Spacer()
             SelineCaptionControls(state.window(), barHeight: TITLE_BAR_HEIGHT)
         }.crossAxisAlignment(CrossAxisAlignment.Center).hug().fillWidth()

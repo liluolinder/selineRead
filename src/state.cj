@@ -76,6 +76,8 @@ public class BookCell {
      * 热门/相似这类「精简列表」没有该值，走网络补详情。
      */
     public let info: ?BookInfo
+    /** 卡片文字首绘的缓存键（预计算：绘制期每帧都要用，别每帧拼字符串）。 */
+    public let warmKey: String
 
     public init(id: Int64, hash: String, title: String, author: String, cover: String,
         meta: String, info!: ?BookInfo = None) {
@@ -86,6 +88,7 @@ public class BookCell {
         this.cover = cover
         this.meta = meta
         this.info = info
+        this.warmKey = "bk|${id}"
     }
 }
 
@@ -947,6 +950,14 @@ public class AppState {
     /** 下载管理器（selineDownload）：任务列表 + 进度刷新计数。 */
     public let downloadItems = State<ArrayList<DownloadItem>>(ArrayList<DownloadItem>())
     public let downloadsTick = State<Int64>(0)
+    /** 搜索历史（最近在前，最多 SEARCH_HISTORY_CAP 条），随 config.json 持久化。 */
+    public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
+    /** 搜索历史面板是否展开（点搜索框弹出）。 */
+    public let searchHistoryOpen = State<Bool>(false)
+    /** 搜索历史面板的弹出弹簧（跨帧稳定，和下载菜单同一套用法）。 */
+    public let searchHistorySpring = Spring(0.0, stiffness: 260.0, damping: 26.0)
+    /** 下载历史是否已经从磁盘载入（每个进程只载一次）。 */
+    private var downloadHistoryLoaded = false
     private let downloadTasks = HashMap<String, DownloadTask>()
     private let downloadTaskLock = Mutex()
     private var downloadSeq: Int64 = 0
@@ -1479,10 +1490,30 @@ public class AppState {
     public var diagCardCount: Int64 = 0
     public var diagUploadCount: Int64 = 0
 
+    /** 上一帧的滚动位置快照（判断"这一帧是不是在滚动"）。 */
+    private var lastScrollSnapshot: Float32 = 0.0
+    /** 本帧是否在滚动中：卡片只画封面、不画文字（滚动跟手优先，停下立刻补字）。 */
+    public var fastScrolling: Bool = false
+
+    /** 本帧是否在滚动（卡片绘制据此跳过文字）。 */
+    public func isFastScrolling(): Bool {
+        fastScrolling
+    }
+
     /** 帧回调开头调用：重置本帧文本测量预算。 */
     public func beginFrameTextBudget(): Unit {
         textMeasuresThisFrame = 0
         cardTextsPaintedThisFrame = 0
+        // 滚动检测：所有页面的滚动状态求快照，单帧位移 >3px 就算"正在滚动"。
+        // 为什么按位移而不是等 ScrollView 回调：滚动惯性/滚轮平滑都是逐帧改状态的，
+        // 位移是"这一帧画面会动"的直接证据；停下后第一帧位移归零，文字立刻补上
+        // （这次状态变化本身会再请求一帧）。
+        let scrollNow = homeScroll.value + searchScroll.value + favoritesScroll.value +
+            booklistsScroll.value + booklistDetailScroll.value + detailScroll.value +
+            downloadsScroll.value + settingsScroll.value + accountScroll.value
+        let scrollDelta = scrollNow - lastScrollSnapshot
+        fastScrolling = scrollDelta > 3.0 || scrollDelta < -3.0
+        lastScrollSnapshot = scrollNow
         diagCoverMs = 0.0
         diagCardMs = 0.0
         diagCardCount = 0
@@ -2163,6 +2194,8 @@ public class AppState {
             setRootTab(TAB_HOME)
             return
         }
+        // 真正发起搜索才记历史（空串/清空搜索不算）
+        rememberSearchKeyword(keyword)
         let generation = searchGeneration
         let clientBox = match (this.client) {
             case Some(value) => value
@@ -3504,7 +3537,18 @@ public class AppState {
         }
         seedSite.value = normalizeSiteUrl(config.network.seedSite)
         seedDefaultSitesIfNeeded()
+        // 搜索历史（去重 + 截断，防止手改过的配置把面板撑爆）
+        searchHistory.value = ArrayList<String>()
+        for (item in config.search.history) {
+            let text = item.trimAscii()
+            if (!text.isEmpty() && !hasSearchKeyword(searchHistory.value, text) &&
+                searchHistory.value.size < SEARCH_HISTORY_CAP) {
+                searchHistory.value.add(text)
+            }
+        }
         downloadPathInput.value = downloadDir.value
+        // 下载历史最后载：它要读 downloadDir 之外的自己的文件
+        loadDownloadHistory()
         writeDebugLog("config loaded: dark=${darkMode.value} sites=${customSites.value.size} " +
             "seed=${seedSite.value} active=${activeSite.value}")
     }
@@ -3518,6 +3562,7 @@ public class AppState {
         config.network.activeSite = activeSite.value
         config.network.customSites = customSites.value
         config.network.seedSite = seedSite.value
+        config.search.history = searchHistory.value
         writeAppConfig(configJsonPath(), config)
     }
     /** 设置页页签切换。 */
@@ -4372,7 +4417,7 @@ public class AppState {
         cover!: String = ""): String {
         downloadSeq += 1
         let taskId = "${bookId}-${downloadSeq}"
-        let item = DownloadItem(taskId, title, cover: cover)
+        let item = DownloadItem(taskId, title, cover: cover, bookId: bookId, hash: hash)
         downloadItems.value.add(item)
         downloadsTick.value += 1
         writeDebugLog("download start: ${taskId} ${title}")
@@ -4397,6 +4442,7 @@ public class AppState {
                         item.status = DL_FAILED
                         item.error = "服务端没有提供可下载链接（可能没有权限）"
                         downloadsTick.value += 1
+                        persistDownloadHistory()
                     })
                     return
                 }
@@ -4444,6 +4490,7 @@ public class AppState {
                         item.totalBytes = progress.totalBytes
                         item.speedText = progress.formattedSpeed
                         item.fileName = fileName
+                        item.savePath = savePath
                         if (item.status != DL_STOPPED) {
                             item.status = DL_RUNNING
                         }
@@ -4466,6 +4513,7 @@ public class AppState {
                             "elapsed=${elapsedMs / 1000}.${elapsedMs % 1000 / 100}s avg=${logBytes(avg)}/s")
                         writeDebugLog("download complete: ${taskId} ${fileName}")
                         showToast("《${item.title}》下载完成", kind: ToastKind.Success)
+                        persistDownloadHistory()
                     })
                 })
                 task.setErrorCallback({failure =>
@@ -4481,6 +4529,7 @@ public class AppState {
                         writeDebugLog("download failed: ${taskId} ${failure.message}")
                         showToast("《${item.title}》下载失败：${shortDownloadError(failure.message)}",
                             kind: ToastKind.Error)
+                        persistDownloadHistory()
                     })
                 })
                 task.setRetryCallback({attempt, total =>
@@ -4493,6 +4542,7 @@ public class AppState {
                             item.status = DL_STOPPED
                         }
                         downloadsTick.value += 1
+                        persistDownloadHistory()
                     })
                 })
                 synchronized(downloadTaskLock) {
@@ -4500,6 +4550,7 @@ public class AppState {
                 }
                 postToUi({=>
                     item.fileName = fileName
+                    item.savePath = savePath
                     item.status = DL_RUNNING
                     downloadsTick.value += 1
                 })
@@ -4513,6 +4564,7 @@ public class AppState {
                     item.error = failure.detail
                     downloadsTick.value += 1
                     showToast("《${title}》下载失败：${failureText}", kind: ToastKind.Error)
+                    persistDownloadHistory()
                 })
             } catch (failure: Exception) {
                 downloadLogAppend("FAIL task=${taskId} 异常: ${failure.message}")
@@ -4522,6 +4574,7 @@ public class AppState {
                     item.error = failure.message
                     downloadsTick.value += 1
                     showToast("《${title}》下载失败：${failureText}", kind: ToastKind.Error)
+                    persistDownloadHistory()
                 })
             }
         }
@@ -4546,6 +4599,302 @@ public class AppState {
                 }
             case None => writeDebugLog("download cancel: task not found ${taskId}")
         }
+    }
+
+    /* -------------------------------------------------- 下载历史与文件操作 */
+
+    /** 下载文件的路径：优先用实际落盘路径，否则用「下载目录 + 文件名」拼。 */
+    public func downloadPathOf(item: DownloadItem): String {
+        if (!item.savePath.isEmpty()) {
+            return item.savePath
+        }
+        if (item.fileName.isEmpty()) {
+            return ""
+        }
+        Path(downloadDir.value).join(item.fileName).toString()
+    }
+
+    /** 按 taskId 找下载项。 */
+    public func downloadTaskById(taskId: String): ?DownloadItem {
+        for (item in downloadItems.value) {
+            if (item.taskId == taskId) {
+                return Some(item)
+            }
+        }
+        Option<DownloadItem>.None
+    }
+
+    /** 打开已下载的文件（交给系统默认程序）。 */
+    public func openDownloadedFile(taskId: String): Unit {
+        match (downloadTaskById(taskId)) {
+            case Some(item) =>
+                let path = downloadPathOf(item)
+                if (path.isEmpty() || !exists(Path(path))) {
+                    showToastNow("文件不存在，可能已被移动或删除")
+                    return
+                }
+                selineOpenFile(path)
+            case None => showToastNow("找不到这条下载记录")
+        }
+    }
+
+    /** 在资源管理器里定位已下载的文件。 */
+    public func revealDownloadedFile(taskId: String): Unit {
+        match (downloadTaskById(taskId)) {
+            case Some(item) =>
+                let path = downloadPathOf(item)
+                if (path.isEmpty() || !exists(Path(path))) {
+                    showToastNow("文件不存在，可能已被移动或删除")
+                    return
+                }
+                selineRevealInFolder(path)
+            case None => showToastNow("找不到这条下载记录")
+        }
+    }
+
+    /** 重新下载（失败/已停止/已完成都行；旧记录被新任务替换）。 */
+    public func retryDownload(taskId: String): Unit {
+        let target = match (downloadTaskById(taskId)) {
+            case Some(item) => item
+            case None =>
+                showToastNow("找不到这条下载记录")
+                return
+        }
+        if (target.active()) {
+            return
+        }
+        removeDownloadItem(taskId)
+        let newTaskId = startDownload(target.bookId, target.hash, target.title, cover: target.cover)
+        showToastNow("已重新加入下载队列（${newTaskId}）", kind: ToastKind.Success)
+    }
+
+    /** 清空已结束的记录（进行中的保留）。 */
+    public func clearFinishedDownloads(): Unit {
+        let kept = ArrayList<DownloadItem>()
+        for (item in downloadItems.value) {
+            if (item.active()) {
+                kept.add(item)
+            }
+        }
+        downloadItems.value = kept
+        downloadsTick.value += 1
+        persistDownloadHistory()
+    }
+
+    /** 是否有可清空的已结束记录。 */
+    public func hasFinishedDownloads(): Bool {
+        for (item in downloadItems.value) {
+            if (!item.active()) {
+                return true
+            }
+        }
+        false
+    }
+
+    /** 从列表里删掉一条（按 taskId）。 */
+    private func removeDownloadItem(taskId: String): Unit {
+        let kept = ArrayList<DownloadItem>()
+        for (item in downloadItems.value) {
+            if (item.taskId != taskId) {
+                kept.add(item)
+            }
+        }
+        downloadItems.value = kept
+        downloadsTick.value += 1
+    }
+
+    /**
+     * 把已结束的任务写盘（进行中的不落盘：重启后连接已断，恢复没有意义）。
+     *
+     * 倒序遍历：列表是插入顺序（旧的在前），落盘要最近的在前，下次启动列表顺序才自然。
+     */
+    private func persistDownloadHistory(): Unit {
+        let file = DownloadsFile()
+        var count: Int64 = 0
+        var index = downloadItems.value.size - 1
+        while (index >= 0 && count < DOWNLOAD_HISTORY_CAP) {
+            let item = downloadItems.value[index]
+            if (!item.active()) {
+                let record = DownloadRecord()
+                record.taskId = item.taskId
+                record.bookId = item.bookId
+                record.hash = item.hash
+                record.title = item.title
+                record.cover = item.cover
+                record.fileName = item.fileName
+                record.savePath = downloadPathOf(item)
+                record.status = item.status
+                record.totalBytes = item.totalBytes
+                record.downloadedBytes = item.downloadedBytes
+                file.records.add(record)
+                count += 1
+            }
+            index -= 1
+        }
+        writeDownloadsFile(downloadsJsonPath(), file)
+    }
+
+    /** 启动时读回下载历史；上次"进行中"的记录收敛成「已停止」。 */
+    private func loadDownloadHistory(): Unit {
+        if (downloadHistoryLoaded) {
+            return
+        }
+        downloadHistoryLoaded = true
+        let file = readDownloadsFile(downloadsJsonPath())
+        if (file.records.isEmpty()) {
+            return
+        }
+        let restored = ArrayList<DownloadItem>()
+        for (record in file.records) {
+            let item = DownloadItem(record.taskId, record.title, cover: record.cover,
+                bookId: record.bookId, hash: record.hash)
+            item.fileName = record.fileName
+            item.savePath = record.savePath
+            item.totalBytes = record.totalBytes
+            item.downloadedBytes = record.downloadedBytes
+            item.status = sanitizeLoadedDownloadStatus(record.status)
+            if (item.status == DL_FAILED) {
+                item.error = "上次下载失败"
+            }
+            restored.add(item)
+        }
+        downloadItems.value = restored
+        // 载入的 taskId 形如 "<bookId>-<seq>"：把序号抬到它们之上，避免新任务撞 id
+        downloadSeq = Int64(restored.size) + 1000
+        downloadsTick.value += 1
+        writeDebugLog("download history loaded: ${restored.size}")
+    }
+
+    /* -------------------------------------------------- 搜索历史 */
+
+    /** 记一次搜索关键词（去重、最多 10 条、写盘）。 */
+    public func rememberSearchKeyword(keyword: String): Unit {
+        searchHistory.value = pushSearchHistory(searchHistory.value, keyword, cap: SEARCH_HISTORY_CAP)
+        saveUserConfig()
+    }
+
+    /** 搜索框被点：有历史就弹出面板。 */
+    public func openSearchHistory(): Unit {
+        if (searchHistory.value.isEmpty()) {
+            return
+        }
+        searchHistoryOpen.value = true
+    }
+
+    public func closeSearchHistory(): Unit {
+        searchHistoryOpen.value = false
+    }
+
+    /** 点历史条目：填回搜索框并立即搜。 */
+    public func selectSearchKeyword(keyword: String): Unit {
+        searchText.value = keyword
+        searchHistoryOpen.value = false
+        submitSearch()
+    }
+
+    /** 删除一条历史。 */
+    public func removeSearchKeyword(keyword: String): Unit {
+        searchHistory.value = removeSearchHistory(searchHistory.value, keyword)
+        saveUserConfig()
+    }
+
+    /** 清空全部搜索历史。 */
+    public func clearSearchHistory(): Unit {
+        searchHistory.value = ArrayList<String>()
+        searchHistoryOpen.value = false
+        saveUserConfig()
+    }
+
+    /** 搜索历史面板的菜单项（shell 渲染用）。 */
+    public func searchHistoryMenuItems(): Array<SelineMenuItem> {
+        let items = ArrayList<SelineMenuItem>()
+        for (keyword in searchHistory.value) {
+            let kw = keyword
+            items.add(SelineMenuItem(kw, {=> selectSearchKeyword(kw)}, glyph: "history"))
+        }
+        if (!items.isEmpty()) {
+            items.add(SelineMenuItem("清空搜索历史", {=> clearSearchHistory()}, glyph: "trash"))
+        }
+        items.toArray()
+    }
+
+    /* -------------------------------------------------- 验收探针（仅 debug） */
+
+    /** 验收用：种入搜索历史（不写盘，截图用）。 */
+    @When[debug]
+    public func seedSearchHistoryForTest(text: String): Unit {
+        searchHistory.value = ArrayList<String>()
+        for (keyword in text.split(",")) {
+            let value = keyword.trimAscii()
+            if (!value.isEmpty()) {
+                searchHistory.value.add(value)
+            }
+        }
+        writeDebugLog("search history seeded: ${searchHistory.value.size}")
+    }
+
+    /** 验收用：延迟 300ms 展开搜索历史面板（等外壳建好）。 */
+    @When[debug]
+    public func openSearchHistoryForTest(): Unit {
+        let _ = spawn {=>
+            sleep(300 * Duration.millisecond)
+            postToUi({=> searchHistoryOpen.value = true })
+        }
+    }
+
+    /** 验收用：种入三条不同状态的下载记录。 */
+    @When[debug]
+    public func seedDownloadHistoryForTest(): Unit {
+        let seeded = ArrayList<DownloadItem>()
+        seeded.add(testDownloadItem("9001-1", "三体全集", DL_COMPLETED, 4_200_000))
+        seeded.add(testDownloadItem("9002-1", "人类简史", DL_FAILED, 0))
+        seeded.add(testDownloadItem("9003-1", "活着", DL_STOPPED, 512_000))
+        downloadItems.value = seeded
+        downloadsTick.value += 1
+        writeDebugLog("download history seeded: ${seeded.size}")
+    }
+
+    @When[debug]
+    private func testDownloadItem(taskId: String, title: String, status: String,
+        bytes: Int64): DownloadItem {
+        let item = DownloadItem(taskId, title, cover: "", bookId: 9000, hash: "testhash")
+        item.status = status
+        item.totalBytes = if (bytes > 0) {
+            bytes
+        } else {
+            1_000_000
+        }
+        item.downloadedBytes = bytes
+        item.fileName = "${title}.epub"
+        item.savePath = Path(downloadDir.value).join(item.fileName).toString()
+        if (status == DL_FAILED) {
+            item.error = "网络连接中断"
+        }
+        item
+    }
+
+    /** 验收用：模拟连续滚动热门页（每 16ms 往下 12px），用来量滚动期帧时间。 */
+    @When[debug]
+    public func startScrollPerfForTest(steps: Int64): Unit {
+        let _ = spawn {=>
+            // 等首屏封面/文字都就位，避免把启动帧算进滚动统计
+            sleep(1200 * Duration.millisecond)
+            writeDebugLog("scrollperf: begin steps=${steps}")
+            var i: Int64 = 0
+            while (i < steps) {
+                postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
+                sleep(16 * Duration.millisecond)
+                i += 1
+            }
+            postToUi({=> writeDebugLog("scrollperf: end") })
+        }
+    }
+
+    /** 验收用：把当前已结束的记录落盘（验证持久化写入）。 */
+    @When[debug]
+    public func persistDownloadsForTest(): Unit {
+        persistDownloadHistory()
+        writeDebugLog("download history persisted")
     }
 
     /* -------------------------------------------------- 网络封面 */

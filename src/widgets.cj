@@ -50,18 +50,29 @@ let SCROLLBAR_WIDTH: Float32 = 6.0
 let SCROLLBAR_MARGIN: Float32 = 10.0
 let SCROLLBAR_LANE: Float32 = SCROLLBAR_WIDTH + SCROLLBAR_MARGIN
 
+/**
+ * 全应用统一的滚动手感（**模块级常量**）。
+ *
+ * ⚠ 滚动条要离**窗口右边缘**留出一段安全距离（默认 margin 2，轨道落在
+ * 右边 2~8px；而窗口自绘的边缘缩放感应带是右边 6px —— 两者重叠，
+ * 拖滚动条会误触发"改窗口大小"，用户实测抱怨过）。
+ * margin 10 → 轨道落在右边 10~16px，与 6px 感应带完全分开；
+ * 滚动条保持 **Reserved**（占自己的条道、不压内容），
+ * 居中问题在 `pageScrollView` 里用"左边补条道宽"解决。
+ *
+ * 为什么是常量而不是函数里现造：以前 `appScrollOptions()` 每次调用都
+ * `ScrollOptions.web(...)` 新建一份，每个页面每帧一次，白白产生一堆小对象喂 GC
+ * （滚动时每秒 60 次）。这里只构造一次，所有页面共享。
+ */
+private let APP_SCROLL_OPTIONS: ScrollOptions = ScrollOptions.web(wheelStep: SCROLL_WHEEL_STEP,
+    duration: 220, easing: Easing.EaseOutCubic,
+    bar: ScrollBarStyle(width: SCROLLBAR_WIDTH, margin: SCROLLBAR_MARGIN))
+
+/** 滚动配置（各页面滚动容器统一用它；共享同一份模块级常量）。 */
 func appScrollOptions(): ScrollOptions {
-    // ⚠ 滚动条要离**窗口右边缘**留出一段安全距离（默认 margin 2，轨道落在
-    // 右边 2~8px；而窗口自绘的边缘缩放感应带是右边 6px —— 两者重叠，
-    // 拖滚动条会误触发"改窗口大小"，用户实测抱怨过）。
-    // margin 10 → 轨道落在右边 10~16px，与 6px 感应带完全分开。
-    // 滚动条保持 **Reserved**（占自己的条道、不压内容）。
-    // margin 10 是为了避开窗口右侧 6px 的缩放感应带（否则拖滚动条会误触改尺寸）。
-    // 居中问题在 `pageScrollView` 里用"左边补条道宽"解决，见那里的注释。
-    ScrollOptions.web(wheelStep: SCROLL_WHEEL_STEP, duration: 220,
-        easing: Easing.EaseOutCubic,
-        bar: ScrollBarStyle(width: SCROLLBAR_WIDTH, margin: SCROLLBAR_MARGIN))
+    APP_SCROLL_OPTIONS
 }
+
 /**
  * 页面级滚动容器：统一使用 appScrollOptions（各页面滚动都不再用默认手感）。
  *

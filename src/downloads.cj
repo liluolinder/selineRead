@@ -25,6 +25,11 @@ public class DownloadItem <: ToString {
     public let title: String
     /** 封面 URL：下载页左侧缩略图用；空串时画默认封面。 */
     public let cover: String
+    /** 下载时用的书 id / hash：重新下载要用它们（持久化后也能重下）。 */
+    public let bookId: Int64
+    public let hash: String
+    /** 实际落盘路径（算出来之后填；持久化后打开文件要用）。 */
+    public var savePath: String
     public var fileName: String
     public var totalBytes: Int64
     public var downloadedBytes: Int64
@@ -32,10 +37,14 @@ public class DownloadItem <: ToString {
     public var status: String
     public var error: String
 
-    public init(taskId: String, title: String, cover!: String = "") {
+    public init(taskId: String, title: String, cover!: String = "",
+        bookId!: Int64 = 0, hash!: String = "") {
         this.taskId = taskId
         this.title = title
         this.cover = cover
+        this.bookId = bookId
+        this.hash = hash
+        this.savePath = ""
         this.fileName = ""
         this.totalBytes = 0
         this.downloadedBytes = 0

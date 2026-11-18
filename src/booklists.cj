@@ -146,6 +146,10 @@ class BooklistCard <: Widget {
             index += 1
         }
 
+        // 滚动中的帧只画封面（同首页卡片）：文字 shaping 是滚动帧的大头
+        if (state.isFastScrolling()) {
+            return
+        }
         // 文字首绘受每帧预算限制：没轮到的卡片这一帧只画底板/封面，下一帧补上
         if (!state.grantCardText("bl|${cell.id}")) {
             ctx.requestFrame()
