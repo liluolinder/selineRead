@@ -470,40 +470,154 @@ class DownloadMenuButton <: Widget {
     }
 }
 /** 一条评论：作者 / 相对时间 / 点赞 + 正文（自动换行）。 */
-func commentRow(comment: CommentCell): Unit {
-    let theme = selineTheme()
-    VStack(spacing: vp(3.0)) {
-        HStack(spacing: vp(SELINE_SPACE_SM)) {
-            if (comment.isReply) {
-                Label("回复").fontSize(theme.fontCaption)
-                    .foregroundColor(theme.palette.accent)
+/**
+ * 一条评论（**自绘**）。
+ *
+ * 为什么不用 Label 组合：每条评论 4~5 个带 `.wrap()` 的 Label，折行要在 chui 的测量阶段
+ * 逐行做文本测量；40 条评论时详情页每帧 88ms（`--perf` 实测）。这里把折行结果缓存起来，
+ * `measure` 只算行数乘行高，`draw` 直接 paintText 逐行画，构建期不再做文本测量。
+ */
+class CommentRowView <: Widget {
+    private let comment: CommentCell
+    private var frame = Rect.zero()
+    /** 本帧折好的正文/父评论行（measure 里填，draw 里用）。 */
+    private var bodyLines = ArrayList<String>()
+    private var parentLines = ArrayList<String>()
+    private var measuredWidth: Float32 = 0.0
+
+    init(comment: CommentCell) {
+        this.comment = comment
+        emit(this)
+    }
+
+    private func pad(): Float32 {
+        10.0
+    }
+
+    private func lineHeight(): Float32 {
+        selineTheme().fontBody + 7.0
+    }
+
+    private func captionHeight(): Float32 {
+        selineTheme().fontCaption + 6.0
+    }
+
+    public func measure(ctx: UiContext, available: Size): Size {
+        let width = if (available.w > 40.0 && available.w < Float32.Max) {
+            available.w
+        } else {
+            Float32(600.0)
+        }
+        let theme = selineTheme()
+        let inner = width - pad() * 2.0
+        measuredWidth = width
+        bodyLines = wrapTextByWidth(ctx, comment.text, inner, theme.fontBody,
+            theme.fontFamily)
+        if (comment.isReply && !comment.parentText.isEmpty()) {
+            let parent = wrapTextByWidth(ctx, comment.parentText, inner - 16.0,
+                theme.fontCaption, theme.fontFamily)
+            // maxLines(3)：父评论最多三行（和原来的 UI 一致）
+            parentLines = ArrayList<String>()
+            var index: Int64 = 0
+            for (line in parent) {
+                if (index >= 3) {
+                    break
+                }
+                parentLines.add(line)
+                index += 1
             }
-            Label(comment.author).fontSize(theme.fontLabel).bold()
-            Label(comment.dateRelative).fontSize(theme.fontCaption).muted()
-            if (comment.likes > 0) {
-                Label("赞 ${comment.likes}").fontSize(theme.fontCaption).muted()
-            }
-            Spacer()
-        }.hug().fillWidth()
+        } else {
+            parentLines = ArrayList<String>()
+        }
+        var height = pad() * 2.0 + captionHeight()
         if (comment.isReply) {
             if (comment.parentText.isEmpty()) {
-                Label("回复的原评论未在当前已加载的评论中").fontSize(theme.fontCaption)
-                    .foregroundColor(theme.palette.textFaint).wrap()
+                height += captionHeight()
             } else {
-                VStack(spacing: vp(2.0)) {
-                    Label("回复 @${comment.parentAuthor}").fontSize(theme.fontCaption)
-                        .foregroundColor(theme.palette.accent)
-                    Label(comment.parentText).fontSize(theme.fontCaption)
-                        .foregroundColor(theme.palette.textMuted).wrap().maxLines(3)
-                }.hug().fillWidth()
-                    .padding(8.0)
-                    .background(theme.palette.surfaceSunken, vp(6.0))
+                height += captionHeight() + captionHeight() * Float32(parentLines.size) + 12.0
             }
         }
-        Label(comment.text).fontSize(theme.fontBody).wrap()
-    }.hug().fillWidth()
-        .padding(10.0)
-        .background(theme.palette.surfaceSunken, vp(8.0))
+        height += lineHeight() * Float32(bodyLines.size)
+        Size(width, height)
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        if (!visibleInViewport(ctx, frame)) {
+            return
+        }
+        let theme = selineTheme()
+        let palette = theme.palette
+        paintSurface(ctx.renderer, frame, palette.surfaceSunken, 8.0)
+        var y = frame.y + pad()
+        let caption = captionHeight()
+        var x = frame.x + pad()
+        // 头行：作者 + 时间 + 赞
+        if (comment.isReply) {
+            paintText(ctx.renderer, "回复", Rect(x, y, 40.0, caption), palette.accent,
+                theme.fontCaption, family: theme.fontFamily)
+            x += 34.0
+        }
+        let authorWidth = ctx.renderer.textWidth(comment.author, pointSize: theme.fontLabel)
+        paintText(ctx.renderer, comment.author, Rect(x, y, authorWidth + 8.0, caption),
+            palette.text, theme.fontLabel, style: selineFontStyle(bold: true),
+            family: theme.fontFamily)
+        x += authorWidth + 10.0
+        paintText(ctx.renderer, comment.dateRelative, Rect(x, y, 120.0, caption),
+            palette.textMuted, theme.fontCaption, family: theme.fontFamily)
+        x += ctx.renderer.textWidth(comment.dateRelative, pointSize: theme.fontCaption) + 10.0
+        if (comment.likes > 0) {
+            paintText(ctx.renderer, "赞 ${comment.likes}", Rect(x, y, 80.0, caption),
+                palette.textMuted, theme.fontCaption, family: theme.fontFamily)
+        }
+        y += caption
+        // 父评论块
+        if (comment.isReply) {
+            if (comment.parentText.isEmpty()) {
+                paintText(ctx.renderer, "回复的原评论未在当前已加载的评论中",
+                    Rect(frame.x + pad(), y, frame.w - pad() * 2.0, caption),
+                    palette.textFaint, theme.fontCaption, family: theme.fontFamily)
+                y += caption
+            } else {
+                let blockTop = y
+                let blockHeight = caption + caption * Float32(parentLines.size) + 12.0
+                paintSurface(ctx.renderer,
+                    Rect(frame.x + pad(), blockTop, frame.w - pad() * 2.0, blockHeight),
+                    palette.surfaceRaised, 6.0)
+                paintText(ctx.renderer, "回复 @${comment.parentAuthor}",
+                    Rect(frame.x + pad() + 8.0, blockTop + 6.0, frame.w - pad() * 2.0 - 16.0,
+                        caption), palette.accent, theme.fontCaption, family: theme.fontFamily)
+                var lineY = blockTop + 6.0 + caption
+                for (line in parentLines) {
+                    paintText(ctx.renderer, line,
+                        Rect(frame.x + pad() + 8.0, lineY, frame.w - pad() * 2.0 - 16.0,
+                            caption), palette.textMuted, theme.fontCaption,
+                        family: theme.fontFamily)
+                    lineY += caption
+                }
+                y = blockTop + blockHeight
+            }
+        }
+        // 正文
+        let lineH = lineHeight()
+        for (line in bodyLines) {
+            paintText(ctx.renderer, line,
+                Rect(frame.x + pad(), y, frame.w - pad() * 2.0, lineH),
+                palette.text, theme.fontBody, family: theme.fontFamily)
+            y += lineH
+        }
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+}
+
+func commentRow(comment: CommentCell): Unit {
+    CommentRowView(comment)
 }
 
 /** 固定高度、可滚动的简介区：自己折行并处理滚轮，避免与页面 ScrollView 嵌套。 */

@@ -5879,7 +5879,8 @@ public class AppState {
         commentsLoading.value = false
         commentsVisible.value = count
         detailSection.value = 1
-        detailMobileSection.value = 3
+        // 手机分段是 信息/简介/评论/相关 = 0/1/2/3，评论是 2（之前写 3 截出来是"相关书籍"）
+        detailMobileSection.value = 2
         pushDetailRoute(8802)
         writeDebugLog("detail seeded: comments=${cells.size}")
     }
