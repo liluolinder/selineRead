@@ -5766,14 +5766,18 @@ public class AppState {
 
     /** 验收用：模拟连续滚动热门页（每 16ms 往下 12px），用来量滚动期帧时间。 */
     @When[debug]
-    public func startScrollPerfForTest(steps: Int64): Unit {
+    public func startScrollPerfForTest(steps: Int64, target!: String = "home"): Unit {
         let _ = spawn {=>
             // 等首屏封面/文字都就位，避免把启动帧算进滚动统计
             sleep(1200 * Duration.millisecond)
-            writeDebugLog("scrollperf: begin steps=${steps}")
+            writeDebugLog("scrollperf: begin steps=${steps} target=${target}")
             var i: Int64 = 0
             while (i < steps) {
-                postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
+                if (target == "favorites") {
+                    postToUi({=> favoritesScroll.value = favoritesScroll.value + 12.0 })
+                } else {
+                    postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
+                }
                 sleep(16 * Duration.millisecond)
                 i += 1
             }

@@ -294,6 +294,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "favorites") {
+        // 收藏页滚动压测：24 张卡（要比视口高才有得滚），配合 --perf 看帧时间
+        state.seedFavoritesForTest(count: 24)
+        state.setRootTab(1)
+        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(steps, target: "favorites")
+    }
     let scrollPerf = getVariable("SELINE_READ_SCROLL_PERF") ?? ""
     if (!scrollPerf.isEmpty()) {
         let steps = if (scrollPerf == "1") {
