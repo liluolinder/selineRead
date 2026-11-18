@@ -75,6 +75,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 书单详情「在网页打开」（用接口给的 `link`，缺省退回 `/booklist/{id}`） | 完成 |
 | 书单页搜索词可见化（工具条显示"书单搜索：…" + 清除；切页签时搜索框自动换内容） | 完成 |
 | 下载页按书名过滤（本地匹配，标题行显示"匹配 N 个"） | 完成 |
+| 首页「最近阅读」可隐藏（设置 → 首页，落盘、不删记录） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -239,6 +240,7 @@ $env:SELINE_READ_FAVORITES_SELECT="1"      # 收藏页多选模式 + 选中前�
 $env:SELINE_READ_BOOKLIST_DETAIL="1"       # 离线打开假书单详情（截图用）
 $env:SELINE_READ_BOOKLIST_QUERY="科幻"       # 书单页带搜索词 + 假书单列表（截图用）
 $env:SELINE_READ_DOWNLOAD_QUERY="三体"       # 下载页按书名过滤（配合 DOWNLOADS_SEED）
+$env:SELINE_READ_HIDE_RECENTS="1"            # 关闭首页最近阅读（种入记录，截图用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -325,6 +327,16 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 首页「最近阅读」可隐藏
+
+- 设置 → 显示 → 「首页 → 最近阅读」两段「显示 / 隐藏」，切换后立即生效并写进
+  `config.json → display.showRecents`（默认显示，老配置缺这个字段也正常）；
+- **只隐藏展示、不删记录**：关掉再打开，之前的最近阅读还在（单测覆盖这点）；
+- 手机同样生效（同一份 displaySettings）。
+
+实测（`SELINE_READ_HIDE_RECENTS=1`：种入 6 本记录 + 关闭开关）：桌面 1280 / 手机 390 首页
+都不再出现那排书带，设置页「首页」小节显示「隐藏」选中。
 
 ## 下载页按书名过滤
 

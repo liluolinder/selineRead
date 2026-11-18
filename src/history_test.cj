@@ -977,3 +977,19 @@ func downloadQueryFiltersByTitle(): Unit {
     state.clearDownloadQuery()
     @Expect(state.visibleDownloads().size, 3)
 }
+
+/* -------------------------------------------------- 最近阅读显示开关 */
+
+@Test
+func showRecentsToggleFlipsAndKeepsRecords(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.showRecents.value, true)
+    state.seedRecentBooksForTestForUnit()
+    let records = state.recentBooks.value.size
+    state.toggleShowRecents()
+    // 只隐藏展示，不删除记录
+    @Expect(state.showRecents.value, false)
+    @Expect(state.recentBooks.value.size, records)
+    state.toggleShowRecents()
+    @Expect(state.showRecents.value, true)
+}

@@ -980,6 +980,15 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 最近阅读显示开关 */
+
+    /** 切换首页是否显示「最近阅读」，并落盘。 */
+    public func toggleShowRecents(): Unit {
+        showRecents.value = !showRecents.value
+        saveUserConfig()
+        writeDebugLog("show recents -> ${showRecents.value}")
+    }
+
     /* -------------------------------------------------- 收藏批量取消 */
 
     /** 进入多选模式（清掉上次残留的选中）。 */
@@ -1458,6 +1467,9 @@ public class AppState {
     public let favoritesSelectMode = State<Bool>(false)
     /** 已选中的收藏 id（只在多选模式下有意义）。 */
     private let favoritesSelection = HashSet<Int64>()
+
+    /** 是否在首页显示「最近阅读」书带（配置项，默认开）。 */
+    public let showRecents = State<Bool>(true)
 
     /** 下载页书名过滤关键词（本地匹配，空串 = 不过滤）。 */
     public let downloadQuery = State<String>("")
@@ -4202,6 +4214,7 @@ public class AppState {
         if (!config.download.dir.isEmpty()) {
             downloadDir.value = config.download.dir
         }
+        showRecents.value = config.display.showRecents
         if (config.download.concurrency > 0) {
             downloadConcurrency.value = config.download.concurrency
             applySavedDownloadConcurrency()
@@ -4251,6 +4264,7 @@ public class AppState {
         carryWindowSettings(readAppConfig(configJsonPath()), config)
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
         config.display.lastTab = savedLastTab
+        config.display.showRecents = showRecents.value
         config.download.dir = downloadDir.value
         config.download.concurrency = downloadConcurrency.value
         config.network.activeSite = activeSite.value

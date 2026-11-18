@@ -223,6 +223,18 @@ func displaySettings(state: AppState): Unit {
                 }, minSegment: 72.0)
         }
     }
+    settingsSection("list", "首页", hint: "跟内容有关，不需要重启") {
+        settingsRow("最近阅读", detail: "热门页顶部那排最近打开过的书；不想要就关掉") {
+            SelineSegmented(["显示", "隐藏"],
+                if (state.showRecents.value) { 0 } else { 1 },
+                {index =>
+                    let want = index == 0
+                    if (want != state.showRecents.value) {
+                        state.toggleShowRecents()
+                    }
+                }, minSegment: 64.0)
+        }
+    }
     settingsSection("info", "关于 / 诊断", hint: "排障用") {
         settingsRow("版本", detail: "Seline Read ${APP_VERSION} · Cangjie 1.2.0") { () }
         selineDivider()

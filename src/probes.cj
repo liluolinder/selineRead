@@ -343,6 +343,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 验收：离线打开一份假书单详情（截「在网页打开」入口用）
         state.seedBooklistDetailForTest()
     }
+    if ((getVariable("SELINE_READ_HIDE_RECENTS") ?? "") == "1") {
+        // 验收：关掉「最近阅读」+ 种入记录（截图看首页不再出现那排书）
+        state.seedRecentBooksForTest()
+        state.showRecents.value = false
+        // 首页是页签 0，而 `--tab=0` 与"没指定"无法区分（会恢复上次页签），这里直接切
+        state.setRootTab(0)
+    }
     if ((getVariable("SELINE_READ_FAVORITES_SELECT") ?? "") == "1") {
         // 验收：收藏页多选模式（离线种子），并选中前两本
         state.seedFavoritesForTest()
