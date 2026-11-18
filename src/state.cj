@@ -977,6 +977,79 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 复制书名 / 链接 */
+
+    /**
+     * 某本书网页版的完整 URL。
+     *
+     * 抽成纯函数：详情页「复制链接」和卡片右键菜单都要用，也方便单测（不碰剪贴板）。
+     */
+    public func bookWebUrl(cell: BookCell): String {
+        if (cell.id <= 0 || cell.hash.isEmpty()) {
+            return ""
+        }
+        "${currentSite()}/book/${cell.id}/${cell.hash}"
+    }
+
+    /** 复制书名到剪贴板（卡片右键菜单）。 */
+    public func copyBookTitle(cell: BookCell): Unit {
+        if (cell.title.isEmpty()) {
+            showToastNow("书名还没加载出来")
+            return
+        }
+        copyTextToClipboard(cell.title, "已复制书名：${cell.title}")
+    }
+
+    /** 复制书籍网页链接到剪贴板（卡片右键菜单）。 */
+    public func copyBookLink(cell: BookCell): Unit {
+        let url = bookWebUrl(cell)
+        if (url.isEmpty()) {
+            showToastNow("正在获取中，请稍后")
+            return
+        }
+        copyTextToClipboard(url, "已复制链接")
+    }
+
+    /** 复制详情页当前书名的链接（详情页菜单用）。 */
+    public func copyDetailLink(): Unit {
+        if (detailId.value <= 0 || detailHash.value.isEmpty()) {
+            showToastNow("正在获取中，请稍后")
+            return
+        }
+        copyTextToClipboard("${currentSite()}/book/${detailId.value}/${detailHash.value}",
+            "已复制链接")
+    }
+
+    /** 写剪贴板 + 提示（失败给错误 toast，不影响主流程）。 */
+    private func copyTextToClipboard(text: String, successMessage: String): Unit {
+        attemptClipboardWrite(text, successMessage, 3)
+    }
+
+    /**
+     * 真正写剪贴板；Windows 剪贴板是**独占资源**（别的程序刚打开时会失败），
+     * 所以失败后退避 100ms 在 UI 线程重试几次。
+     *
+     * 不能直接在后台线程调 `Clipboard.setText`：SDL 剪贴板 API 要求主线程。
+     */
+    private func attemptClipboardWrite(text: String, successMessage: String,
+        remaining: Int64): Unit {
+        try {
+            Clipboard.setText(text)
+            showToastNow(successMessage, kind: ToastKind.Success)
+            writeDebugLog("clipboard: ${text}")
+        } catch (failure: Exception) {
+            if (remaining <= 0) {
+                showToastNow("复制失败：剪贴板被其它程序占用，请稍后再试", kind: ToastKind.Error)
+                writeDebugLog("clipboard failed: ${failure.message}")
+                return
+            }
+            let _ = spawn {=>
+                sleep(100 * Duration.millisecond)
+                postToUi({=> attemptClipboardWrite(text, successMessage, remaining - 1) })
+            }
+        }
+    }
+
     /* -------------------------------------------------- 诊断信息 */
 
     /**
@@ -4557,6 +4630,8 @@ public class AppState {
         }
         // 网页版入口放这里：手机顶栏放不下第 4 个按钮（实测 360 宽会把「下载」挤出去）
         items.add(SelineMenuItem("在网页打开", {=> openBookWebPage()}, glyph: "globe"))
+        // 复制链接：分享给别人 / 粘到浏览器都常用
+        items.add(SelineMenuItem("复制链接", {=> copyDetailLink()}, glyph: "globe"))
         items.toArray()
     }
 
@@ -5694,6 +5769,8 @@ public class AppState {
         }
         items.add(SelineMenuItem("打开详情", {=> openBook(cell)}, glyph: "doc"))
         items.add(SelineMenuItem("在网页打开", {=> openWebPageFor(cell)}, glyph: "globe"))
+        items.add(SelineMenuItem("复制书名", {=> copyBookTitle(cell)}, glyph: "doc"))
+        items.add(SelineMenuItem("复制链接", {=> copyBookLink(cell)}, glyph: "globe"))
         if (isBookSaved(cell)) {
             items.add(SelineMenuItem("取消收藏", {=> toggleFavoriteFor(cell)}, glyph: "star"))
         } else {

@@ -669,19 +669,21 @@ func clearSearchFiltersIsNoOpWhenAlreadyClear(): Unit {
 func bookMenuShowsFavoriteState(): Unit {
     let state = AppState(persist: false)
     let cell = BookCell(42, "hash42", "三体", "刘慈欣", "", "")
-    // 没收藏：菜单 3 项，第 3 项是「收藏」
+    // 没收藏：菜单 5 项（打开详情 / 在网页打开 / 复制书名 / 复制链接 / 收藏）
     state.openBookMenu(cell, 100.0, 120.0)
     @Expect(state.bookMenuOpen.value, true)
     let items = state.bookMenuItems()
-    @Expect(items.size, 3)
+    @Expect(items.size, 5)
     @Expect(items[0].label, "打开详情")
     @Expect(items[1].label, "在网页打开")
-    @Expect(items[2].label, "收藏")
+    @Expect(items[2].label, "复制书名")
+    @Expect(items[3].label, "复制链接")
+    @Expect(items[4].label, "收藏")
     // 已收藏：文案变成「取消收藏」
     // isBookSaved 直接查收藏列表，不依赖排序快照（测试构建里 @When[debug] 方法不可见）
     state.favorites.value.add(BookCell(42, "hash42", "三体", "刘慈欣", "", ""))
     @Expect(state.isBookSaved(cell), true)
-    @Expect(state.bookMenuItems()[2].label, "取消收藏")
+    @Expect(state.bookMenuItems()[4].label, "取消收藏")
     state.closeBookMenu()
     @Expect(state.bookMenuOpen.value, false)
     @Expect(state.bookMenuItems().size, 0)
@@ -742,4 +744,15 @@ func diagnosticsTextHasKeyFacts(): Unit {
     @Expect(text.indexOf("最近错误").isSome(), true)
     // 多行结构（每行一个事实）
     @Expect(text.split("\n").size >= 8, true)
+}
+
+@Test
+func bookWebUrlBuiltFromIdAndHash(): Unit {
+    let state = AppState(persist: false)
+    let cell = BookCell(123, "abc123", "书", "作者", "", "")
+    let url = state.bookWebUrl(cell)
+    @Expect(url.endsWith("/book/123/abc123"), true)
+    // id/hash 不全时不拼（否则会得到一个 404 链接）
+    @Expect(state.bookWebUrl(BookCell(0, "h", "书", "作者", "", "")), "")
+    @Expect(state.bookWebUrl(BookCell(9, "", "书", "作者", "", "")), "")
 }

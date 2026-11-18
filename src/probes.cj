@@ -323,6 +323,15 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    if ((getVariable("SELINE_READ_COPY_BOOK_LINK") ?? "") == "1") {
+        // 验证卡片「复制链接」真的写进剪贴板（PowerShell Get-Clipboard 可查）
+        state.forceFakeSearchForShot()
+        state.markFakeSearchPageForShot("三体")
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=> state.copyBookLink(state.results.value[0]) })
+        }
+    }
     if ((getVariable("SELINE_READ_COPY_DIAG") ?? "") == "1") {
         // 验证「复制诊断信息」真的写进了系统剪贴板（PowerShell Get-Clipboard 可查）
         let _ = spawn {=>
