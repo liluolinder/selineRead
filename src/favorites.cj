@@ -49,7 +49,9 @@ func favoritesPage(state: AppState): Unit {
                         bookSkeletonGrid(count: 12)
                     } else {
                         // 收藏页的卡片带「取消收藏」星钮（点一下直接从收藏移除）
-                        bookGrid(state, state.visibleFavorites(), unfavorite: true)
+                        bookGrid(state, state.visibleFavorites(),
+                            unfavorite: !state.favoritesSelectMode.value,
+                            selectable: state.favoritesSelectMode.value)
                     }
                     if (state.favoritesNextPage.value > 0) {
                         LoadMoreNotice(trigger: {=>
@@ -83,6 +85,40 @@ func favoritesToolbar(state: AppState): Unit {
     let theme = selineTheme()
     let filtering = !state.favoritesFilter.value.trimAscii().isEmpty()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
+        // 多选模式：工具条换成"完成 / 已选 N / 全选 / 取消收藏"，筛选与排序暂时收起
+        if (state.favoritesSelectMode.value) {
+            let selected = state.selectedFavoritesCount()
+            // 手机 390 一行放不下 5 个控件（实测「取消收藏」被挤出屏幕）：
+            // 第一行「完成 + 计数 + 全选」，第二行右侧放两个"取消"动作。
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                SelineButton("完成", {=> state.exitFavoritesSelectMode()}, glyph: "check",
+                    kind: SelineButtonKind.Ghost, compact: true)
+                Label("已选 ${selected} 本").fontSize(theme.fontCaption).muted()
+                Spacer()
+                SelineButton("全选", {=> state.selectAllVisibleFavorites()}, glyph: "list",
+                    kind: SelineButtonKind.Ghost, compact: true)
+                if (selected > 0 && !isMobileLayout()) {
+                    SelineButton("取消选中", {=> state.clearFavoritesSelection()},
+                        glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
+                    SelineButton("取消收藏 ${selected} 本",
+                        {=> state.cancelSelectedFavorites()}, glyph: "trash",
+                        kind: SelineButtonKind.Secondary, compact: true,
+                        busy: state.favoriteBusy.value)
+                }
+            }.hug().fillWidth()
+            if (selected > 0 && isMobileLayout()) {
+                HStack(spacing: vp(SELINE_SPACE_SM)) {
+                    Spacer()
+                    SelineButton("取消选中", {=> state.clearFavoritesSelection()},
+                        glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
+                    SelineButton("取消收藏 ${selected} 本",
+                        {=> state.cancelSelectedFavorites()}, glyph: "trash",
+                        kind: SelineButtonKind.Secondary, compact: true,
+                        busy: state.favoriteBusy.value)
+                }.hug().fillWidth()
+            }
+            return
+        }
         HStack(spacing: vp(SELINE_SPACE_SM)) {
             let count = if (filtering) {
                 "${state.favorites.value.size} 本收藏 · 筛选后 ${state.visibleFavorites().size} 本"
@@ -91,6 +127,10 @@ func favoritesToolbar(state: AppState): Unit {
             }
             Label(count).fontSize(theme.fontCaption).muted()
             Spacer()
+            if (!state.favorites.value.isEmpty()) {
+                SelineButton("选择", {=> state.enterFavoritesSelectMode()}, glyph: "check",
+                    kind: SelineButtonKind.Ghost, compact: true)
+            }
             SelineButton("排序：${state.favoritesSortLabel()}", {=> state.cycleFavoritesSort()},
                 glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
         }.hug().fillWidth()

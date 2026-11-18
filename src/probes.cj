@@ -332,6 +332,15 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    if ((getVariable("SELINE_READ_FAVORITES_SELECT") ?? "") == "1") {
+        // 验收：收藏页多选模式（离线种子），并选中前两本
+        state.seedFavoritesForTest()
+        state.enterFavoritesSelectMode()
+        if (state.favorites.value.size >= 2) {
+            state.toggleFavoriteSelected(state.favorites.value[0].id)
+            state.toggleFavoriteSelected(state.favorites.value[1].id)
+        }
+    }
     let concurrencyEnv = getVariable("SELINE_READ_DOWNLOAD_CONCURRENCY") ?? ""
     if (!concurrencyEnv.isEmpty()) {
         // 验收：设置并发档位（会写 config.json，也会调库的 setMaxConnectionsPerHost）

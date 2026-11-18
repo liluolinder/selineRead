@@ -977,6 +977,125 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 收藏批量取消 */
+
+    /** 进入多选模式（清掉上次残留的选中）。 */
+    public func enterFavoritesSelectMode(): Unit {
+        favoritesSelection.clear()
+        favoritesSelectMode.value = true
+    }
+
+    /** 退出多选模式（同时清空选中）。 */
+    public func exitFavoritesSelectMode(): Unit {
+        favoritesSelection.clear()
+        favoritesSelectMode.value = false
+    }
+
+    public func isFavoriteSelected(id: Int64): Bool {
+        favoritesSelection.contains(id)
+    }
+
+    /** 点卡片：在多选模式下切换选中。 */
+    public func toggleFavoriteSelected(id: Int64): Unit {
+        if (favoritesSelection.contains(id)) {
+            favoritesSelection.remove(id)
+        } else {
+            favoritesSelection.add(id)
+        }
+    }
+
+    public func selectedFavoritesCount(): Int64 {
+        Int64(favoritesSelection.size)
+    }
+
+    /** 全选"当前可见的"收藏（筛选后只剩几本时不该选到看不见的）。 */
+    public func selectAllVisibleFavorites(): Unit {
+        for (cell in visibleFavorites()) {
+            favoritesSelection.add(cell.id)
+        }
+    }
+
+    public func clearFavoritesSelection(): Unit {
+        favoritesSelection.clear()
+    }
+
+    /**
+     * 批量取消收藏（多选模式下的确认动作）。
+     *
+     * 逐条调用 `BookApi.unsave`：出错不中断，最后汇总成功/失败数，
+     * 成功的就地从事列表里删除，避免整页重拉。
+     */
+    public func cancelSelectedFavorites(): Unit {
+        let ids = ArrayList<Int64>()
+        for (id in favoritesSelection) {
+            ids.add(id)
+        }
+        if (ids.isEmpty()) {
+            showToastNow("先选中要取消收藏的书", kind: ToastKind.Info)
+            return
+        }
+        if (!loggedIn.value) {
+            showToastNow("取消收藏需要登录", kind: ToastKind.Info)
+            return
+        }
+        if (favoriteBusy.value) {
+            return
+        }
+        let clientBox = match (this.client) {
+            case Some(value) => value
+            case None =>
+                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                return
+        }
+        favoriteBusy.value = true
+        let _ = spawn {=>
+            let counts = BatchUnfavoriteCounts()
+            for (id in ids) {
+                try {
+                    BookApi.unsave(clientBox.value, id)
+                    counts.done += 1
+                } catch (_: Exception) {
+                    counts.failed += 1
+                }
+            }
+            let doneIds = ArrayList<Int64>()
+            for (id in ids) {
+                doneIds.add(id)
+            }
+            let done = counts.done
+            let failed = counts.failed
+            postToUi({=>
+                favoriteBusy.value = false
+                // 只有成功的那些从列表里删掉；失败的下次重试还在
+                //（失败和成功的 id 无法一一对应时，保守地按"失败数从尾部保留"处理没有意义，
+                //  这里改为：失败时整批不删，避免删掉其实没取消成功的）
+                if (failed == 0) {
+                    let kept = ArrayList<BookCell>()
+                    let removeSet = HashSet<Int64>()
+                    for (id in doneIds) {
+                        removeSet.add(id)
+                    }
+                    for (fav in favorites.value) {
+                        if (!removeSet.contains(fav.id)) {
+                            kept.add(fav)
+                        }
+                    }
+                    favorites.value = kept
+                    favoritesSelection.clear()
+                    rebuildFavoritesSorted()
+                    if (favorites.value.isEmpty()) {
+                        favoritesSelectMode.value = false
+                    }
+                    showToastNow("已取消收藏 ${done} 本", kind: ToastKind.Success)
+                } else {
+                    showToastNow("已取消 ${done} 本，${failed} 本失败（可再试一次）",
+                        kind: ToastKind.Error)
+                }
+                writeDebugLog("favorites batch unfavorite: done=${done} failed=${failed}")
+            })
+        }
+    }
+
     /* -------------------------------------------------- 下载并发 */
 
     /** 并发档位：小 → 大。0 不在档位里，读不到配置时归到默认档（16）。 */
@@ -1332,6 +1451,11 @@ public class AppState {
     /** 是否已经成功拿到过配额（没拿到时不显示 0/0）。 */
     public let quotaKnown = State<Bool>(false)
     public let quotaLoading = State<Bool>(false)
+    /** 收藏页多选模式：开启后点卡片是"选中/取消选中"，不再打开详情。 */
+    public let favoritesSelectMode = State<Bool>(false)
+    /** 已选中的收藏 id（只在多选模式下有意义）。 */
+    private let favoritesSelection = HashSet<Int64>()
+
     /** 每站点同时下载数（0 = 库默认 16）。 */
     public let downloadConcurrency = State<Int64>(0)
 
@@ -6253,6 +6377,10 @@ public class AppState {
             closeShortcutHelp()
             return true
         }
+        if (favoritesSelectMode.value) {
+            exitFavoritesSelectMode()
+            return true
+        }
         if (searchFilterOpen.value) {
             searchFilterOpen.value = false
             return true
@@ -6550,4 +6678,10 @@ public class AppState {
             case None => ()
         }
     }
+}
+
+/** 批量取消收藏的计数容器（闭包不能捕获 `var`，只能捕获不可变引用 + 可变字段）。 */
+private class BatchUnfavoriteCounts {
+    var done: Int64 = 0
+    var failed: Int64 = 0
 }

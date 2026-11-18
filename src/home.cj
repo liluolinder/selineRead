@@ -62,7 +62,7 @@ func homePage(state: AppState): Unit {
 
 /** 书脊网格：列数随窗口宽度自适应；`limit > 0` 时只渲染前 N 张（懒加载用）。 */
 func bookGrid(state: AppState, items: ArrayList<BookCell>, limit!: Int64 = -1,
-    unfavorite!: Bool = false): Unit {
+    unfavorite!: Bool = false, selectable!: Bool = false): Unit {
     if (items.isEmpty()) {
         return
     }
@@ -74,7 +74,7 @@ func bookGrid(state: AppState, items: ArrayList<BookCell>, limit!: Int64 = -1,
             if (index >= count) {
                 break
             }
-            BookCard(state, item, unfavorite: unfavorite)
+            BookCard(state, item, unfavorite: unfavorite, selectable: selectable)
             index += 1
         }
     }.spacing(SELINE_SPACE_MD, SELINE_SPACE_MD)
@@ -101,14 +101,18 @@ class BookCard <: Widget {
      * 只是多一个可点区域（手机没有 hover，所以按钮常显）。
      */
     private let unfavorite: Bool
+    /** 收藏页多选模式：封面右上角画勾选圈，点卡片是"选中/取消选中"。 */
+    private let selectable: Bool
     private var frame = Rect.zero()
     private var hovered = false
     private var unfavHovered = false
 
-    init(state: AppState, cell: BookCell, unfavorite!: Bool = false) {
+    init(state: AppState, cell: BookCell, unfavorite!: Bool = false,
+        selectable!: Bool = false) {
         this.state = state
         this.cell = cell
         this.unfavorite = unfavorite
+        this.selectable = selectable
         emit(this)
     }
 
@@ -123,6 +127,11 @@ class BookCard <: Widget {
 
     public func layout(_: UiContext, rect: Rect): Unit {
         frame = rect
+    }
+
+    /** 多选模式的勾选圈矩形（和星钮同一位置，两者不会同时出现）。 */
+    private func selectRect(): Rect {
+        unfavRect()
     }
 
     /** 「取消收藏」星钮的矩形：贴在封面右上角。 */
@@ -149,6 +158,24 @@ class BookCard <: Widget {
         let cover = Rect(frame.x + BOOK_CARD_PAD, frame.y + BOOK_CARD_PAD, coverW, coverH)
         // 封面圆角 = 卡片圆角 - 内边距，两条圆弧同心
         drawBookCover(ctx, state, cell.cover, cover, BOOK_CARD_RADIUS - BOOK_CARD_PAD)
+        // 多选模式：封面右上角勾选圈（选中 = 实心强调色 + 勾；未选 = 半透明空心圈）
+        if (selectable) {
+            let target = selectRect()
+            let selected = state.isFavoriteSelected(cell.id)
+            if (selected) {
+                paintSurface(ctx.renderer, target, palette.accent, target.w * 0.5)
+                drawGlyph(ctx.renderer, "check",
+                    centeredSquare(target.centerX(), target.centerY(), 14.0),
+                    Color.rgba(255, 255, 255, 235), 1.0)
+            } else {
+                // 未选中：深色描边 + 白色内芯的"空心圈"。
+                // 纯白半透明圈在白色封面上完全看不见；纯黑圈在深色封面上又像脏点。
+                paintSurface(ctx.renderer, target, Color.rgba(0, 0, 0, 120), target.w * 0.5)
+                let inner = Rect(target.x + 3.0, target.y + 3.0, target.w - 6.0, target.h - 6.0)
+                paintSurface(ctx.renderer, inner, Color.rgba(255, 255, 255, 225),
+                    inner.w * 0.5)
+            }
+        }
         // 收藏页：封面右上角「取消收藏」（深色圆底 + 星，hover 变红提示是"移除"）
         if (unfavorite) {
             let target = unfavRect()
@@ -197,7 +224,11 @@ class BookCard <: Widget {
                     frame.contains(x, y)
                 }
             case UiEvent.MouseUp(MouseButton.Left, x, y) =>
-                if (unfavorite && unfavRect().contains(x, y)) {
+                if (selectable && frame.contains(x, y)) {
+                    // 多选模式：整卡都是"切换选中"，不打开详情
+                    state.toggleFavoriteSelected(cell.id)
+                    true
+                } else if (unfavorite && unfavRect().contains(x, y)) {
                     state.removeFavorite(cell.id)
                     true
                 } else if (frame.contains(x, y)) {

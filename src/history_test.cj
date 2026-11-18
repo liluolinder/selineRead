@@ -863,3 +863,52 @@ func setDownloadConcurrencyClampsToRange(): Unit {
     @Expect(state.downloadConcurrency.value, 16)
     @Expect(state.downloadConcurrencyIndex(), 3)
 }
+
+/* -------------------------------------------------- 收藏批量取消（多选） */
+
+@Test
+func favoritesSelectionToggleAndCount(): Unit {
+    let state = AppState(persist: false)
+    state.enterFavoritesSelectMode()
+    @Expect(state.favoritesSelectMode.value, true)
+    @Expect(state.selectedFavoritesCount(), 0)
+    state.toggleFavoriteSelected(11)
+    state.toggleFavoriteSelected(22)
+    @Expect(state.selectedFavoritesCount(), 2)
+    @Expect(state.isFavoriteSelected(11), true)
+    // 再点一次取消这一本
+    state.toggleFavoriteSelected(11)
+    @Expect(state.selectedFavoritesCount(), 1)
+    @Expect(state.isFavoriteSelected(11), false)
+    // 退出会清空选中
+    state.exitFavoritesSelectMode()
+    @Expect(state.favoritesSelectMode.value, false)
+    @Expect(state.selectedFavoritesCount(), 0)
+}
+
+@Test
+func selectAllVisibleFavoritesUsesFilteredList(): Unit {
+    let state = AppState(persist: false)
+    state.favorites.value.add(favCell("三体", "刘慈欣"))
+    state.favorites.value.add(favCell("活着", "余华"))
+    // 私有方法在测试里不可见：用公开的 setFavoritesFilter 触发快照重建
+    state.setFavoritesFilter("")
+    state.enterFavoritesSelectMode()
+    state.setFavoritesFilter("三体")
+    state.selectAllVisibleFavorites()
+    // 只选筛选后可见的那一本
+    @Expect(state.selectedFavoritesCount(), 1)
+    state.clearFavoritesSelection()
+    @Expect(state.selectedFavoritesCount(), 0)
+}
+
+@Test
+func cancelSelectedFavoritesWithoutSelectionJustHints(): Unit {
+    let state = AppState(persist: false)
+    state.enterFavoritesSelectMode()
+    state.cancelSelectedFavorites()
+    // 没选中就点取消：只提示，不崩
+    @Expect(state.toastText.value.isEmpty(), false)
+    @Expect(state.favoriteBusy.value, false)
+    @Expect(state.selectedFavoritesCount(), 0)
+}

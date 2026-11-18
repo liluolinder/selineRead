@@ -71,6 +71,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 设置 → 数据与配置「浏览记录」一键清空（搜索历史 + 最近阅读） | 完成 |
 | 网络设置「连接测试」：一键测当前站点是否可达（HEAD + 5s 超时） | 完成 |
 | 下载设置「同时下载数」：每站点并发 2/4/8/16 可调，落盘并即时生效 | 完成 |
+| 收藏页多选批量取消（全选/筛后全选/逐本切换，Esc 退出） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -231,6 +232,7 @@ $env:SELINE_READ_SETTINGS_SCROLL="4000"   # 设置页滚到底（截下半部分
 $env:SELINE_READ_SETTINGS_TAB="2"          # 设置页切到「网络设置」（0 显示 / 1 下载 / 2 网络）
 $env:SELINE_READ_TEST_CONNECTION="1"       # 启动后自动跑一次连接测试（验证用）
 $env:SELINE_READ_DOWNLOAD_CONCURRENCY="4"  # 设置下载并发档位（会写 config.json，验证用）
+$env:SELINE_READ_FAVORITES_SELECT="1"      # 收藏页多选模式 + 选中前两本（截图用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -317,6 +319,22 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 收藏批量取消（多选模式）
+
+- 工具条「选择」进入多选：工具条换成「完成 / 已选 N 本 / 全选（当前筛选后可见的）/
+  取消选中 / 取消收藏 N 本」，筛选与排序暂时收起；
+- 多选时点卡片=切换选中（不打开详情），封面右上角是勾选圈：选中=强调色实心+勾，
+  未选中=深色描边+白色内芯的空心圈（纯白半透明在白色封面上看不见，纯黑在深色封面上像脏点，
+  两种都试过）；
+- 批量取消走 `cancelSelectedFavorites()`：逐条 `BookApi.unsave`，**失败不中断**，
+  `failed == 0` 才从本地列表删除并退出多选；有失败时提示「已取消 X 本，Y 本失败（可再试一次）」
+  且不动列表（避免删掉其实没取消成功的）；
+- Esc 优先退出多选模式（比关闭详情页更靠前）。
+
+实测（离线种子 + `SELINE_READ_FAVORITES_SELECT=1`）：桌面 1280 单行工具条、
+手机 390 两行工具条（一行放不下 5 个控件，第一版「取消收藏」被挤出屏幕），
+两张图都能看到前两本选中、其余空心圈。
 
 ## 下载并发（下载设置）
 
