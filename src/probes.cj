@@ -332,6 +332,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    let booklistQueryEnv = getVariable("SELINE_READ_BOOKLIST_QUERY") ?? ""
+    if (!booklistQueryEnv.isEmpty()) {
+        // 验收：书单页带搜索词（假书单 + 工具条上的"书单搜索：…"提示）
+        state.booklistQuery.value = booklistQueryEnv
+        state.searchText.value = booklistQueryEnv
+        state.seedBooklistsForTest()
+    }
     if ((getVariable("SELINE_READ_BOOKLIST_DETAIL") ?? "") == "1") {
         // 验收：离线打开一份假书单详情（截「在网页打开」入口用）
         state.seedBooklistDetailForTest()

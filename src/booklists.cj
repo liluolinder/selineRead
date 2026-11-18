@@ -80,6 +80,18 @@ func booklistsPage(state: AppState): Unit {
 func booklistsToolbar(state: AppState): Unit {
     let theme = selineTheme()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
+        // 关键词搜索走标题栏搜索框（书单页签下它搜书单）；这里只把"正在筛什么"显示出来，
+        // 否则从别的页签切回来时，列表被筛过却看不出原因。
+        if (!state.booklistQuery.value.isEmpty()) {
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                SelineIcon("search", size: 14.0, color: selineTheme().palette.textMuted)
+                Label("书单搜索：${state.booklistQuery.value}")
+                    .fontSize(theme.fontCaption).muted()
+                Spacer()
+                SelineButton("清除搜索", {=> state.clearBooklistQuery()}, glyph: "close",
+                    kind: SelineButtonKind.Ghost, compact: true)
+            }.hug().fillWidth()
+        }
         SelineSegmented(["公开书单", "我的书单"], state.booklistsMineIndex(),
             {index => state.setBooklistsScope(index)}, stretch: true, minSegment: 96.0)
             .fillWidth()

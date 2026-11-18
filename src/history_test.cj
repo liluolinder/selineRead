@@ -929,3 +929,29 @@ func booklistWebUrlHandlesRelativeAbsoluteAndFallback(): Unit {
     // id 也没有：空串（调用方提示"还没加载出来"）
     @Expect(state.booklistWebUrl("", 0), "")
 }
+
+/* -------------------------------------------------- 搜索框与页签同步 */
+
+@Test
+func searchBoxFollowsBooklistQueryOnTabSwitch(): Unit {
+    let state = AppState(persist: false)
+    state.booklistQuery.value = "科幻"
+    state.setRootTab(TAB_BOOKLISTS)
+    // 进书单页：输入框显示书单关键词，避免"列表被筛过但框是空的"
+    @Expect(state.searchText.value, "科幻")
+    // 离开书单页：换回上次搜书的词（这里没有 → 空）
+    state.lastKeyword.value = "三体"
+    state.setRootTab(TAB_HOME)
+    @Expect(state.searchText.value, "三体")
+}
+
+@Test
+func clearBooklistQueryResetsBothSides(): Unit {
+    let state = AppState(persist: false)
+    state.setRootTab(TAB_BOOKLISTS)
+    state.booklistQuery.value = "科幻"
+    state.searchText.value = "科幻"
+    state.clearBooklistQuery()
+    @Expect(state.booklistQuery.value, "")
+    @Expect(state.searchText.value, "")
+}

@@ -2159,11 +2159,36 @@ public class AppState {
      * 保证导航栈和旧状态不会各说各话。
      */
     public func setRootTab(index: Int64): Unit {
+        // 搜索框在「书单」页签搜的是书单、在其它页签搜的是书，两者共用一个输入框。
+        // 不同步的话会出现"输入框是空的、列表却被关键词筛过"的隐形过滤。
+        let wasBooklists = tab.value == TAB_BOOKLISTS
         tab.value = index
+        if (wasBooklists && index != TAB_BOOKLISTS) {
+            // 离开书单页：把书单搜索词换回"上一次搜书的词"（没有就是空）
+            searchText.value = lastKeyword.value
+            searchHistoryOpen.value = false
+        } else if (index == TAB_BOOKLISTS) {
+            searchText.value = booklistQuery.value
+        }
         detailOpen.value = false
         booklistOpen.value = false
         nav.resetTo(rootRouteName(index))
         rememberLastTab(index)
+    }
+
+    /** 清掉书单搜索词并重载公开书单（书单页工具条上的「清除搜索」）。 */
+    public func clearBooklistQuery(): Unit {
+        if (booklistQuery.value.isEmpty()) {
+            return
+        }
+        booklistQuery.value = ""
+        searchText.value = ""
+        booklistsLoaded = false
+        booklists.value = ArrayList<BooklistCell>()
+        booklistsNextPage.value = 0
+        booklistsError.value = ""
+        loadBooklists()
+        writeDebugLog("booklist query cleared")
     }
 
     /**
@@ -5625,6 +5650,28 @@ public class AppState {
     }
 
     /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */
+    /** 验收用：填一页假书单（离线截图用，不发请求）。 */
+    @When[debug]
+    public func seedBooklistsForTest(): Unit {
+        let cells = ArrayList<BooklistCell>()
+        for (index in 0..6) {
+            let covers = ArrayList<String>()
+            covers.add("")
+            cells.add(BooklistCell(Int64(900 + index), "测试书单 ${index + 1}",
+                "书单作者 ${index + 1}", "这是一份用来验收的假书单。",
+                Int64(10 + index), Int64(100 + index * 7), Int64(3 + index), covers,
+                link: "/booklist/${900 + index}/abc${index}/test.html"))
+        }
+        booklists.value = cells
+        booklistsNextPage.value = 0
+        booklistsError.value = ""
+        booklistsLoading.value = false
+        booklistsLoaded = true
+        // 断网截图：绕过"没客户端就骨架"的分支，才能看到真实卡片
+        fakeClientReady = true
+        writeDebugLog("booklists seeded: ${cells.size}")
+    }
+
     /** 验收用：直接用假数据打开一份书单详情（离线截图用，不发请求）。 */
     @When[debug]
     public func seedBooklistDetailForTest(): Unit {
