@@ -977,6 +977,33 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 连接测试 */
+
+    /**
+     * 测一下当前站点通不通（网络设置里的「测试」按钮）。
+     *
+     * 用 `probeSite`（HEAD + 5s 超时，不跟随跳转）：失败时能告诉用户是"完全无响应"
+     * 还是"有响应但状态异常"，比只显示"网络链接失败"具体。
+     */
+    public func testSiteConnection(): Unit {
+        if (connectionTestBusy.value) {
+            return
+        }
+        let site = if (activeSite.value.isEmpty()) { OFFICIAL_SITES[0] } else { activeSite.value }
+        connectionTestBusy.value = true
+        connectionTestResult.value = "正在测试 ${displaySiteUrl(site)} …"
+        writeDebugLog("conn test: begin site=${site}")
+        let _ = spawn {=>
+            let probe = probeSite(site, timeoutSeconds: 5)
+            postToUi({=>
+                connectionTestBusy.value = false
+                connectionTestResult.value = connectionTestSummary(probe, site)
+                writeDebugLog("conn test: site=${site} status=${probe.status} " +
+                    "reachable=${probe.reachable}")
+            })
+        }
+    }
+
     /* -------------------------------------------------- 复制书名 / 链接 */
 
     /**
@@ -1235,6 +1262,9 @@ public class AppState {
     /** 是否已经成功拿到过配额（没拿到时不显示 0/0）。 */
     public let quotaKnown = State<Bool>(false)
     public let quotaLoading = State<Bool>(false)
+    /** 连接测试：进行中 / 上次结果文案。 */
+    public let connectionTestBusy = State<Bool>(false)
+    public let connectionTestResult = State<String>("")
     public let loginEmail = State<String>("")
     public let loginPassword = State<String>("")
     public let loginBusy = State<Bool>(false)

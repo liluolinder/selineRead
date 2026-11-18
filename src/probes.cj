@@ -332,6 +332,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    if ((getVariable("SELINE_READ_TEST_CONNECTION") ?? "") == "1") {
+        // 验收：启动后自动跑一次连接测试（结果写在设置页 + 日志）
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=> state.testSiteConnection() })
+        }
+    }
     let settingsScrollEnv = getVariable("SELINE_READ_SETTINGS_SCROLL") ?? ""
     if (!settingsScrollEnv.isEmpty()) {
         // 验收：设置页滚到指定位置（截图看下半部分的小节；越界会自动夹到最大值）

@@ -69,6 +69,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 复制书名 / 复制链接（书卡右键菜单、详情页下载菜单） | 完成 |
 | 最近阅读单本移除（卡片右上角 ✕） | 完成 |
 | 设置 → 数据与配置「浏览记录」一键清空（搜索历史 + 最近阅读） | 完成 |
+| 网络设置「连接测试」：一键测当前站点是否可达（HEAD + 5s 超时） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -226,6 +227,8 @@ $env:SELINE_READ_SHORTCUT_HELP="1"        # 1.2s 后打开「键盘快捷键」�
 $env:SELINE_READ_BOOK_MENU="1"            # 假搜索结果 + 在卡片上弹出右键菜单（截图用）
 $env:SELINE_READ_COPY_DIAG="1"            # 1.2s 后把诊断信息复制到剪贴板（验证用）
 $env:SELINE_READ_SETTINGS_SCROLL="4000"   # 设置页滚到底（截下半部分小节用）
+$env:SELINE_READ_SETTINGS_TAB="2"          # 设置页切到「网络设置」（0 显示 / 1 下载 / 2 网络）
+$env:SELINE_READ_TEST_CONNECTION="1"       # 启动后自动跑一次连接测试（验证用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -312,6 +315,29 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 连接测试（网络设置）
+
+- 网络设置第一栏，点「测试」用 `probeSite`（HEAD、5s 超时、不跟随跳转）测当前站点；
+- 结果分四类：`连接失败：无响应（DNS / TLS / 超时）` / `连接正常（HTTP 200）` /
+  `连接正常（HTTP 302 → 新地址）` / `站点有响应但状态异常（HTTP 403）`；
+- 不写长 URL：这一行是「标题 + 说明 + 按钮」的单行布局，手机 390 上长 URL 会把按钮挤出卡片
+  （第一版就是这样，截图发现后改的）；站点地址在分区标题和下面的地址列表里已经有了。
+- `connectionTestSummary()` 是纯函数，四类结果都有单测。
+
+实测（站点当前不可达）：`SELINE_READ_TEST_CONNECTION=1` 启动后，日志
+`conn test: site=https://zh.z-library.sk status=0 reachable=false`，
+桌面 1280 / 手机 390 截图都显示「连接失败：无响应（DNS / TLS / 超时）」。
+
+## 构建注意（本轮踩的坑）
+
+`cjpm clean` 之后直接 `cjpm build`，产物目录里**没有 SDL3.dll / SDL3_ttf.dll**，运行时会
+`STATUS_DLL_NOT_FOUND`（0xC0000135）；如果 PATH 里恰好有别的 SDL3，还可能加载到不匹配的版本、
+卡死在进程启动阶段（连第一行调试日志都写不出来，很容易误判成代码问题）。
+
+正确做法：用仓库根目录的 `build.ps1`（它会在编译后把 `../chui/sdl/.sdl3` 的两个 DLL
+和 `assets/` 复制到 `target/release/bin`）。调试构建手动跑
+`cjpm build -g` 时，也要把这两个 DLL 拷到 `target/debug/bin`。
 
 ## 一键清空浏览记录
 

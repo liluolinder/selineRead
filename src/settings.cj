@@ -633,6 +633,18 @@ func downloadSettings(state: AppState): Unit {
 func networkSettings(state: AppState): Unit {
     let theme = selineTheme()
     let palette = theme.palette
+    settingsSection("activity", "连接测试", hint: "当前站点是否可达") {
+        settingsRow("测试当前站点",
+            detail: if (state.connectionTestResult.value.isEmpty()) {
+                "点一下测试 ${displaySiteUrl(state.activeSite.value)} 是否连得上"
+            } else {
+                state.connectionTestResult.value
+            }) {
+            SelineButton("测试", {=> state.testSiteConnection()}, glyph: "refresh",
+                kind: SelineButtonKind.Secondary, compact: true,
+                busy: state.connectionTestBusy.value)
+        }
+    }
     settingsSection("cloud", "官方地址", hint: "内置 3 个，不可编辑") {
         settingsHint("warn", "官方地址不可达时直接报「网络链接失败」，不会用种子站回退。")
         VStack(spacing: vp(6.0)) {

@@ -6,6 +6,7 @@
 package seline_read
 
 import std.collection.ArrayList
+import zlibraryAPI4CJ.core.*
 import std.fs.{Directory, File, Path, exists, remove}
 import chui.*
 import seline_ui.*
@@ -803,4 +804,31 @@ func clearBrowserHistoryOnEmptyIsNoOp(): Unit {
     // 没东西可清：只提示，不写盘、不报错
     @Expect(state.searchHistory.value.size, 0)
     @Expect(state.recentBooks.value.size, 0)
+}
+
+/* -------------------------------------------------- 连接测试结果文案 */
+
+private func probeOf(status: UInt16, location: String): ZlibProbe {
+    ZlibProbe("https://zh.z-library.sk", status, location)
+}
+
+@Test
+func connectionSummaryForUnreachableSite(): Unit {
+    let text = connectionTestSummary(probeOf(0, ""), "https://zh.z-library.sk")
+    @Expect(text.isEmpty(), false)
+    @Expect(text.indexOf("无响应").isSome(), true)
+}
+
+@Test
+func connectionSummaryForHealthyAndRedirect(): Unit {
+    // 200：正常
+    @Expect(connectionTestSummary(probeOf(200, ""), "https://a.example").indexOf("连接正常")
+        .isSome(), true)
+    // 3xx：正常 + 跳转目标
+    let redirected = connectionTestSummary(probeOf(302, "https://b.example"), "https://a.example")
+    @Expect(redirected.indexOf("连接正常").isSome(), true)
+    @Expect(redirected.indexOf("b.example").isSome(), true)
+    // 403：有响应但异常
+    @Expect(connectionTestSummary(probeOf(403, ""), "https://a.example").indexOf("状态异常")
+        .isSome(), true)
 }
