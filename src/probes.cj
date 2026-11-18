@@ -343,6 +343,44 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 验收：离线打开一份假书单详情（截「在网页打开」入口用）
         state.seedBooklistDetailForTest()
     }
+    if ((getVariable("SELINE_READ_SCROLL_RESTORE") ?? "") == "1") {
+        // 验收：列表滚动位置在「进详情 → 返回」「切页签再回来」两次跳转后是否还保持
+        // 24 本：内容必须比视口高，否则滚动位置会被正常地夹到 0（量不出东西）
+        state.seedFavoritesForTest(count: 24)
+        state.setRootTab(1)
+        state.favoritesScroll.value = 200.0
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("scrollrestore: A after enter scroll=" +
+                    "${state.favoritesScroll.value} tab=${state.tab.value}")
+                if (!state.favorites.value.isEmpty()) {
+                    state.openBook(state.favorites.value[0])
+                }
+            })
+            sleep(900 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("scrollrestore: B in detail open=${state.detailOpen.value} " +
+                    "scroll=${state.favoritesScroll.value}")
+                state.closeDetail()
+            })
+            sleep(600 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("scrollrestore: C after back scroll=" +
+                    "${state.favoritesScroll.value} tab=${state.tab.value} " +
+                    "detail=${state.detailOpen.value}")
+            })
+            sleep(600 * Duration.millisecond)
+            app.postToUi({=> state.setRootTab(0) })
+            sleep(400 * Duration.millisecond)
+            app.postToUi({=> state.setRootTab(1) })
+            sleep(800 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("scrollrestore: D after tab round-trip scroll=" +
+                    "${state.favoritesScroll.value}")
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_HIDE_RECENTS") ?? "") == "1") {
         // 验收：关掉「最近阅读」+ 种入记录（截图看首页不再出现那排书）
         state.seedRecentBooksForTest()

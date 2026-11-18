@@ -5745,7 +5745,7 @@ public class AppState {
 
     /** 验收用：种入 6 本假收藏（不联网），用来看收藏页的「取消收藏」按钮。 */
     @When[debug]
-    public func seedFavoritesForTest(): Unit {
+    public func seedFavoritesForTest(count!: Int64 = 6): Unit {
         loggedIn.value = true
         fakeClientReady = true
         favoritesLoaded = true
@@ -5754,7 +5754,7 @@ public class AppState {
         favoritesNextPage.value = 0
         let seeded = ArrayList<BookCell>()
         var index: Int64 = 0
-        while (index < 6) {
+        while (index < count) {
             seeded.add(BookCell(9100 + index, "testhash${index}",
                 "测试收藏 ${index + 1}", "测试作者", "", "epub · 1 MB"))
             index += 1

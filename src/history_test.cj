@@ -993,3 +993,39 @@ func showRecentsToggleFlipsAndKeepsRecords(): Unit {
     state.toggleShowRecents()
     @Expect(state.showRecents.value, true)
 }
+
+/* -------------------------------------------------- 滚动位置保持 */
+
+@Test
+func listScrollSurvivesDetailAndTabSwitches(): Unit {
+    let state = AppState(persist: false)
+    state.favoritesScroll.value = 200.0
+    let cell = BookCell(9100, "h", "测试收藏", "作者", "", "")
+    // 进详情再返回：列表滚动位置不该被清掉
+    state.openBook(cell)
+    @Expect(state.detailOpen.value, true)
+    // 打开新书时详情自己的滚动位置归零，列表的保持
+    @Expect(state.detailScroll.value, 0.0)
+    @Expect(state.favoritesScroll.value, 200.0)
+    state.closeDetail()
+    @Expect(state.detailOpen.value, false)
+    @Expect(state.favoritesScroll.value, 200.0)
+    // 切页签再回来也保持
+    state.setRootTab(TAB_HOME)
+    state.setRootTab(TAB_FAVORITES)
+    @Expect(state.favoritesScroll.value, 200.0)
+}
+
+@Test
+func detailScrollResetsPerBook(): Unit {
+    let state = AppState(persist: false)
+    state.openBook(BookCell(1, "a", "第一本", "作者", "", ""))
+    state.detailScroll.value = 300.0
+    // 从「相关书籍」打开另一本：新书从顶部开始
+    state.openBook(BookCell(2, "b", "第二本", "作者", "", ""))
+    @Expect(state.detailScroll.value, 0.0)
+    // 返回上一本详情：恢复到上一本的滚动位置（详情内历史快照）
+    state.closeDetail()
+    @Expect(state.detailId.value, 1)
+    @Expect(state.detailScroll.value, 300.0)
+}

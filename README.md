@@ -241,6 +241,7 @@ $env:SELINE_READ_BOOKLIST_DETAIL="1"       # 离线打开假书单详情（截�
 $env:SELINE_READ_BOOKLIST_QUERY="科幻"       # 书单页带搜索词 + 假书单列表（截图用）
 $env:SELINE_READ_DOWNLOAD_QUERY="三体"       # 下载页按书名过滤（配合 DOWNLOADS_SEED）
 $env:SELINE_READ_HIDE_RECENTS="1"            # 关闭首页最近阅读（种入记录，截图用）
+$env:SELINE_READ_SCROLL_RESTORE="1"          # 验收滚动位置在进详情/切页签后是否保持
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -327,6 +328,28 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 滚动位置保持（实测结论）
+
+结论：**已经是对的，补齐回归测试防退化**。
+
+验收探针 `SELINE_READ_SCROLL_RESTORE=1`（收藏页 24 本、先把 `favoritesScroll` 设成 200）：
+
+| 时刻 | 日志 |
+| --- | --- |
+| 进入收藏页 | `scroll=200.000000 tab=1` |
+| 打开详情 | `scroll=200.000000` |
+| 返回列表 | `scroll=200.000000 tab=1 detail=false` |
+| 切到热门再切回收藏 | `scroll=200.000000` |
+
+截图也印证：返回后列表仍停在 200（第一排卡片被顶上边缘裁掉）。
+
+另外两条规则单测固定下来了：
+- 打开**新书**时详情页自己的滚动位置归零（`detailScroll = 0`）；
+- 从「相关书籍」打开的书中返回上一本详情，**恢复上一本的滚动位置**（详情内历史快照）。
+
+坑：第一次量的时候收藏页只种了 6 本，内容比视口矮，200 被 ScrollView 正常夹到 0
+（看起来像"位置丢了"其实是没得滚）。所以验收数据必须足够撑满视口。
 
 ## 首页「最近阅读」可隐藏
 
