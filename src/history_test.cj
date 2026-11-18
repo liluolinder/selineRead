@@ -1184,3 +1184,67 @@ func persistenceDisabledNeverWritesUserData(): Unit {
         index += 1
     }
 }
+
+/* -------------------------------------------------- 视图偏好持久化 */
+
+@Test
+func clampIndexClampsOutOfRange(): Unit {
+    // 合法值原样返回
+    @Expect(clampIndex(0, 3), 0)
+    @Expect(clampIndex(2, 3), 2)
+    // 越界（手改配置 / 选项变少）一律回到 0
+    @Expect(clampIndex(3, 3), 0)
+    @Expect(clampIndex(-1, 3), 0)
+    @Expect(clampIndex(99, 3), 0)
+    // 空选项数组也不崩
+    @Expect(clampIndex(0, 0), 0)
+}
+
+@Test
+func viewPreferencesRoundTrip(): Unit {
+    let path = Path("target").join("seline-view-prefs-test.json").toString()
+    let config = AppConfig()
+    config.display.favoritesSort = 2
+    config.download.sort = 1
+    config.download.filter = 2
+    writeAppConfig(path, config)
+    let loaded = readAppConfig(path)
+    @Expect(loaded.display.favoritesSort, 2)
+    @Expect(loaded.download.sort, 1)
+    @Expect(loaded.download.filter, 2)
+    try {
+        remove(Path(path))
+    } catch (_: Exception) {
+        ()
+    }
+}
+
+@Test
+func viewPreferencesDefaultToZero(): Unit {
+    // 老配置文件没有这些字段：默认 0，不能变成随机值
+    let config = AppConfig()
+    @Expect(config.display.favoritesSort, 0)
+    @Expect(config.download.sort, 0)
+    @Expect(config.download.filter, 0)
+}
+
+@Test
+func cycleSortUpdatesStateAndStaysInRange(): Unit {
+    let state = AppState(persist: false)
+    let favoritesCount = Int64(FAVORITES_SORT_LABELS.size)
+    var i: Int64 = 0
+    while (i < favoritesCount) {
+        @Expect(state.favoritesSort.value >= 0 && state.favoritesSort.value < favoritesCount, true)
+        state.cycleFavoritesSort()
+        i += 1
+    }
+    // 转一圈回到起点
+    @Expect(state.favoritesSort.value, 0)
+    let downloadCount = Int64(DOWNLOAD_SORT_LABELS.size)
+    var j: Int64 = 0
+    while (j < downloadCount) {
+        state.cycleDownloadSort()
+        j += 1
+    }
+    @Expect(state.downloadSort.value, 0)
+}

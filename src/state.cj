@@ -4398,6 +4398,13 @@ public class AppState {
             downloadConcurrency.value = config.download.concurrency
             applySavedDownloadConcurrency()
         }
+        // 视图偏好：越界值夹回 0（手改配置 / 旧版本残留）
+        favoritesSort.value = clampIndex(config.display.favoritesSort,
+            Int64(FAVORITES_SORT_LABELS.size))
+        downloadSort.value = clampIndex(config.download.sort,
+            Int64(DOWNLOAD_SORT_LABELS.size))
+        downloadFilter.value = clampIndex(config.download.filter,
+            Int64(DOWNLOAD_FILTER_LABELS.size))
         // 网络设置
         activeSite.value = normalizeSiteUrl(config.network.activeSite)
         customSites.value = ArrayList<String>()
@@ -4447,6 +4454,9 @@ public class AppState {
         config.display.uiScale = uiScale.value
         config.download.dir = downloadDir.value
         config.download.concurrency = downloadConcurrency.value
+        config.display.favoritesSort = favoritesSort.value
+        config.download.sort = downloadSort.value
+        config.download.filter = downloadFilter.value
         config.network.activeSite = activeSite.value
         config.network.customSites = customSites.value
         config.network.seedSite = seedSite.value
@@ -5905,9 +5915,9 @@ public class AppState {
 
     /** 验收用：填一页假书单（离线截图用，不发请求）。 */
     @When[debug]
-    public func seedBooklistsForTest(): Unit {
+    public func seedBooklistsForTest(count!: Int64 = 6): Unit {
         let cells = ArrayList<BooklistCell>()
-        for (index in 0..6) {
+        for (index in 0..count) {
             let covers = ArrayList<String>()
             covers.add("")
             cells.add(BooklistCell(Int64(900 + index), "测试书单 ${index + 1}",
@@ -6017,6 +6027,8 @@ public class AppState {
                     postToUi({=> detailScroll.value = detailScroll.value + 12.0 })
                 } else if (target == "downloads") {
                     postToUi({=> downloadsScroll.value = downloadsScroll.value + 12.0 })
+                } else if (target == "booklists") {
+                    postToUi({=> booklistsScroll.value = booklistsScroll.value + 12.0 })
                 } else {
                     postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
                 }
@@ -6294,6 +6306,7 @@ public class AppState {
     /** 切换下载排序：最近添加 → 按状态 → 按名称。 */
     public func cycleDownloadSort(): Unit {
         downloadSort.value = (downloadSort.value + 1) % Int64(DOWNLOAD_SORT_LABELS.size)
+        saveUserConfig()
     }
 
     /** 当前排序名称（按钮文案）。 */
@@ -6308,7 +6321,11 @@ public class AppState {
 
     public func setDownloadFilter(index: Int64): Unit {
         if (index >= 0 && index < Int64(DOWNLOAD_FILTER_LABELS.size)) {
+            if (downloadFilter.value == index) {
+                return
+            }
             downloadFilter.value = index
+            saveUserConfig()
         }
     }
 
@@ -6515,6 +6532,8 @@ public class AppState {
     /** 切换收藏排序：最近收藏 → 按书名 → 按作者。 */
     public func cycleFavoritesSort(): Unit {
         favoritesSort.value = (favoritesSort.value + 1) % Int64(FAVORITES_SORT_LABELS.size)
+        // 排序是视图偏好：立刻落盘，重启后保持（不记的话每次都要重选）
+        saveUserConfig()
         rebuildFavoritesSorted()
         writeDebugLog("favorites sort -> ${favoritesSortLabel()}")
     }

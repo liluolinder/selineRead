@@ -894,11 +894,11 @@ func downloadsPage(state: AppState): Unit {
                         } else {
                             Float32(800.0)
                         }
-                        var first = Int64(state.downloadsScroll.value / pitch) - 2
+                        var first = Int64(state.downloadsScroll.value / pitch) - 1
                         if (first < 0) {
                             first = 0
                         }
-                        var last = first + Int64(viewport / pitch) + 4
+                        var last = first + Int64(viewport / pitch) + 2
                         if (last > total) {
                             last = total
                         }

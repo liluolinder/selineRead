@@ -32,6 +32,12 @@ public class DisplaySettings {
     public var showRecents: Bool = true
     /** 界面缩放（1.0 = 100%；1.25 / 1.5 给高分屏或视力不佳用）。 */
     public var uiScale: Float64 = 1.0
+    /**
+     * 收藏页排序下标（0 最近收藏 / 1 按书名 / 2 按作者）。
+     *
+     * 排序是"用户挑过的视图偏好"，不记住的话每次重启都要重选一遍。
+     */
+    public var favoritesSort: Int64 = 0
 }
 
 /** 应用版本（和 cjpm.toml 的 `version` 保持一致；设置页「关于」显示它）。 */
@@ -45,6 +51,19 @@ let ROOT_TAB_COUNT: Int64 = 6
  *
  * 手改配置/旧版本残留都可能给出越界值，直接 setRootTab 会落进不存在的页面。
  */
+/**
+ * 把配置里的下标夹回合法范围（`0 ..< count`）。
+ *
+ * 手改配置、旧版本残留、数组变长变短都可能越界；越界一律回到 0（默认排序/筛选）。
+ */
+func clampIndex(value: Int64, count: Int64): Int64 {
+    if (value >= 0 && value < count) {
+        value
+    } else {
+        0
+    }
+}
+
 func validTabIndex(value: Int64): Int64 {
     if (value >= 0 && value < ROOT_TAB_COUNT) {
         value
@@ -64,6 +83,10 @@ public class DownloadSettings {
      * 站点慢/被限流时调小能明显减少超时，正常情况保持默认即可。
      */
     public var concurrency: Int64 = 0
+    /** 下载页排序下标（0 最近添加 / 1 按状态 / 2 按名称）。 */
+    public var sort: Int64 = 0
+    /** 下载页状态筛选下标（0 全部 / 1 进行中 / 2 已结束）。 */
+    public var filter: Int64 = 0
 }
 
 /** 搜索设置（`config.json` → `search`）。 */
