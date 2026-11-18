@@ -65,6 +65,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 书卡右键菜单（打开详情 / 在网页打开 / 收藏，无需先点开） | 完成 |
 | 下载页「重试失败 N」（一键重试所有失败/停止的任务） | 完成 |
 | 书单详情显示「已加载 X/总数」分页进度 | 完成 |
+| 设置 → 关于/诊断：版本、打开日志、一键复制诊断信息 | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -219,6 +220,7 @@ $env:SELINE_READ_RECENTS_SEED="1"         # 种入 6 条假「最近阅读」（
 $env:SELINE_READ_RECENT_OPEN="1"          # 1.5s 后模拟打开一本书（走生产路径写 recents.json）
 $env:SELINE_READ_SHORTCUT_HELP="1"        # 1.2s 后打开「键盘快捷键」面板（截图用）
 $env:SELINE_READ_BOOK_MENU="1"            # 假搜索结果 + 在卡片上弹出右键菜单（截图用）
+$env:SELINE_READ_COPY_DIAG="1"            # 1.2s 后把诊断信息复制到剪贴板（验证用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -305,6 +307,20 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 关于 / 诊断（排障）
+
+设置 → 显示 → 「关于 / 诊断」：
+
+- **版本**：`Seline Read 0.1.0 · Cangjie 1.2.0`（`APP_VERSION` 与 cjpm.toml 同步）；
+- **日志文件 → 打开**：直接打开 `%TEMP%/seline_read_debug.log`（`debugLogPath()`），
+  排障不用再让用户自己摸路径；
+- **诊断信息 → 复制**：把版本 / 窗口尺寸与布局模式 / 主题 / 客户端就绪与登录状态 /
+  站点与种子站 / 下载与配置目录 / 日志路径 / 最近错误拼成多行文本，写进系统剪贴板
+  （`Clipboard.setText`），贴给开发者即可。
+
+实测：`SELINE_READ_COPY_DIAG=1` 启动后，PowerShell `Get-Clipboard` 读到的就是上面那段文本
+（不是只测了按钮存在）。
 
 ## 下载：一键重试失败
 

@@ -977,6 +977,46 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 诊断信息 */
+
+    /**
+     * 诊断信息文本（设置页「复制」用）。
+     *
+     * 排障时用户只要贴这一段，就能看到版本/窗口/站点/路径/最近错误 ——
+     * 比来回问"你什么系统、装的哪个版本"快得多。
+     */
+    public func diagnosticsText(): String {
+        let lines = ArrayList<String>()
+        lines.add("Seline Read ${APP_VERSION}（Cangjie 1.2.0）")
+        // 尺寸取整再拼：默认 Float32 插值会变成 1280.000000 这种噪音
+        lines.add("窗口：${Int64(SELINE_WINDOW.width)} x ${Int64(SELINE_WINDOW.height)} " +
+            "mobile=${isMobileLayout()}")
+        lines.add("主题：${if (darkMode.value) { "dark" } else { "light" }}")
+        lines.add("客户端就绪：${isClientReady()} 登录：${loggedIn.value} " +
+            "卡住：${clientStalled.value}")
+        lines.add("站点：${activeSite.value}（种子站 ${seedSite.value}）")
+        lines.add("下载目录：${downloadDir.value}")
+        lines.add("配置目录：${appDataDir().toString()}")
+        lines.add("日志：${debugLogPath()}")
+        lines.add("最近错误：${if (error.value.isEmpty()) { "无" } else { error.value }}")
+        var text = ""
+        for (line in lines) {
+            text += line + "\n"
+        }
+        text.trimAscii()
+    }
+
+    /** 把诊断信息复制到剪贴板。 */
+    public func copyDiagnostics(): Unit {
+        try {
+            Clipboard.setText(diagnosticsText())
+            showToastNow("诊断信息已复制，可直接贴给别人", kind: ToastKind.Success)
+            writeDebugLog("diagnostics copied to clipboard")
+        } catch (failure: Exception) {
+            showToastNow("复制失败：${failure.message}", kind: ToastKind.Error)
+        }
+    }
+
     /* -------------------------------------------------- 书籍右键菜单 */
     /** 卡片右键菜单是否展开 / 正在收起（动画）。 */
     public let bookMenuOpen = State<Bool>(false)

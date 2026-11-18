@@ -221,6 +221,19 @@ func displaySettings(state: AppState): Unit {
                 }, minSegment: 72.0)
         }
     }
+    settingsSection("info", "关于 / 诊断", hint: "排障用") {
+        settingsRow("版本", detail: "Seline Read ${APP_VERSION} · Cangjie 1.2.0") { () }
+        selineDivider()
+        settingsRow("日志文件", detail: "调试日志（排障时看这个）") {
+            SelineButton("打开", {=> selineOpenFile(debugLogPath())}, glyph: "doc",
+                kind: SelineButtonKind.Ghost, compact: true)
+        }
+        selineDivider()
+        settingsRow("诊断信息", detail: "版本 / 窗口 / 站点 / 路径，复制给开发者") {
+            SelineButton("复制", {=> state.copyDiagnostics()}, glyph: "check",
+                kind: SelineButtonKind.Ghost, compact: true)
+        }
+    }
     settingsSection("keyboard", "快捷键", hint: "Ctrl+K 随时打开") {
         settingsRow("键盘快捷键", detail: "搜索、刷新、切换页签、逐层返回") {
             SelineButton("查看", {=> state.toggleShortcutHelp()},

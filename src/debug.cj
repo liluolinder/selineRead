@@ -10,11 +10,16 @@ import std.convert.*
 import std.env.getVariable
 import std.fs.{File, Path, exists}
 
+/** 调试日志文件的完整路径（设置页「诊断」用它打开文件）。 */
+public func debugLogPath(): String {
+    let temp = getVariable("TEMP") ?? "."
+    "${temp}/seline_read_debug.log"
+}
+
 /** 追加一行调试日志（失败静默：日志不该影响主流程）。 */
 public func writeDebugLog(text: String): Unit {
     try {
-        let temp = getVariable("TEMP") ?? "."
-        File.appendTo(Path("${temp}/seline_read_debug.log"), (text + "\n").toArray())
+        File.appendTo(Path(debugLogPath()), (text + "\n").toArray())
     } catch (_: Exception) {
         ()
     }

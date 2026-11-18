@@ -323,6 +323,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    if ((getVariable("SELINE_READ_COPY_DIAG") ?? "") == "1") {
+        // 验证「复制诊断信息」真的写进了系统剪贴板（PowerShell Get-Clipboard 可查）
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=> state.copyDiagnostics() })
+        }
+    }
     let bookMenuProbe = getVariable("SELINE_READ_BOOK_MENU") ?? ""
     if (bookMenuProbe == "1") {
         // 用假搜索结果摆出卡片，再在卡片上弹右键菜单（断网可跑）

@@ -30,6 +30,9 @@ public class DisplaySettings {
     public var lastTab: Int64 = 0
 }
 
+/** 应用版本（和 cjpm.toml 的 `version` 保持一致；设置页「关于」显示它）。 */
+let APP_VERSION: String = "0.1.0"
+
 /** 一级页签数量（恢复上次页签时用来夹取值）。 */
 let ROOT_TAB_COUNT: Int64 = 6
 

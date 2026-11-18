@@ -727,3 +727,19 @@ func retryAllFailedWithoutTargetsIsNoOp(): Unit {
     @Expect(state.downloadItems.value.size, 1)
     @Expect(state.toastText.value.isEmpty(), false)
 }
+
+/* -------------------------------------------------- 诊断信息 */
+
+@Test
+func diagnosticsTextHasKeyFacts(): Unit {
+    let state = AppState(persist: false)
+    let text = state.diagnosticsText()
+    @Expect(text.isEmpty(), false)
+    // 版本 + 日志路径 + 站点都要在，否则用户贴出来也定位不了问题
+    @Expect(text.indexOf(APP_VERSION).isSome(), true)
+    @Expect(text.indexOf("日志").isSome(), true)
+    @Expect(text.indexOf("站点").isSome(), true)
+    @Expect(text.indexOf("最近错误").isSome(), true)
+    // 多行结构（每行一个事实）
+    @Expect(text.split("\n").size >= 8, true)
+}
