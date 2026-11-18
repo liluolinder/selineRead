@@ -25,6 +25,8 @@ func homePage(state: AppState): Unit {
     VStack(spacing: vp(0.0)) {
         pageScrollView(scrollState: state.homeScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
+                // 最近阅读放在最上面：回访比"重新找一本"更常见
+                recentSection(state)
                 let failed = !state.error.value.isEmpty()
                 if (failedOnEmpty) {
                     VStack(spacing: vp(0.0)) {

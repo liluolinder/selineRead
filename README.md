@@ -66,6 +66,8 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 删除下载文件（二次确认，同时移除记录） | 完成 |
 | 站点连不上时的「连接失败」卡片（重试 / 去网络设置，替代无限骨架） | 完成 |
 | 记住窗口大小 / 位置 / 最大化状态（设置页可重置） | 完成 |
+| 最近阅读（首页顶部横向书带，持久化，可清空） | 完成 |
+| 单测不再写用户数据（`AppState(persist: false)`） | 修复 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
 | 本地阅读器 | 未开始（下载后可先用系统阅读器打开） |
@@ -203,6 +205,8 @@ $env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认�
 $env:SELINE_READ_CLIENT_STALL_TEST="1"    # 强制进入「站点连接失败」卡片（不等 20s 看门狗）
 $env:SELINE_READ_DELETABLE_DOWNLOAD="1"   # 在下载目录真建一个文件 + 种一条「已完成」记录（测删除）
 $env:SELINE_READ_ASK_DELETE="1"           # 启动 1.2s 后弹出「删除下载文件」确认框
+$env:SELINE_READ_RECENTS_SEED="1"         # 种入 6 条假「最近阅读」（不写盘，截图用）
+$env:SELINE_READ_RECENT_OPEN="1"          # 1.5s 后模拟打开一本书（走生产路径写 recents.json）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -260,6 +264,34 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 实测（当时 Z-Library 真的不可用）：日志出现
 `bootstrap: official site unreachable` 与 `bootstrap: stalled after 20s (attempt=1)`，
 界面显示「站点连接失败 / 网络链接失败」+ 两个按钮，不再停在骨架。
+
+## 用户数据的写入边界（单测必须关掉）
+
+`AppState` 增加 `persist` 开关（默认 true）：单测用 `AppState(persist: false)`。
+
+原因是一次真实事故：测试点的是"搜索历史""删除下载"这些**生产路径**，而 `appDataDir()`
+固定指向 `~/.seline-app/SelineRead`，于是每跑一次 `cjpm test` 都会改写用户真实的
+`config.json` —— 一次测试下来，用户的下载目录和站点设置被冲成了空值。
+
+同时修了 `saveUserConfig()`：它是"按当前 state 重新拼一份 `AppConfig()` 写盘"，
+原来不管 `window` 段，导致用户改主题/换站点/改搜索筛选时都会把窗口记忆冲回默认值。
+现在写盘前先读旧配置并把 `window` 段带回来（`carryWindowSettings`）。
+
+验证：`cjpm test` 前后对 `config.json` 做 SHA256 比对，完全一致。
+
+## 最近阅读
+
+- 打开过的书会记进 `~/.seline-app/SelineRead/recents.json`（最多 12 本，按 id 去重、
+  最近打开的排最前），首页顶部以横向书带展示，点卡片直接回详情；「清空」会同时清盘；
+- 记录时机是**详情页拿到完整信息之后**（`applyBookInfo`）：`openBook()` 那一刻标题还是
+  "（加载中…）"、封面也没有，记早了会存一条没有封面/没有书名的脏记录；
+- 横向书带用 `ScrollView.horizontalContent(width)`（chui 的横向画布），高度固定，
+  不会和页面纵向滚动抢滚轮；
+- 卡片刻意做小（96 宽）——这是"回访"入口，主浏览区还是下面的网格。
+
+实测：模拟详情加载成功后 `recents.json` 写入一条记录，重启后日志 `recents loaded: 1`
+且首页书带显示这本书（从磁盘读回的真实路径；当时 z-library 仍不可用，所以用探针
+`SELINE_READ_RECENT_OPEN=1` 触发写入）。
 
 ## 窗口几何记忆
 

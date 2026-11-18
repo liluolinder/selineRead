@@ -910,6 +910,19 @@ func shortDownloadError(message: String): String {
 }
 
 public class AppState {
+    /**
+     * 是否允许写用户数据（config.json / downloads.json / recents.json）。
+     *
+     * 单测要用 `AppState(persist: false)`：测试会点"搜索历史""删除下载"这些**生产路径**，
+     * 不关掉的话每跑一次 `cjpm test` 都会改写用户真实的
+     * `~/.seline-app/SelineRead/config.json`（踩过：一次测试把下载目录和站点设置清空了）。
+     */
+    private let persistenceEnabled: Bool
+
+    public init(persist!: Bool = true) {
+        this.persistenceEnabled = persist
+    }
+
     /** 当前一级页签：0 热门 / 1 搜索 / 2 下载 / 3 设置。 */
     /**
      * 页面导航（`seline_ui` 的通用路由栈）。
@@ -964,6 +977,10 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /** 最近阅读（最多 12 本，持久化到 recents.json；首页横向书带用）。 */
+    public let recentBooks = State<ArrayList<BookCell>>(ArrayList<BookCell>())
+    /** 最近阅读的持久化记录（与 recentBooks 同步维护，避免每帧从 BookCell 反推）。 */
+    private var recentRecords: ArrayList<RecentRecord> = ArrayList<RecentRecord>()
     /** 下载页排序模式（0 最近添加 / 1 按状态 / 2 按名称，仅界面态不持久化）。 */
     public let downloadSort = State<Int64>(0)
     /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
@@ -1839,6 +1856,7 @@ public class AppState {
         ensureAppDataDir()
         loadUserConfig()
         loadAccounts()
+        loadRecentBooks()
         // 启动只自动登录"默认账号"，其它账号作为备选（在账号页手动切换）
         match (defaultAccount()) {
             case Some(entry) =>
@@ -2934,6 +2952,8 @@ public class AppState {
         detailCover.value = normalizeCoverUrl(info.cover, currentSite())
         detailSaved.value = info.saved()
         detailError.value = ""
+        // 详情拿到真实书名/封面之后再记「最近阅读」
+        recordRecentFromDetail()
     }
 
     /** 拉「可选格式」：失败时返回空列表（详情页本身不受影响）。 */
@@ -3739,8 +3759,13 @@ public class AppState {
 
     /** 把当前配置写回磁盘（CJson 序列化，按显示/下载/网络分组）。 */
     public func saveUserConfig(): Unit {
+        if (!persistenceEnabled) {
+            return
+        }
         ensureAppDataDir()
         let config = AppConfig()
+        // 保住 window 段（窗口几何由退出时单独写，但它不能在这里被冲掉）
+        carryWindowSettings(readAppConfig(configJsonPath()), config)
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
         config.download.dir = downloadDir.value
         config.network.activeSite = activeSite.value
@@ -4898,6 +4923,9 @@ public class AppState {
      * 倒序遍历：列表是插入顺序（旧的在前），落盘要最近的在前，下次启动列表顺序才自然。
      */
     private func persistDownloadHistory(): Unit {
+        if (!persistenceEnabled) {
+            return
+        }
         let file = DownloadsFile()
         var count: Int64 = 0
         var index = downloadItems.value.size - 1
@@ -5443,10 +5471,111 @@ public class AppState {
         downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
     }
 
+    /* -------------------------------------------------- 最近阅读 */
+
+    /** 启动时读回最近阅读（文件损坏/缺失就当空）。 */
+    private func loadRecentBooks(): Unit {
+        let file = readRecentsFile(recentsJsonPath())
+        recentRecords = file.entries
+        recentBooks.value = recentCells(recentRecords)
+        writeDebugLog("recents loaded: ${recentRecords.size}")
+    }
+
+    /**
+     * 详情页拿到完整信息后记一笔。
+     *
+     * 记在这里而不是 `openBook()`：那条路径上标题还是"（加载中…）"、封面也没有；
+     * 等 `applyBookInfo` 才拿到真正的书名/作者/封面。
+     */
+    private func recordRecentFromDetail(): Unit {
+        if (detailId.value <= 0 || detailTitle.value.isEmpty()) {
+            return
+        }
+        let record = RecentRecord()
+        record.id = detailId.value
+        record.hash = detailHash.value
+        record.title = detailTitle.value
+        record.author = detailAuthor.value
+        record.cover = detailCover.value
+        record.meta = detailMeta.value
+        if (!pushRecentRecord(recentRecords, record, RECENTS_CAP)) {
+            return
+        }
+        persistRecents()
+        recentBooks.value = recentCells(recentRecords)
+        writeDebugLog("recent: recorded '${record.title}' total=${recentRecords.size}")
+    }
+
+    private func persistRecents(): Unit {
+        if (!persistenceEnabled) {
+            return
+        }
+        let file = RecentsFile()
+        file.entries = recentRecords
+        writeRecentsFile(recentsJsonPath(), file)
+    }
+
+    /** 清空最近阅读（同时清掉落盘记录）。 */
+    public func clearRecentBooks(): Unit {
+        if (recentRecords.isEmpty()) {
+            return
+        }
+        recentRecords = ArrayList<RecentRecord>()
+        recentBooks.value = ArrayList<BookCell>()
+        persistRecents()
+        showToastNow("已清空最近阅读", kind: ToastKind.Success)
+        writeDebugLog("recents cleared")
+    }
+
+    /**
+     * 验收用：模拟"详情页加载成功"，走**生产路径**记录最近阅读（会写 recents.json）。
+     *
+     * 站点不可用时没法真的打开一本书（详情请求必失败），所以用这个探针把详情 State
+     * 填成已加载的样子，再调用同一个 `recordRecentFromDetail()`。
+     */
+    @When[debug]
+    public func simulateDetailLoadedForTest(id: Int64, title: String, author: String,
+        cover: String, meta: String): Unit {
+        detailId.value = id
+        detailHash.value = "test${id}"
+        detailTitle.value = title
+        detailAuthor.value = author
+        detailCover.value = cover
+        detailMeta.value = meta
+        recordRecentFromDetail()
+    }
+
+    /** 验收用：种入 6 本假最近阅读（不写盘，截图用）。 */
+    @When[debug]
+    public func seedRecentBooksForTest(count!: Int64 = 6): Unit {
+        recentRecords = ArrayList<RecentRecord>()
+        let titles = ["三体", "活着", "人类简史", "百年孤独", "围城", "平凡的世界",
+            "万历十五年", "自私的基因", "枪炮、病菌与钢铁", "思考，快与慢", "局外人", "边城"]
+        let authors = ["刘慈欣", "余华", "尤瓦尔·赫拉利", "加西亚·马尔克斯", "钱钟书",
+            "路遥", "黄仁宇", "理查德·道金斯", "贾雷德·戴蒙德", "丹尼尔·卡尼曼",
+            "阿尔贝·加缪", "沈从文"]
+        var index: Int64 = 0
+        while (index < count && index < Int64(titles.size)) {
+            let record = RecentRecord()
+            record.id = 9000 + index
+            record.hash = "seed${index}"
+            record.title = titles[index]
+            record.author = authors[index]
+            record.meta = "EPUB · 2 MB"
+            recentRecords.add(record)
+            index += 1
+        }
+        recentBooks.value = recentCells(recentRecords)
+        writeDebugLog("recents seeded: ${recentBooks.value.size}")
+    }
+
     /* -------------------------------------------------- 窗口几何 */
 
     /** 清掉记住的窗口大小/位置：下次启动回到默认尺寸并居中。 */
     public func resetWindowGeometry(): Unit {
+        if (!persistenceEnabled) {
+            return
+        }
         writeWindowSettings(WindowSettings())
         showToastNow("已重置窗口大小/位置，下次启动生效", kind: ToastKind.Success)
         writeDebugLog("window geometry reset")

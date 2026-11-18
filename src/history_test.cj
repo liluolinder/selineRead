@@ -152,7 +152,7 @@ func searchFilterUnknownFallsBackToAll(): Unit {
 
 @Test
 func escapeClosesSearchFilterFirst(): Unit {
-    let state = AppState()
+    let state = AppState(persist: false)
     state.searchFilterOpen.value = true
     state.searchHistoryOpen.value = true
     @Expect(state.handleEscapeShortcut(), true)
@@ -165,14 +165,14 @@ func escapeClosesSearchFilterFirst(): Unit {
 
 @Test
 func escapeWithoutLayersIsIgnored(): Unit {
-    let state = AppState()
+    let state = AppState(persist: false)
     // 没有任何浮层/二级页/搜索态：Esc 不消费，避免"按了没反应还吃键"
     @Expect(state.handleEscapeShortcut(), false)
 }
 
 @Test
 func escapeExitsSearchMode(): Unit {
-    let state = AppState()
+    let state = AppState(persist: false)
     state.searchText.value = "三体"
     state.lastKeyword.value = "三体"
     @Expect(state.handleEscapeShortcut(), true)
@@ -253,7 +253,7 @@ private func makeHistoryPanel(ctx: UiContext, state: AppState,
 @Test
 func searchHistoryPanelClickSearchesKeyword(): Unit {
     let ctx = UiContext(Renderer.headless(), Theme.light())
-    let state = AppState()
+    let state = AppState(persist: false)
     let capture = PanelCapture()
     let panel = makeHistoryPanel(ctx, state, capture)
     // 第 0 行正文区：点一下 → 该关键词进入搜索（searchText + lastKeyword 由 submitSearch 落）
@@ -268,7 +268,7 @@ func searchHistoryPanelClickSearchesKeyword(): Unit {
 @Test
 func searchHistoryPanelDeleteRemovesOneRow(): Unit {
     let ctx = UiContext(Renderer.headless(), Theme.light())
-    let state = AppState()
+    let state = AppState(persist: false)
     let capture = PanelCapture()
     let panel = makeHistoryPanel(ctx, state, capture)
     // 第 0 行右侧删除区：点一下 → 删掉「三体」，面板保持打开（可连续删）
@@ -300,7 +300,7 @@ private func panelRowY(index: Int64): Float32 {
 
 @Test
 func booklistScopeRequiresLoginForMine(): Unit {
-    let state = AppState()
+    let state = AppState(persist: false)
     // 未登录点「我的书单」：只提示，范围保持公开
     state.setBooklistsScope(1)
     @Expect(state.booklistsMineIndex(), 0)
@@ -309,7 +309,7 @@ func booklistScopeRequiresLoginForMine(): Unit {
 
 @Test
 func booklistSortTogglesAndResets(): Unit {
-    let state = AppState()
+    let state = AppState(persist: false)
     @Expect(state.booklistSortIndex(), 0)
     @Expect(state.booklistSortLabel(), "热门")
     state.setBooklistSort(1)
@@ -357,7 +357,7 @@ func deleteFileQuietlyRemovesExistingFile(): Unit {
 
 @Test
 func confirmDeleteRemovesRecordAndFile(): Unit {
-    let state = AppState()
+    let state = AppState(persist: false)
     let path = Path("target").join("seline-delete-flow.epub").toString()
     try {
         Directory.create(Path("target"), recursive: true)
@@ -417,4 +417,91 @@ func windowSettingsDefaultIsNoRestore(): Unit {
     @Expect(settings.height, 0)
     @Expect(settings.hasPosition, false)
     @Expect(settings.maximized, false)
+}
+
+/* -------------------------------------------------- 最近阅读 */
+
+private func makeRecent(id: Int64, title: String): RecentRecord {
+    let record = RecentRecord()
+    record.id = id
+    record.title = title
+    record.hash = "h${id}"
+    record
+}
+
+@Test
+func recentPushMovesToFrontAndDedupes(): Unit {
+    let entries = ArrayList<RecentRecord>()
+    @Expect(pushRecentRecord(entries, makeRecent(1, "A"), 12), true)
+    @Expect(pushRecentRecord(entries, makeRecent(2, "B"), 12), true)
+    @Expect(pushRecentRecord(entries, makeRecent(1, "A"), 12), true)
+    // 再打开 A：去重并提到最前，而不是出现两条
+    @Expect(entries.size, 2)
+    @Expect(entries[0].id, 1)
+    @Expect(entries[1].id, 2)
+    // 已经在最前面：返回 false（调用方据此跳过落盘）
+    @Expect(pushRecentRecord(entries, makeRecent(1, "A"), 12), false)
+    @Expect(entries.size, 2)
+}
+
+@Test
+func recentPushTrimsToCap(): Unit {
+    let entries = ArrayList<RecentRecord>()
+    var index: Int64 = 0
+    while (index < 15) {
+        let _ = pushRecentRecord(entries, makeRecent(index, "T${index}"), 12)
+        index += 1
+    }
+    @Expect(entries.size, 12)
+    // 最新的在最前，最旧的已被裁掉
+    @Expect(entries[0].id, 14)
+    @Expect(entries[11].id, 3)
+}
+
+@Test
+func recentFileRoundTrip(): Unit {
+    let path = Path("target").join("seline-recents-test.json").toString()
+    let file = RecentsFile()
+    file.entries.add(makeRecent(42, "三体"))
+    writeRecentsFile(path, file)
+    let loaded = readRecentsFile(path)
+    @Expect(loaded.entries.size, 1)
+    @Expect(loaded.entries[0].id, 42)
+    @Expect(loaded.entries[0].title, "三体")
+    let cells = recentCells(loaded.entries)
+    @Expect(cells.size, 1)
+    @Expect(cells[0].id, 42)
+    @Expect(cells[0].title, "三体")
+    try {
+        remove(Path(path))
+    } catch (_: Exception) {
+        ()
+    }
+}
+
+@Test
+func recentFileMissingIsEmpty(): Unit {
+    @Expect(readRecentsFile(Path("target").join("no-such-recents.json").toString())
+        .entries.size, 0)
+}
+
+/* -------------------------------------------------- 配置写入不能冲掉窗口记忆 */
+
+@Test
+func saveConfigKeepsWindowSettings(): Unit {
+    // saveUserConfig 是"按当前 state 拼一份新配置"：必须把旧文件的 window 段带回来
+    let existing = AppConfig()
+    existing.window.width = 1234
+    existing.window.height = 777
+    existing.window.hasPosition = true
+    existing.window.maximized = true
+    // 用一个和默认值不同的主题，验证"只带 window、不顺手搬别的分组"
+    existing.display.theme = "light"
+    let next = AppConfig()
+    carryWindowSettings(existing, next)
+    @Expect(next.window.width, 1234)
+    @Expect(next.window.height, 777)
+    @Expect(next.window.maximized, true)
+    // 只带 window，别的分组仍由调用方负责（这里保持默认 dark）
+    @Expect(next.display.theme, "dark")
 }

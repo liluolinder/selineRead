@@ -99,6 +99,17 @@ public class AppConfig {
     public var window: WindowSettings = WindowSettings()
 }
 
+/**
+ * 把已保存的窗口几何带进"新写的配置"里。
+ *
+ * `saveUserConfig()` 是按当前 state 重新拼一份 `AppConfig()` 写盘，如果不管
+ * `window` 段，那么用户改主题/换站点/改搜索筛选时都会把窗口记忆冲成默认值
+ * （实现窗口记忆那一轮真的踩到了：改一次设置，窗口大小就白记了）。
+ */
+func carryWindowSettings(existing: AppConfig, next: AppConfig): Unit {
+    next.window = existing.window
+}
+
 /** config.json 的完整路径（跨文件共用，避免每个文件各拼一份）。 */
 func configFilePath(): String {
     appDataDir().join("config.json").toString()

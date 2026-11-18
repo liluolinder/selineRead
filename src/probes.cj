@@ -328,6 +328,19 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot()
         state.markFakeSearchPageForShot("三体")
     }
+    if ((getVariable("SELINE_READ_RECENT_OPEN") ?? "") == "1") {
+        // 模拟打开一本（走生产路径写 recents.json），用于验证"写盘→重启→读回"
+        let _ = spawn {=>
+            sleep(1500 * Duration.millisecond)
+            app.postToUi({=>
+                state.simulateDetailLoadedForTest(8801, "持久化验证书", "测试作者",
+                    "", "EPUB · 1 MB")
+            })
+        }
+    }
+    if ((getVariable("SELINE_READ_RECENTS_SEED") ?? "") == "1") {
+        state.seedRecentBooksForTest()
+    }
     if ((getVariable("SELINE_READ_DELETABLE_DOWNLOAD") ?? "") == "1") {
         state.seedDeletableDownloadForTest()
     }
