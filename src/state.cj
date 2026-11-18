@@ -934,6 +934,13 @@ public class AppState {
     public let error = State<String>("")
     /** 是否正在加载首页数据。 */
     public let loading = State<Bool>(false)
+    /**
+     * 后台初始化「卡住」：20 秒还没建好客户端就置真。
+     *
+     * 没有它的话，站点连不上时首页/书单页会**永远停在骨架**（实测断网时就是），
+     * 用户既看不到原因也没有重试入口。
+     */
+    public let clientStalled = State<Bool>(false)
     /** 验收用：强制显示骨架（截图/回归用）。 */
     public let forceSkeleton = State<Bool>(false)
     /** 设置页左侧竖直页签：0 显示设置 / 1 下载设置 / 2 网络设置。 */
@@ -1853,7 +1860,64 @@ public class AppState {
      * 建客户端/首屏请求可能要几秒甚至十几秒（网络差时），放在窗口之前会把
      * 启动卡成白屏；现在窗口先出来，首屏数据后台补，回投 UI。
      */
+    /**
+     * 后台初始化的看门狗：20 秒还没建好客户端就标记「站点连接失败」。
+     *
+     * 为什么要它：官方站点的 HEAD 探测虽然带 5 秒超时，但 DNS/TLS 卡住时实测
+     * 会拖到远超 5 秒（断网那次一直没返回），页面就永远停在骨架。
+     */
+    private func startBootstrapWatchdog(attempt: Int64): Unit {
+        let _ = spawn {=>
+            sleep(20000 * Duration.millisecond)
+            postToUi({=>
+                if (attempt != bootstrapAttempt || isClientReady()) {
+                    return
+                }
+                clientStalled.value = true
+                error.value = bootstrapStalledMessage(error.value)
+                loading.value = false
+                status.value = "站点连接失败"
+                writeDebugLog("bootstrap: stalled after 20s (attempt=${attempt})")
+            })
+        }
+    }
+
+    /**
+     * 站点连不上时的「重试」：客户端还没建成就重新跑一次后台初始化。
+     *
+     * 之前首页错误卡的「重试」只调用 `reloadPopular()`，客户端没建好时那个请求
+     * 根本发不出去 —— 点了等于没点。
+     */
+    public func retryClientBootstrap(): Unit {
+        if (isClientReady()) {
+            reloadPopular()
+            return
+        }
+        clientStalled.value = false
+        error.value = ""
+        status.value = "正在连接站点…"
+        loading.value = true
+        startBackgroundBootstrap()
+    }
+
+    /** 首页错误卡的「重试」：客户端就绪就重拉热门，否则重连站点。 */
+    public func retryHomeLoad(): Unit {
+        if (!isClientReady()) {
+            retryClientBootstrap()
+        } else {
+            reloadPopular()
+        }
+    }
+
+    /** 后台初始化 attempt 序号（看门狗判断是否过期）。 */
+    private var bootstrapAttempt: Int64 = 0
+
     public func startBackgroundBootstrap(): Unit {
+        // 每次（重）连都换一个 attempt：旧的看门狗到期后据此判断"这批已经过期"，不再误报
+        bootstrapAttempt += 1
+        let attempt = bootstrapAttempt
+        clientStalled.value = false
+        startBootstrapWatchdog(attempt)
         // 离线模式（UI 截图/开发用）：跳过全部网络
         if (offlineMode()) {
             writeDebugLog("bootstrap: offline mode, skip network")
@@ -4981,6 +5045,16 @@ public class AppState {
             item.error = "网络连接中断"
         }
         item
+    }
+
+    /** 验收用：直接进入「站点连接失败」状态（截图/测试用，不等 20 秒看门狗）。 */
+    @When[debug]
+    public func markClientStalledForTest(): Unit {
+        clientStalled.value = true
+        error.value = bootstrapStalledMessage(error.value)
+        loading.value = false
+        status.value = "站点连接失败"
+        writeDebugLog("bootstrap: stalled (test)")
     }
 
     /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */

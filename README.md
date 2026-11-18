@@ -63,6 +63,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
 | 下载页排序（最近添加 / 按状态 / 按名称）与状态筛选 | 完成 |
+| 站点连不上时的「连接失败」卡片（重试 / 去网络设置，替代无限骨架） | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
 | 本地阅读器 | 未开始（下载后可先用系统阅读器打开） |
@@ -194,6 +195,7 @@ $env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记
 $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页的「取消收藏」星钮）
 $env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
 $env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认）/ newest
+$env:SELINE_READ_CLIENT_STALL_TEST="1"    # 强制进入「站点连接失败」卡片（不等 20s 看门狗）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -237,6 +239,20 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   防止第二页变回默认条件；
 - 三项都存 `config.json` 的 `search` 分组，重启后保留；
 - 配置里写了服务端不认识的取值时，控件回退到「不过滤」（`searchFilterIndex` 兜底）。
+
+## 连接失败的处理（断网/站点超时）
+
+- 后台初始化带 **20 秒看门狗**：客户端还没建好就置 `clientStalled`，首页 / 收藏 / 书单页
+  从"无限转骨架"改成显示「站点连接失败」卡片：原因说明 + **重试**（重跑后台初始化）
+  + **网络设置**（跳设置页网络分页换站）；
+- 官方站点自带的 5 秒 HEAD 探测失败时仍会立即报「网络链接失败」；看门狗兜的是
+  探测本身也卡死（DNS/TLS 挂住，实测久到超过 5 秒）的情况；
+- 首页错误卡的「重试」改成智能版 `retryHomeLoad()`：客户端没就绪 → 重连站点；
+  已就绪 → 只重拉热门（之前的实现只调 `reloadPopular()`，客户端没建好时等于空点）。
+
+实测（当时 Z-Library 真的不可用）：日志出现
+`bootstrap: official site unreachable` 与 `bootstrap: stalled after 20s (attempt=1)`，
+界面显示「站点连接失败 / 网络链接失败」+ 两个按钮，不再停在骨架。
 
 ## 性能
 

@@ -319,3 +319,19 @@ func booklistSortTogglesAndResets(): Unit {
     state.setBooklistSort(1)
     @Expect(state.booklistSortIndex(), 1)
 }
+
+/* -------------------------------------------------- 站点连接失败的提示文案 */
+
+@Test
+func stalledMessageFillsEmptyError(): Unit {
+    let text = bootstrapStalledMessage("")
+    @Expect(text.isEmpty(), false)
+    // String.indexOf 返回 Option<Int64>：用 isSome 判"包含"
+    @Expect(text.indexOf("网络").isSome(), true)
+}
+
+@Test
+func stalledMessageKeepsExistingError(): Unit {
+    // 已经有更具体的错误（例如「网络链接失败」）时不要盖掉
+    @Expect(bootstrapStalledMessage("网络链接失败"), "网络链接失败")
+}

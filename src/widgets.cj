@@ -202,6 +202,35 @@ private func stripErrorPrefix(text: String): String {
  *
  * 用于"整页数据都没拿到"的情况 —— 比原来一条红字横幅更能表达"这里出错了"。
  */
+/**
+ * 「站点连接失败」卡片：说明 + 重试 + 去网络设置。
+ *
+ * 用于**客户端根本没建好**的情况（断网/站点超时）：这时候普通错误卡的「重试」
+ * 只能重发请求，没有客户端可发；这里给的是"重连站点"和"换站"两个真入口。
+ */
+func clientStalledCard(state: AppState): Unit {
+    let theme = selineTheme()
+    let palette = theme.palette
+    HStack(spacing: vp(0.0)) {
+        Spacer()
+        VStack(spacing: vp(SELINE_SPACE_SM)) {
+            SelineIcon("cloud", size: 34.0, color: palette.textMuted)
+            Label("站点连接失败").fontSize(theme.fontHeading).bold()
+            Label(state.error.value).fontSize(theme.fontBody).muted()
+                .wrap().textAlign(TextAlign.Center)
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                SelineButton("重试", {=> state.retryClientBootstrap()},
+                    glyph: "refresh", kind: SelineButtonKind.Secondary, compact: true)
+                SelineButton("网络设置", {=>
+                    state.tabSelectFromRail(TAB_SETTINGS)
+                    state.selectSettingsTab(2)
+                }, glyph: "cloud", kind: SelineButtonKind.Ghost, compact: true)
+            }.hug()
+        }.hug().width(420.0)
+        Spacer()
+    }.hug().fillWidth().padding(24.0)
+}
+
 func errorStateCard(title: String, detail: String, retry!: Option<() -> Unit> = None,
     busy!: Bool = false): Unit {
     let theme = selineTheme()

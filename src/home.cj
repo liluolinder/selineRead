@@ -19,7 +19,8 @@ func homePage(state: AppState): Unit {
     // 只有获取失败时才出现错误块 + 「重试」（用户明确要求）。
     // 不论成功/失败/空，页面结构都保持同一个滚动容器（和书单页一致）：
     // 这样任何状态下页面都能正常滚到内容底部，不会出现"这一屏滚不动"。
-    let failedOnEmpty = !state.error.value.isEmpty() &&
+    // 客户端没建好（断网/超时）时也要进"失败"态：否则骨架永远转
+    let failedOnEmpty = (!state.error.value.isEmpty() || state.clientStalled.value) &&
         state.popular.value.isEmpty() && !state.loading.value
     VStack(spacing: vp(0.0)) {
         pageScrollView(scrollState: state.homeScroll) {
@@ -27,8 +28,12 @@ func homePage(state: AppState): Unit {
                 let failed = !state.error.value.isEmpty()
                 if (failedOnEmpty) {
                     VStack(spacing: vp(0.0)) {
-                        errorStateCard("没能加载热门图书", state.error.value,
-                            retry: Some({=> state.reloadPopular()}), busy: state.loading.value)
+                        if (!state.isClientReady() && state.clientStalled.value) {
+                            clientStalledCard(state)
+                        } else {
+                            errorStateCard("没能加载热门图书", state.error.value,
+                                retry: Some({=> state.retryHomeLoad()}), busy: state.loading.value)
+                        }
                     }.padding(0.0, 72.0, 0.0, 0.0)
                 } else {
                     // 列表已经有内容、只是这次刷新失败：紧凑横幅

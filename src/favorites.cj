@@ -36,8 +36,11 @@ func favoritesPage(state: AppState): Unit {
                     if (failed && !state.favorites.value.isEmpty()) {
                         state.toastIfChanged(state.favoritesError.value)
                     }
-                    // 客户端还没就绪时也走骨架：不然会显示「还没有收藏」，看起来像真的没有
-                    if (state.favoritesLoading.value || state.forceSkeleton.value ||
+                    // 客户端还没就绪时也走骨架：不然会显示「还没有收藏」，看起来像真的没有。
+                    // 但断网/超时（clientStalled）要给可操作卡片，不能永远转骨架。
+                    if (!state.isClientReady() && state.clientStalled.value) {
+                        clientStalledCard(state)
+                    } else if (state.favoritesLoading.value || state.forceSkeleton.value ||
                         !state.isClientReady()) {
                         bookSkeletonGrid(count: 12)
                     } else {

@@ -31,7 +31,10 @@ func booklistsPage(state: AppState): Unit {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 // 范围（公开/我的）+ 排序（热门/最新）：papi 本来就支持这两个参数
                 booklistsToolbar(state)
-                if (state.forceSkeleton.value || !state.isClientReady() ||
+                if (!state.isClientReady() && state.clientStalled.value) {
+                    // 断网/超时：给可操作的卡片，而不是永远转骨架
+                    clientStalledCard(state)
+                } else if (state.forceSkeleton.value || !state.isClientReady() ||
                     (loading && cells.isEmpty())) {
                     // 骨架铺满一屏：加载中页面看起来仍是"满"的，底部也能滚到。
                     booklistSkeletonGrid(count: 18)
@@ -57,7 +60,13 @@ func booklistsPage(state: AppState): Unit {
                 } else if (failed) {
                     VStack(spacing: vp(0.0)) {
                         errorStateCard("书单加载失败", state.booklistsError.value,
-                            retry: Some({=> state.loadBooklists()}), busy: loading)
+                            retry: Some({=>
+                                if (!state.isClientReady()) {
+                                    state.retryClientBootstrap()
+                                } else {
+                                    state.loadBooklists()
+                                }
+                            }), busy: loading)
                     }.padding(0.0, 72.0, 0.0, 0.0)
                 } else if (!loading) {
                     emptyBlock("folder", "没有找到书单", "换个关键词，或稍后重试")
