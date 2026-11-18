@@ -161,6 +161,16 @@ class BookCard <: Widget {
         let cover = Rect(frame.x + BOOK_CARD_PAD, frame.y + BOOK_CARD_PAD, coverW, coverH)
         // 封面圆角 = 卡片圆角 - 内边距，两条圆弧同心
         drawBookCover(ctx, state, cell.cover, cover, BOOK_CARD_RADIUS - BOOK_CARD_PAD)
+        // 「已收藏」星标：封面左上角。浏览热门/搜索结果时一眼看出哪些已经收过，
+        // 避免重复点开详情再收藏。收藏页本身不用画（每本都是收藏），多选模式也不画。
+        if (!unfavorite && !selectable && state.isFavoriteBook(cell.id)) {
+            let badgeSize: Float32 = 22.0
+            let badge = Rect(cover.x + 6.0, cover.y + 6.0, badgeSize, badgeSize)
+            paintSurface(ctx.renderer, badge, Color.rgba(0, 0, 0, 130), badgeSize * 0.5)
+            drawGlyph(ctx.renderer, "star",
+                centeredSquare(badge.centerX(), badge.centerY(), 13.0),
+                Color.rgba(255, 214, 102, 240), 1.0)
+        }
         // 多选模式：封面右上角勾选圈（选中 = 实心强调色 + 勾；未选 = 半透明空心圈）
         if (selectable) {
             let target = selectRect()

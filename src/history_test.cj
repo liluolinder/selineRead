@@ -1029,3 +1029,20 @@ func detailScrollResetsPerBook(): Unit {
     @Expect(state.detailId.value, 1)
     @Expect(state.detailScroll.value, 300.0)
 }
+
+/* -------------------------------------------------- 已收藏星标 */
+
+@Test
+func favoriteIdsTrackLoadedFavorites(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.isFavoriteBook(9100), false)
+    state.favorites.value.add(BookCell(9100, "h1", "三体", "刘慈欣", "", ""))
+    state.favorites.value.add(BookCell(9200, "h2", "活着", "余华", "", ""))
+    // 私有 rebuild 在测试里不可见：用公开的筛选接口改两次（值实际变化才会重建）
+    state.setFavoritesFilter("三体")
+    state.setFavoritesFilter("")
+    @Expect(state.isFavoriteBook(9100), true)
+    @Expect(state.isFavoriteBook(9200), true)
+    // 不在收藏里的书不该误标
+    @Expect(state.isFavoriteBook(1), false)
+}

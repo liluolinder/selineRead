@@ -1468,6 +1468,9 @@ public class AppState {
     /** 已选中的收藏 id（只在多选模式下有意义）。 */
     private let favoritesSelection = HashSet<Int64>()
 
+    /** 已加载收藏的 id 集合（避免卡片绘制时每帧遍历收藏列表）。 */
+    private let favoriteIds = HashSet<Int64>()
+
     /** 是否在首页显示「最近阅读」书带（配置项，默认开）。 */
     public let showRecents = State<Bool>(true)
 
@@ -3051,7 +3054,8 @@ public class AppState {
 
     /** 验收用（离线可跑）：造一批假搜索结果，用来截图确认「加载更多」页脚渲染。 */
     @When[debug]
-    public func forceFakeSearchForShot(empty!: Bool = false, count!: Int64 = 20): Unit {
+    public func forceFakeSearchForShot(empty!: Bool = false, count!: Int64 = 20,
+        idsFrom!: Int64 = 1): Unit {
         setRootTab(TAB_HOME)
         loading.value = false
         if (empty) {
@@ -3066,8 +3070,8 @@ public class AppState {
         }
         let cells = ArrayList<BookCell>()
         for (index in 0..count) {
-            cells.add(BookCell(Int64(index + 1), "fake${index}", "测试书籍 ${index + 1}",
-                "作者 ${index + 1}", "epub · 1.2 MB", ""))
+            cells.add(BookCell(idsFrom + Int64(index), "fake${index}",
+                "测试书籍 ${index + 1}", "作者 ${index + 1}", "epub · 1.2 MB", ""))
         }
         results.value = cells
         searchPage = 1
@@ -5926,6 +5930,9 @@ public class AppState {
                         }
                     }
                     favorites.value = kept
+                    // 重建排序/筛选快照 + "已收藏 id" 集合：否则收藏页卡片和新加的
+                    // 「已收藏」星标都还认为这本书在收藏里（之前漏了这一步）
+                    rebuildFavoritesSorted()
                     showToastNow("已取消收藏", kind: ToastKind.Info)
                 })
             } catch (failure: ZlibError) {
@@ -6308,6 +6315,16 @@ public class AppState {
     private func rebuildFavoritesSorted(): Unit {
         favoritesSorted.value = sortedFavorites(favorites.value, favoritesSort.value,
             filter: favoritesFilter.value)
+        // 同时刷新"哪些书已收藏"的集合：卡片画星标时按 id 查，避免每帧遍历收藏列表
+        favoriteIds.clear()
+        for (cell in favorites.value) {
+            favoriteIds.add(cell.id)
+        }
+    }
+
+    /** 这本书在（已加载的）收藏里吗——面包屑/卡片星标用。 */
+    public func isFavoriteBook(id: Int64): Bool {
+        favoriteIds.contains(id)
     }
 
     /* -------------------------------------------------- 最近阅读 */

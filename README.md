@@ -242,6 +242,7 @@ $env:SELINE_READ_BOOKLIST_QUERY="科幻"       # 书单页带搜索词 + 假书�
 $env:SELINE_READ_DOWNLOAD_QUERY="三体"       # 下载页按书名过滤（配合 DOWNLOADS_SEED）
 $env:SELINE_READ_HIDE_RECENTS="1"            # 关闭首页最近阅读（种入记录，截图用）
 $env:SELINE_READ_SCROLL_RESTORE="1"          # 验收滚动位置在进详情/切页签后是否保持
+$env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id，截图看"已收藏"星标
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -328,6 +329,20 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 已收藏星标
+
+浏览热门 / 搜索结果时，**已经收藏过的书在封面左上角有个金色星标**——不用点进详情就能看出
+"这本我收过了"，避免重复点开再收藏。
+
+- 判断用 `isFavoriteBook(id)` 查一个 `HashSet<Int64>`（在 `rebuildFavoritesSorted()` 里一起刷新），
+  不是每帧遍历收藏列表；
+- 收藏页本身不画（每本都是收藏），多选模式下也不画（右上角要让位给勾选圈）；
+- 顺手修了个老 bug：`removeFavorite()`（收藏页星钮取消）改完列表**没重建排序/筛选快照**，
+  导致刚取消收藏的书还留在列表里、以及新加的星标仍认为它已收藏。现在补上 `rebuildFavoritesSorted()`。
+
+实测（`SELINE_READ_SAVED_BADGE=1`：收藏 24 本 + 搜索结果用同一批 id）：桌面 1280 / 手机 390
+每张卡封面左上角都有金色星标，其余页面不受影响。
 
 ## 滚动位置保持（实测结论）
 

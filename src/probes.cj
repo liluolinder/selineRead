@@ -294,6 +294,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    if ((getVariable("SELINE_READ_SAVED_BADGE") ?? "") == "1") {
+        // 验收「已收藏」星标：收藏 24 本（id 9100..9123），搜索结果用同一批 id → 全部带星
+        state.seedFavoritesForTest(count: 24)
+        state.forceFakeSearchForShot(count: 20, idsFrom: 9100)
+        state.markFakeSearchPageForShot("三体")
+    }
     if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "search") {
         // 搜索结果页滚动压测：60 条假结果（必须比视口高，否则滚动被正常夹住）
         state.forceFakeSearchForShot(count: 60)
