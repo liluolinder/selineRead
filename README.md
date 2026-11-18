@@ -77,6 +77,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 下载页按书名过滤（本地匹配，标题行显示"匹配 N 个"） | 完成 |
 | 首页「最近阅读」可隐藏（设置 → 首页，落盘、不删记录） | 完成 |
 | 界面缩放 100% / 125% / 150%（立即生效 + 落盘，重启保持） | 完成 |
+| 长列表「回到顶部」浮动按钮（滚过约一屏才出现，二级页也可用） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -246,6 +247,7 @@ $env:SELINE_READ_SCROLL_RESTORE="1"          # 验收滚动位置在进详情/�
 $env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id，截图看"已收藏"星标
 $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写 config.json，验证用）
 $env:SELINE_READ_MAXIMIZE="1"                # 1.2s 最大化 / 3.2s 还原（验证圆角切换）
+$env:SELINE_READ_SCROLL_TOP="1"              # 收藏页 24 本 + 滚到 600（截图看回到顶部按钮）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -332,6 +334,22 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 回到顶部
+
+长列表（热门 / 搜索 / 收藏 / 书单 / 下载 / 设置 / 账号，以及书单详情、图书详情）滚过
+约一屏后，右下角出现「回到顶部」圆按钮。
+
+- 阈值 `SCROLL_TOP_THRESHOLD = 360`：短列表刚开始滚就冒按钮很吵，超过一屏才有意义；
+- `activeScrollOffset()` 按当前页（**二级页优先**：详情 / 书单详情）返回滚动量，
+  按钮显隐和点击都走它；`scrollActivePageToTop()` 把对应页的滚动状态归零；
+- 按钮是全窗口覆盖层里的一小块：滚动不够时连事件都不吃（`handle` 直接 false），
+  不会挡住底下内容；手机上抬到底部胶囊上方；
+- 位置留了左/下余量：第一版右侧只留 24，压在滚动条槽上（截图发现），改成桌面 40 / 手机 20。
+
+实测（`SELINE_READ_SCROLL_TOP=1`：收藏页 24 本 + `favoritesScroll=600`）：日志
+`scrolltop: before=600.000000 threshold=360.000000`；桌面 1280 / 手机 390 截图右下角
+都有圆形「↑」按钮，手机在胶囊上方。
 
 ## 最大化时去掉窗口圆角
 

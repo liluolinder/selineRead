@@ -181,6 +181,8 @@ func appShell(state: AppState): Unit {
     // 手机上会收窄到视口内、并抬到底部胶囊上方）
     SelineToastOverlay(state.toastText.value, state.toastSpring,
         severity: readToastSeverity(state.toastKind.value))
+    // 长列表「回到顶部」：铺满窗口、只画右下角按钮（滚动不够时不显示也不吃事件）
+    ScrollTopButton(state)
     if (state.downloadMenuOpen.value || state.downloadMenuClosing.value) {
         SelineContextMenuOverlay(state.downloadMenuItems(),
             state.downloadMenuX(), state.downloadMenuY(),

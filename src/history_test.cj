@@ -1075,3 +1075,28 @@ func cornerRadiusZeroWhenMaximized(): Unit {
     // 普通窗口保持设计圆角
     @Expect(cornerRadiusFor(false), WINDOW_CORNER_RADIUS)
 }
+
+/* -------------------------------------------------- 回到顶部 */
+
+@Test
+func scrollActivePageToTopCoversPagesAndDetail(): Unit {
+    let state = AppState(persist: false)
+    // 一级页：收藏
+    state.setRootTab(TAB_FAVORITES)
+    state.favoritesScroll.value = 500.0
+    @Expect(state.activeScrollOffset(), 500.0)
+    state.scrollActivePageToTop()
+    @Expect(state.favoritesScroll.value, 0.0)
+    // 一级页：下载
+    state.setRootTab(TAB_DOWNLOADS)
+    state.downloadsScroll.value = 300.0
+    @Expect(state.activeScrollOffset(), 300.0)
+    state.scrollActivePageToTop()
+    @Expect(state.downloadsScroll.value, 0.0)
+    // 二级页优先：详情
+    state.openBook(BookCell(1, "h", "书", "作者", "", ""))
+    state.detailScroll.value = 420.0
+    @Expect(state.activeScrollOffset(), 420.0)
+    state.scrollActivePageToTop()
+    @Expect(state.detailScroll.value, 0.0)
+}

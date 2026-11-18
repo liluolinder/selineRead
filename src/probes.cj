@@ -294,6 +294,19 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    if ((getVariable("SELINE_READ_SCROLL_TOP") ?? "") == "1") {
+        // 验收：收藏页 24 本 + 滚到 600 → 右下角应出现「回到顶部」按钮
+        state.seedFavoritesForTest(count: 24)
+        state.setRootTab(1)
+        state.favoritesScroll.value = 600.0
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("scrolltop: before=${state.activeScrollOffset()} " +
+                    "threshold=${SCROLL_TOP_THRESHOLD}")
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_MAXIMIZE") ?? "") == "1") {
         // 验收：1.2s 最大化（圆角应归零）→ 3.2s 还原（圆角应恢复 12）
         let _ = spawn {=>

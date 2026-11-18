@@ -980,6 +980,51 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 回到顶部 */
+
+    /** 当前页面（含二级页）的滚动量，"回到顶部"按钮靠它决定显隐。 */
+    public func activeScrollOffset(): Float32 {
+        if (detailOpen.value) {
+            return detailScroll.value
+        }
+        if (booklistOpen.value) {
+            return booklistDetailScroll.value
+        }
+        match (tab.value) {
+            case 0 => if (lastKeyword.value.isEmpty()) { homeScroll.value } else { searchScroll.value }
+            case 1 => favoritesScroll.value
+            case 2 => booklistsScroll.value
+            case 3 => downloadsScroll.value
+            case 4 => settingsScroll.value
+            case _ => accountScroll.value
+        }
+    }
+
+    /** 把当前页面滚回顶部（二级页优先）。 */
+    public func scrollActivePageToTop(): Unit {
+        if (detailOpen.value) {
+            detailScroll.value = 0.0
+        } else if (booklistOpen.value) {
+            booklistDetailScroll.value = 0.0
+        } else {
+            match (tab.value) {
+                case 0 =>
+                    if (lastKeyword.value.isEmpty()) {
+                        homeScroll.value = 0.0
+                    } else {
+                        searchScroll.value = 0.0
+                    }
+                case 1 => favoritesScroll.value = 0.0
+                case 2 => booklistsScroll.value = 0.0
+                case 3 => downloadsScroll.value = 0.0
+                case 4 => settingsScroll.value = 0.0
+                case _ => accountScroll.value = 0.0
+            }
+        }
+        writeDebugLog("scroll to top: tab=${tab.value} detail=${detailOpen.value} " +
+            "booklist=${booklistOpen.value}")
+    }
+
     /* -------------------------------------------------- 界面缩放 */
 
     /** 可选缩放档位。 */
