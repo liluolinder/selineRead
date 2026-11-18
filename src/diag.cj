@@ -69,8 +69,15 @@ public func diagFrame(state: AppState, tick: Int64, deltaMs: Float32): Unit {
     let loading = state.loading.value || state.booklistsLoading.value || state.favoritesLoading.value ||
         state.searchLoadingMore.value || state.booklistLoading.value
     // GC 计数也一起记：慢帧如果伴随 GC 次数/耗时增长，就能直接坐实"GC 停顿"
+    // 之前只记 homeScroll：量收藏/搜索/书单页滚动时永远是 0，看不出"慢帧是不是发生在滚动中"。
+    // 改成各页滚动量之和（同一时刻只有一个页面在滚，和就代表当前页位置）。
+    let pageScroll = Int64(state.homeScroll.value + state.searchScroll.value +
+        state.favoritesScroll.value + state.booklistsScroll.value +
+        state.booklistDetailScroll.value + state.detailScroll.value +
+        state.downloadsScroll.value + state.settingsScroll.value +
+        state.accountScroll.value)
     writeDebugLog("FRAME tick=${tick} ms=${Int64(deltaMs)} page=${page} rail=${state.railExpanded.value} " +
-        "scroll=${Int64(state.homeScroll.value)} cells=${state.popular.value.size}/${state.booklists.value.size}/${state.favorites.value.size} " +
+        "scroll=${pageScroll} cells=${state.popular.value.size}/${state.booklists.value.size}/${state.favorites.value.size} " +
         "loading=${loading} slow=${slow} gcc=${getGCCount()} gct=${getGCTime()} freed=${getGCFreedSize()} " +
         "cards=${state.diagCardCount} cardms=${Int64(state.diagCardMs)} coverms=${Int64(state.diagCoverMs)} uploads=${state.diagUploadCount}")
 }

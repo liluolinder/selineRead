@@ -3051,7 +3051,7 @@ public class AppState {
 
     /** 验收用（离线可跑）：造一批假搜索结果，用来截图确认「加载更多」页脚渲染。 */
     @When[debug]
-    public func forceFakeSearchForShot(empty!: Bool = false): Unit {
+    public func forceFakeSearchForShot(empty!: Bool = false, count!: Int64 = 20): Unit {
         setRootTab(TAB_HOME)
         loading.value = false
         if (empty) {
@@ -3065,7 +3065,7 @@ public class AppState {
             return
         }
         let cells = ArrayList<BookCell>()
-        for (index in 0..20) {
+        for (index in 0..count) {
             cells.add(BookCell(Int64(index + 1), "fake${index}", "测试书籍 ${index + 1}",
                 "作者 ${index + 1}", "epub · 1.2 MB", ""))
         }
@@ -5775,6 +5775,8 @@ public class AppState {
             while (i < steps) {
                 if (target == "favorites") {
                     postToUi({=> favoritesScroll.value = favoritesScroll.value + 12.0 })
+                } else if (target == "search") {
+                    postToUi({=> searchScroll.value = searchScroll.value + 12.0 })
                 } else {
                     postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
                 }

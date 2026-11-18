@@ -294,6 +294,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "search") {
+        // 搜索结果页滚动压测：60 条假结果（必须比视口高，否则滚动被正常夹住）
+        state.forceFakeSearchForShot(count: 60)
+        state.markFakeSearchPageForShot("三体")
+        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(steps, target: "search")
+    }
     if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "favorites") {
         // 收藏页滚动压测：24 张卡（要比视口高才有得滚），配合 --perf 看帧时间
         state.seedFavoritesForTest(count: 24)
@@ -302,7 +309,9 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.startScrollPerfForTest(steps, target: "favorites")
     }
     let scrollPerf = getVariable("SELINE_READ_SCROLL_PERF") ?? ""
-    if (!scrollPerf.isEmpty()) {
+    // 指定了 TARGET 时跳过首页压测：两个滚动循环同时跑会互相叠加帧负载，测出来的不是单页数据
+    let hasScrollTarget = !(getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "").isEmpty()
+    if (!scrollPerf.isEmpty() && !hasScrollTarget) {
         let steps = if (scrollPerf == "1") {
             180
         } else {
