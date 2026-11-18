@@ -1046,3 +1046,22 @@ func favoriteIdsTrackLoadedFavorites(): Unit {
     // 不在收藏里的书不该误标
     @Expect(state.isFavoriteBook(1), false)
 }
+
+/* -------------------------------------------------- 界面缩放 */
+
+@Test
+func uiScaleStepsMapToIndices(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.uiScale.value, 1.0)
+    @Expect(state.uiScaleIndex(), 0)
+    state.setUiScaleIndex(1)
+    @Expect(state.uiScale.value, 1.25)
+    @Expect(state.uiScaleIndex(), 1)
+    state.setUiScaleIndex(2)
+    @Expect(state.uiScale.value, 1.5)
+    // 越界夹住
+    state.setUiScaleIndex(99)
+    @Expect(state.uiScaleIndex(), 2)
+    state.setUiScaleIndex(-3)
+    @Expect(state.uiScale.value, 1.0)
+}

@@ -42,6 +42,8 @@ class LaunchOptions {
     let gpuDriver: String
     let noVsync: Bool
     let zoom: Float32
+    /** `--zoom=` 是否显式给出（否则用设置里存的值）。 */
+    let zoomExplicit: Bool
     let plainWindow: Bool
     let blank: Bool
     /** 帧率上限（0 = 跟随 vsync / 不限）。 */
@@ -55,7 +57,8 @@ class LaunchOptions {
     init(shotPath: String, initialTab: Int64, searchKeyword: String, railOpen: Bool,
         login: Bool, downloadTarget: String, bookTarget: String, settleFrames: UInt64,
         booklistAutoOpen: Bool, openDownloadMenu: Bool, perf: Bool, gpuDriver: String,
-        noVsync: Bool, zoom: Float32, plainWindow: Bool, blank: Bool, pacingFps: Int64,
+        noVsync: Bool, zoom: Float32, zoomExplicit: Bool, plainWindow: Bool, blank: Bool,
+        pacingFps: Int64,
         windowWidth: Int64, windowHeight: Int64, windowExplicit: Bool) {
         this.shotPath = shotPath
         this.initialTab = initialTab
@@ -71,6 +74,7 @@ class LaunchOptions {
         this.gpuDriver = gpuDriver
         this.noVsync = noVsync
         this.zoom = zoom
+        this.zoomExplicit = zoomExplicit
         this.plainWindow = plainWindow
         this.blank = blank
         this.pacingFps = pacingFps
@@ -96,6 +100,7 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
     var gpuDriver = ""
     var noVsync = false
     var zoom: Float32 = 1.0
+    var zoomExplicit = false
     var plainWindow = false
     var blank = false
     var pacingFps: Int64 = 0  // 0 = 默认 60fps；-1 = device(vsync)；>0 = 指定 fps
@@ -164,6 +169,7 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
         // 验收：UI 缩放（影响后备像素量，用于诊断渲染成本）
         if (arg.startsWith("--zoom=")) {
             zoom = Float32.parse(arg[7..])
+            zoomExplicit = true
         }
         // 诊断：退化为系统边框普通窗口（排查无边框/圆角软合成成本）
         if (arg == "--plain-window") {
@@ -184,7 +190,8 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
         }
     }
     LaunchOptions(shotPath, initialTab, keyword, railOpen, login, downloadTarget, bookTarget,
-        settleFrames, booklistAutoOpen, openDownloadMenu, perf, gpuDriver, noVsync, zoom, plainWindow, blank,
+        settleFrames, booklistAutoOpen, openDownloadMenu, perf, gpuDriver, noVsync, zoom,
+        zoomExplicit, plainWindow, blank,
         pacingFps, windowWidth, windowHeight, windowExplicit)
 }
 
@@ -508,12 +515,21 @@ func windowSpecFor(options: LaunchOptions): WindowSpec {
         wantW = Float32(saved.width)
         wantH = Float32(saved.height)
     }
+    // 缩放：命令行 `--zoom=` 优先，否则用设置里存的值（0 或缺省按 100%）
+    var zoom = options.zoom
+    if (!options.zoomExplicit) {
+        let savedZoom = readAppConfig(configFilePath()).display.uiScale
+        if (savedZoom >= 1.0 && savedZoom <= 2.0) {
+            zoom = Float32(savedZoom)
+        }
+    }
+    writeDebugLog("window zoom: ${zoom}")
     let (fitW, fitH) = fitWindowToDisplay(wantW, wantH)
     WindowSpec("Seline Read", Int32(fitW), Int32(fitH),
         // 自绘标题栏：系统不能再画一条
         frameless: true,
         cornerRadius: WINDOW_CORNER_RADIUS,
-        scaling: Some(WindowScaleSettings(followSystem: true, zoom: options.zoom)),
+        scaling: Some(WindowScaleSettings(followSystem: true, zoom: zoom)),
         supersample: 1,
         vsync: !options.noVsync)
 }

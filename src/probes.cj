@@ -294,6 +294,24 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }
+    let uiScaleEnv = getVariable("SELINE_READ_UI_SCALE") ?? ""
+    if (!uiScaleEnv.isEmpty()) {
+        // 验收：设置界面缩放（立即 setWindowScaling + 落盘）
+        let wanted = Float64.parse(uiScaleEnv)
+        let _ = spawn {=>
+            sleep(1000 * Duration.millisecond)
+            app.postToUi({=>
+                // 按值反查档位下标
+                if (wanted >= 1.45) {
+                    state.setUiScaleIndex(2)
+                } else if (wanted >= 1.2) {
+                    state.setUiScaleIndex(1)
+                } else {
+                    state.setUiScaleIndex(0)
+                }
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_SAVED_BADGE") ?? "") == "1") {
         // 验收「已收藏」星标：收藏 24 本（id 9100..9123），搜索结果用同一批 id → 全部带星
         state.seedFavoritesForTest(count: 24)

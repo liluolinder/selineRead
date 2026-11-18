@@ -76,6 +76,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 书单页搜索词可见化（工具条显示"书单搜索：…" + 清除；切页签时搜索框自动换内容） | 完成 |
 | 下载页按书名过滤（本地匹配，标题行显示"匹配 N 个"） | 完成 |
 | 首页「最近阅读」可隐藏（设置 → 首页，落盘、不删记录） | 完成 |
+| 界面缩放 100% / 125% / 150%（立即生效 + 落盘，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -243,6 +244,7 @@ $env:SELINE_READ_DOWNLOAD_QUERY="三体"       # 下载页按书名过滤（配�
 $env:SELINE_READ_HIDE_RECENTS="1"            # 关闭首页最近阅读（种入记录，截图用）
 $env:SELINE_READ_SCROLL_RESTORE="1"          # 验收滚动位置在进详情/切页签后是否保持
 $env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id，截图看"已收藏"星标
+$env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写 config.json，验证用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -329,6 +331,22 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 界面缩放
+
+- 设置 → 显示 → 「界面缩放 → 缩放比例」：100% / 125% / 150%；
+- **立即生效**：调 `DesktopApp.setScaling(WindowScaleSettings(followSystem: true, zoom))`，
+  不用重启；同时写进 `config.json → display.uiScale`；
+- 启动时 `windowSpecFor()` 优先用命令行 `--zoom=`，否则读配置里的值 —— 重启后保持上次缩放；
+- 说明里写清楚副作用：缩放改变窗口的**逻辑像素**宽度（1100 逻辑宽在 125% 下只剩 880），
+  可能因此跨过手机布局断点（860），这是预期行为。
+
+实测：
+- `SELINE_READ_UI_SCALE=1.25` 启动 → 日志 `ui scale -> 1.250000`，`config.json` 写入
+  `"uiScale": 1.25`，截图里字号/间距整体放大、分段显示 125% 选中；
+- 再**不带探针**重启 → 日志 `window zoom: 1.250000`，窗口物理像素 2400x1537（100% 时是 1920x1230）
+  —— 同一 1280x820 逻辑窗口被 125% 放大，说明重启也保持；
+- 验证后已把用户配置还原（原文件没有 `uiScale` 字段）。
 
 ## 已收藏星标
 

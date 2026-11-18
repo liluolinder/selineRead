@@ -223,6 +223,13 @@ func displaySettings(state: AppState): Unit {
                 }, minSegment: 72.0)
         }
     }
+    settingsSection("moon", "界面缩放", hint: "立即生效") {
+        settingsRow("缩放比例",
+            detail: "高分屏或字太小就调大；会改变窗口逻辑宽度（可能触发手机布局）") {
+            SelineSegmented(["100%", "125%", "150%"], state.uiScaleIndex(),
+                {index => state.setUiScaleIndex(index)}, minSegment: 64.0)
+        }
+    }
     settingsSection("list", "首页", hint: "跟内容有关，不需要重启") {
         settingsRow("最近阅读", detail: "热门页顶部那排最近打开过的书；不想要就关掉") {
             SelineSegmented(["显示", "隐藏"],

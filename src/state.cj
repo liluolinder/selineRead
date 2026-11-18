@@ -980,6 +980,52 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 界面缩放 */
+
+    /** 可选缩放档位。 */
+    private let UI_SCALE_STEPS: Array<Float64> = [1.0, 1.25, 1.5]
+
+    public func uiScaleIndex(): Int64 {
+        var index: Int64 = 0
+        for (step in UI_SCALE_STEPS) {
+            if ((step - uiScale.value) < 0.0001 && (uiScale.value - step) < 0.0001) {
+                return index
+            }
+            index += 1
+        }
+        0
+    }
+
+    /**
+     * 设置界面缩放：立即调 `setWindowScaling`（不用重启），并落盘。
+     *
+     * 注意会改变窗口的**逻辑像素**尺寸：1100 逻辑宽的窗口在 1.25 下只剩 880，
+     * 手机布局断点（860）可能因此被跨过，这是预期行为。
+     */
+    public func setUiScaleIndex(index: Int64): Unit {
+        let clamped = if (index < 0) {
+            0
+        } else if (index >= Int64(UI_SCALE_STEPS.size)) {
+            Int64(UI_SCALE_STEPS.size) - 1
+        } else {
+            index
+        }
+        let value = UI_SCALE_STEPS[clamped]
+        if (value == uiScale.value) {
+            return
+        }
+        uiScale.value = value
+        match (app) {
+            case Some(appRef) =>
+                appRef.setScaling(
+                    WindowScaleSettings(followSystem: true, zoom: Float32(value)))
+            case None => ()
+        }
+        saveUserConfig()
+        showToastNow("界面缩放 ${Int64(value * 100.0)}%（已立即生效）", kind: ToastKind.Info)
+        writeDebugLog("ui scale -> ${value}")
+    }
+
     /* -------------------------------------------------- 最近阅读显示开关 */
 
     /** 切换首页是否显示「最近阅读」，并落盘。 */
@@ -1467,6 +1513,9 @@ public class AppState {
     public let favoritesSelectMode = State<Bool>(false)
     /** 已选中的收藏 id（只在多选模式下有意义）。 */
     private let favoritesSelection = HashSet<Int64>()
+
+    /** 界面缩放（1.0 = 100%）。 */
+    public let uiScale = State<Float64>(1.0)
 
     /** 已加载收藏的 id 集合（避免卡片绘制时每帧遍历收藏列表）。 */
     private let favoriteIds = HashSet<Int64>()
@@ -4219,6 +4268,9 @@ public class AppState {
             downloadDir.value = config.download.dir
         }
         showRecents.value = config.display.showRecents
+        if (config.display.uiScale >= 1.0 && config.display.uiScale <= 2.0) {
+            uiScale.value = config.display.uiScale
+        }
         if (config.download.concurrency > 0) {
             downloadConcurrency.value = config.download.concurrency
             applySavedDownloadConcurrency()
@@ -4269,6 +4321,7 @@ public class AppState {
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
         config.display.lastTab = savedLastTab
         config.display.showRecents = showRecents.value
+        config.display.uiScale = uiScale.value
         config.download.dir = downloadDir.value
         config.download.concurrency = downloadConcurrency.value
         config.network.activeSite = activeSite.value

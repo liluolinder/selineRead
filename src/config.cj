@@ -30,6 +30,8 @@ public class DisplaySettings {
     public var lastTab: Int64 = 0
     /** 首页是否显示「最近阅读」书带（默认显示；不想要这排的人可以关掉）。 */
     public var showRecents: Bool = true
+    /** 界面缩放（1.0 = 100%；1.25 / 1.5 给高分屏或视力不佳用）。 */
+    public var uiScale: Float64 = 1.0
 }
 
 /** 应用版本（和 cjpm.toml 的 `version` 保持一致；设置页「关于」显示它）。 */
