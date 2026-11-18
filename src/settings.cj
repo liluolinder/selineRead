@@ -47,7 +47,9 @@ func settingsPage(state: AppState): Unit {
                     }.hug().width(SETTINGS_CONTENT_W)
                     Spacer()
                 }.hug().fillWidth()
-                    .padding(8.0, SELINE_SPACE_SM, 8.0, 40.0)
+                    // 底部留 96：40 时滚到最底，最后一行被窗口下边缘切掉一半（实测截图）；
+                    // 72 能露出整行但贴着边，96 让卡片底部也留出呼吸空间。
+                    .padding(8.0, SELINE_SPACE_SM, 8.0, 96.0)
             }
             .fillWidth()
         }.hug().fillWidth().fillHeight()
