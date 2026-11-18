@@ -221,6 +221,12 @@ func displaySettings(state: AppState): Unit {
                 }, minSegment: 72.0)
         }
     }
+    settingsSection("window", "窗口", hint: "记住上次的大小和位置") {
+        settingsRow("窗口大小/位置", detail: "下次启动按上次的大小和位置打开；最大化也会记住") {
+            SelineButton("重置", {=> state.resetWindowGeometry()},
+                glyph: "refresh", kind: SelineButtonKind.Ghost, compact: true)
+        }
+    }
     settingsSection("folder", "数据与配置", hint: "全部保存在本地") {
         settingsRow("配置目录", detail: appDataDir().toString()) {
             SelineButton("打开", {=> selineOpenFolder(appDataDir().toString())},
@@ -244,6 +250,9 @@ func accountPage(state: AppState): Unit {
         })
         pageScrollView(scrollState: state.accountScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
+                // 不单独做「退出登录」按钮：删掉当前账号就等于退出（并清掉本地保存的信息）
+                Label("删除当前账号会同时退出登录；不需要单独退出。")
+                    .fontSize(theme.fontCaption).muted()
                 VStack(spacing: vp(SELINE_SPACE_SM)) {
                     if (state.accounts.value.isEmpty()) {
                         HStack(spacing: vp(SELINE_SPACE_MD)) {

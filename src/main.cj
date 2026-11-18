@@ -49,12 +49,14 @@ class LaunchOptions {
     /** 窗口初始逻辑尺寸（`--window=390x844` 验收手机视图）。 */
     let windowWidth: Int64
     let windowHeight: Int64
+    /** 是否显式传了 `--window=WxH`（验收/测试用：不读也不写记住的窗口几何）。 */
+    let windowExplicit: Bool
 
     init(shotPath: String, initialTab: Int64, searchKeyword: String, railOpen: Bool,
         login: Bool, downloadTarget: String, bookTarget: String, settleFrames: UInt64,
         booklistAutoOpen: Bool, openDownloadMenu: Bool, perf: Bool, gpuDriver: String,
         noVsync: Bool, zoom: Float32, plainWindow: Bool, blank: Bool, pacingFps: Int64,
-        windowWidth: Int64, windowHeight: Int64) {
+        windowWidth: Int64, windowHeight: Int64, windowExplicit: Bool) {
         this.shotPath = shotPath
         this.initialTab = initialTab
         this.searchKeyword = searchKeyword
@@ -74,6 +76,7 @@ class LaunchOptions {
         this.pacingFps = pacingFps
         this.windowWidth = windowWidth
         this.windowHeight = windowHeight
+        this.windowExplicit = windowExplicit
     }
 }
 
@@ -99,6 +102,7 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
     // 窗口初始尺寸（手机视图验收：`--window=390x844`）
     var windowWidth: Int64 = 1280
     var windowHeight: Int64 = 820
+    var windowExplicit = false
     for (arg in args) {
         // 验收用：把渲染器后备缓冲导出成 PNG，拍完自动关窗
         if (arg.startsWith("--shot=")) {
@@ -175,12 +179,13 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
             if (parts.size >= 2) {
                 windowWidth = Int64.parse(parts[0])
                 windowHeight = Int64.parse(parts[1])
+                windowExplicit = true
             }
         }
     }
     LaunchOptions(shotPath, initialTab, keyword, railOpen, login, downloadTarget, bookTarget,
         settleFrames, booklistAutoOpen, openDownloadMenu, perf, gpuDriver, noVsync, zoom, plainWindow, blank,
-        pacingFps, windowWidth, windowHeight)
+        pacingFps, windowWidth, windowHeight, windowExplicit)
 }
 
 /**
@@ -290,6 +295,7 @@ main(args: Array<String>): Int64 {
 
         // 窗口摆到主显示器可用区域正中（以前由系统默认放在右下角）
         centerWindowOnDisplay(app, options)
+        applySavedWindowState(app, options)
         startResizeCursorLoop(state)
         // 启动第二步：窗口已经能显示，网络（建客户端/首屏）放到后台补
         state.startBackgroundBootstrap()
@@ -310,6 +316,8 @@ main(args: Array<String>): Int64 {
             // 每帧重绘会直接吃满 CPU）。
             FrameHandler(onFrame: {info =>
                 traceState.tick += 1
+                // 比 30ms 轮询更及时：用户拖完窗口立刻关闭也不会漏掉
+                windowGeometry.capture(app, SELINE_WINDOW.width, SELINE_WINDOW.height)
                 // 手动测试诊断：慢帧逐帧记录 + 每秒心跳（见 src/diag.cj）
                 diagFrame(state, traceState.tick, Float32(info.deltaMs))
                 if (frameTrace) {
@@ -333,6 +341,8 @@ main(args: Array<String>): Int64 {
             }
         }
         writeDebugLog("window closed")
+        // 先记窗口几何再关：下次启动恢复大小/位置/最大化
+        saveWindowGeometry(app, options)
         perf.summary()
         state.shutdown()
         // 直接结束进程，不走「main 返回 → Cangjie 运行时线程收尾」这条路径：
@@ -389,6 +399,17 @@ func fitWindowToDisplay(width: Float32, height: Float32): (Float32, Float32) {
 /** 把窗口摆到主显示器可用区域的正中（坐标是物理像素）。 */
 func centerWindowOnDisplay(app: DesktopApp, options: LaunchOptions): Unit {
     try {
+        // 上次的位置还在（且当时不是最大化）：直接还原，别把用户摆好的窗口挪走
+        let saved = readWindowSettings()
+        // 上次是最大化：不用摆位置（applySavedWindowState 会直接最大化）
+        if (!options.windowExplicit && saved.maximized) {
+            return
+        }
+        if (!options.windowExplicit && saved.hasPosition && !saved.maximized) {
+            app.setWindowPosition(Int32(saved.x), Int32(saved.y))
+            writeDebugLog("window position restored: (${saved.x}, ${saved.y})")
+            return
+        }
         let info = primaryDisplayInfo()
         let scale = if (info.geometry.contentScale > Float32(0.1)) {
             info.geometry.contentScale
@@ -412,6 +433,62 @@ func centerWindowOnDisplay(app: DesktopApp, options: LaunchOptions): Unit {
     }
 }
 
+/** 上次退出时是最大化：启动后恢复最大化。 */
+func applySavedWindowState(app: DesktopApp, options: LaunchOptions): Unit {
+    if (options.windowExplicit || options.plainWindow) {
+        return
+    }
+    let saved = readWindowSettings()
+    if (saved.maximized) {
+        app.toggleMaximizeWindow()
+        writeDebugLog("window maximized (restored)")
+    }
+}
+
+/**
+ * 退出时把窗口几何写回 config.json。
+ *
+ * 截图/验收运行（`--shot` / `--window=` / `--plain-window`）不写：否则测试用的
+ * 390x844 之类的尺寸会被记住，污染用户下次启动。
+ *
+ * 最大化时**不覆盖**尺寸/位置：记的是"还原后"的几何；否则下次从最大化还原会得到
+ * 一个铺满屏幕的怪窗口。
+ */
+func saveWindowGeometry(app: DesktopApp, options: LaunchOptions): Unit {
+    if (!options.shotPath.isEmpty() || options.windowExplicit || options.plainWindow) {
+        return
+    }
+    try {
+        // 窗口已经关掉、SDL 视频子系统已释放：只能读每帧抄下来的快照
+        let live = windowGeometry
+        if (!live.valid) {
+            writeDebugLog("window geometry skipped: no captured geometry")
+            return
+        }
+        let previous = readWindowSettings()
+        let settings = WindowSettings()
+        if (live.maximized) {
+            settings.width = previous.width
+            settings.height = previous.height
+            settings.x = previous.x
+            settings.y = previous.y
+            settings.hasPosition = previous.hasPosition
+        } else {
+            settings.width = live.width
+            settings.height = live.height
+            settings.x = live.x
+            settings.y = live.y
+            settings.hasPosition = true
+        }
+        settings.maximized = live.maximized
+        writeWindowSettings(settings)
+        writeDebugLog("window geometry saved: ${settings.width}x${settings.height} " +
+            "at (${settings.x}, ${settings.y}) max=${settings.maximized}")
+    } catch (failure: Exception) {
+        writeDebugLog("window geometry save failed: ${failure.message}")
+    }
+}
+
 func windowSpecFor(options: LaunchOptions): WindowSpec {
     if (options.plainWindow) {
         let (plainW, plainH) = fitWindowToDisplay(1200.0, 780.0)
@@ -420,8 +497,15 @@ func windowSpecFor(options: LaunchOptions): WindowSpec {
             scaling: Some(WindowScaleSettings(followSystem: true, zoom: 1.0)),
             supersample: 1, vsync: true)
     }
-    let (fitW, fitH) = fitWindowToDisplay(Float32(options.windowWidth),
-        Float32(options.windowHeight))
+    // 上次退出时的窗口尺寸（`--window=` 显式指定时以命令行为准）
+    let saved = readWindowSettings()
+    var wantW = Float32(options.windowWidth)
+    var wantH = Float32(options.windowHeight)
+    if (!options.windowExplicit && saved.width > 0 && saved.height > 0) {
+        wantW = Float32(saved.width)
+        wantH = Float32(saved.height)
+    }
+    let (fitW, fitH) = fitWindowToDisplay(wantW, wantH)
     WindowSpec("Seline Read", Int32(fitW), Int32(fitH),
         // 自绘标题栏：系统不能再画一条
         frameless: true,

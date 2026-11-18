@@ -634,6 +634,8 @@ func startResizeCursorLoop(state: AppState): Unit {
             }
             let scale = resizeDisplayScale
             let windowPos = app.windowPosition()
+            // 每 30ms 抄一次窗口几何：退出时窗口已销毁，只能靠这份快照保存设置
+            windowGeometry.capture(app, resizeWindowWidth, resizeWindowHeight)
             let global = Mouse.globalState()
             let lx = (global.x - Float32(windowPos.x)) / scale
             let ly = (global.y - Float32(windowPos.y)) / scale

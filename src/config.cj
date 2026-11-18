@@ -72,12 +72,48 @@ public class NetworkSettings {
  * }
  * ```
  */
+/**
+ * 窗口几何（config.json → window）。
+ *
+ * 目的是"记住上次的窗口大小/位置/最大化状态"：不记的话每次启动都回到
+ * 1280x820 居中，把它拖到副屏/拉大的人每次都要重来一遍。
+ */
+@JsonSerializable
+public class WindowSettings {
+    /** 逻辑尺寸；0 表示还没保存过（用默认尺寸并居中）。 */
+    public var width: Int64 = 0
+    public var height: Int64 = 0
+    /** 左上角（物理像素）；`hasPosition` 为 false 时忽略（首次启动居中）。 */
+    public var x: Int64 = 0
+    public var y: Int64 = 0
+    public var hasPosition: Bool = false
+    public var maximized: Bool = false
+}
+
 @JsonSerializable
 public class AppConfig {
     public var display: DisplaySettings = DisplaySettings()
     public var download: DownloadSettings = DownloadSettings()
     public var network: NetworkSettings = NetworkSettings()
     public var search: SearchSettings = SearchSettings()
+    public var window: WindowSettings = WindowSettings()
+}
+
+/** config.json 的完整路径（跨文件共用，避免每个文件各拼一份）。 */
+func configFilePath(): String {
+    appDataDir().join("config.json").toString()
+}
+
+/** 读窗口几何（没有配置文件/字段缺失时返回默认值 = 不恢复）。 */
+func readWindowSettings(): WindowSettings {
+    readAppConfig(configFilePath()).window
+}
+
+/** 写窗口几何（读-改-写，保留 config.json 里的其它分组）。 */
+func writeWindowSettings(settings: WindowSettings): Unit {
+    let config = readAppConfig(configFilePath())
+    config.window = settings
+    writeAppConfig(configFilePath(), config)
 }
 
 /** 已保存账号（`accounts.json` 的列表项）。 */

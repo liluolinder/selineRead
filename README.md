@@ -65,6 +65,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 下载页排序（最近添加 / 按状态 / 按名称）与状态筛选 | 完成 |
 | 删除下载文件（二次确认，同时移除记录） | 完成 |
 | 站点连不上时的「连接失败」卡片（重试 / 去网络设置，替代无限骨架） | 完成 |
+| 记住窗口大小 / 位置 / 最大化状态（设置页可重置） | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
 | 本地阅读器 | 未开始（下载后可先用系统阅读器打开） |
@@ -259,6 +260,23 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 实测（当时 Z-Library 真的不可用）：日志出现
 `bootstrap: official site unreachable` 与 `bootstrap: stalled after 20s (attempt=1)`，
 界面显示「站点连接失败 / 网络链接失败」+ 两个按钮，不再停在骨架。
+
+## 窗口几何记忆
+
+- 退出时把窗口大小 / 位置 / 最大化状态写进 `config.json` 的 `window` 段，下次启动恢复；
+  设置 → 显示 → 「窗口」里有「重置」（下次启动回到默认 1280x820 居中）；
+- **退出时窗口已经销毁**，此时 `app.windowPosition()` / `windowFlags()` 会抛
+  `SDL_GetWindowPosition failed: Video subsystem has not been initialized`（实测踩过），
+  所以几何是每帧（外加 30ms 光标轮询线程里）先抄进 `WindowGeometryTracker` 快照，
+  退出时只读快照；
+- 最大化时**不覆盖**记录的尺寸/位置（记的是"还原后"的几何），否则下次从最大化还原会
+  得到一个铺满屏幕的怪窗口；
+- 验收运行（`--shot` / `--window=` / `--plain-window`）既不读也不写这份几何，避免测试
+  尺寸污染用户配置。
+
+实测：把窗口拖到 1000x640@(150,120) 后关闭 → `config.json` 记录 1000x640，
+重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
+`window maximized (restored)`。
 
 ## 性能
 

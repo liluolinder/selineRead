@@ -5443,6 +5443,15 @@ public class AppState {
         downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
     }
 
+    /* -------------------------------------------------- 窗口几何 */
+
+    /** 清掉记住的窗口大小/位置：下次启动回到默认尺寸并居中。 */
+    public func resetWindowGeometry(): Unit {
+        writeWindowSettings(WindowSettings())
+        showToastNow("已重置窗口大小/位置，下次启动生效", kind: ToastKind.Success)
+        writeDebugLog("window geometry reset")
+    }
+
     /* -------------------------------------------------- 删除下载文件 */
 
     /** 点「删除」：先弹确认框（文件删了不可恢复）。 */

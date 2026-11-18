@@ -6,7 +6,7 @@
 package seline_read
 
 import std.collection.ArrayList
-import std.fs.{Directory, File, Path, exists}
+import std.fs.{Directory, File, Path, exists, remove}
 import chui.*
 import seline_ui.*
 import std.unittest.*
@@ -380,4 +380,41 @@ func confirmDeleteRemovesRecordAndFile(): Unit {
     @Expect(state.pendingDeleteTaskId.value, "")
     @Expect(state.downloadItems.value.size, 0)
     @Expect(exists(Path(path)), false)
+}
+
+/* -------------------------------------------------- 窗口几何记忆 */
+
+@Test
+func windowSettingsRoundTrip(): Unit {
+    let path = Path("target").join("seline-window-test.json").toString()
+    let config = AppConfig()
+    config.window.width = 1024
+    config.window.height = 700
+    config.window.x = 120
+    config.window.y = 80
+    config.window.hasPosition = true
+    config.window.maximized = true
+    writeAppConfig(path, config)
+    let loaded = readAppConfig(path)
+    @Expect(loaded.window.width, 1024)
+    @Expect(loaded.window.height, 700)
+    @Expect(loaded.window.x, 120)
+    @Expect(loaded.window.y, 80)
+    @Expect(loaded.window.hasPosition, true)
+    @Expect(loaded.window.maximized, true)
+    try {
+        remove(Path(path))
+    } catch (_: Exception) {
+        ()
+    }
+}
+
+@Test
+func windowSettingsDefaultIsNoRestore(): Unit {
+    // 缺省值必须是"没保存过"：0 尺寸 + 没有位置 → 启动时走默认尺寸并居中
+    let settings = WindowSettings()
+    @Expect(settings.width, 0)
+    @Expect(settings.height, 0)
+    @Expect(settings.hasPosition, false)
+    @Expect(settings.maximized, false)
 }
