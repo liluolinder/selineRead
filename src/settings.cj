@@ -221,6 +221,12 @@ func displaySettings(state: AppState): Unit {
                 }, minSegment: 72.0)
         }
     }
+    settingsSection("keyboard", "快捷键", hint: "Ctrl+K 随时打开") {
+        settingsRow("键盘快捷键", detail: "搜索、刷新、切换页签、逐层返回") {
+            SelineButton("查看", {=> state.toggleShortcutHelp()},
+                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+        }
+    }
     settingsSection("window", "窗口", hint: "记住上次的大小和位置") {
         settingsRow("窗口大小/位置", detail: "下次启动按上次的大小和位置打开；最大化也会记住") {
             SelineButton("重置", {=> state.resetWindowGeometry()},

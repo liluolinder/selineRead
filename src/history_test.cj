@@ -505,3 +505,39 @@ func saveConfigKeepsWindowSettings(): Unit {
     // 只带 window，别的分组仍由调用方负责（这里保持默认 dark）
     @Expect(next.display.theme, "dark")
 }
+
+/* -------------------------------------------------- 页签记忆 / 快捷键帮助 */
+
+@Test
+func validTabIndexClampsOutOfRange(): Unit {
+    @Expect(validTabIndex(0), 0)
+    @Expect(validTabIndex(3), 3)
+    @Expect(validTabIndex(5), 5)
+    // 越界（手改配置 / 旧版本残留）一律回到首页，别落到不存在的页面
+    @Expect(validTabIndex(6), 0)
+    @Expect(validTabIndex(-2), 0)
+    @Expect(validTabIndex(999), 0)
+}
+
+@Test
+func shortcutHelpTogglesAndEscCloses(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.shortcutHelpOpen.value, false)
+    state.toggleShortcutHelp()
+    @Expect(state.shortcutHelpOpen.value, true)
+    // Esc 的第一优先级就是关它（先于搜索史/筛选/详情）
+    @Expect(state.handleEscapeShortcut(), true)
+    @Expect(state.shortcutHelpOpen.value, false)
+    // 已经关了：Esc 不该再被它消费
+    @Expect(state.handleEscapeShortcut(), false)
+}
+
+@Test
+func shortcutEntriesAreNonEmpty(): Unit {
+    let rows = shortcutEntries()
+    @Expect(rows.size >= 6, true)
+    for (row in rows) {
+        @Expect(row.keys.isEmpty(), false)
+        @Expect(row.action.isEmpty(), false)
+    }
+}

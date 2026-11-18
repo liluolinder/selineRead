@@ -125,6 +125,12 @@ class GlobalShortcuts <: Widget {
             writeDebugLog("shortcut: ctrl+r reload")
             return true
         }
+        // K = 快捷键帮助（Ctrl+K：不占用任何输入框的常用组合）
+        if (code == 75) {
+            state.toggleShortcutHelp()
+            writeDebugLog("shortcut: ctrl+k shortcut help")
+            return true
+        }
         false
     }
 }
@@ -184,6 +190,10 @@ func appShell(state: AppState): Unit {
             // 支点 = 「下载」按钮的右下角：菜单从按钮处展开（不是从左上角）
             pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
             pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
+    }
+    // 快捷键帮助（Ctrl+K 或设置页按钮）
+    if (state.shortcutHelpOpen.value) {
+        shortcutHelpPanel(state)
     }
     // 搜索历史面板：点搜索框弹出；每行「点正文 = 搜索、点右侧 ✕ = 删除这条」
     if (state.searchHistoryOpen.value) {

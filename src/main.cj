@@ -230,6 +230,9 @@ main(args: Array<String>): Int64 {
     writeDebugLog("bootstrap: local done")
     if (options.initialTab > 0) {
         state.setRootTab(options.initialTab)
+    } else {
+        // 没显式指定页签：恢复上次停留的那一页（截图/验收用 --tab= 时不恢复）
+        state.restoreLastTab()
     }
     writeDebugLog("startup: popular=${state.popular.value.size} tab=${state.tab.value}")
 

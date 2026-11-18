@@ -977,6 +977,10 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /** 快捷键帮助面板是否展开（Ctrl+K）。 */
+    public let shortcutHelpOpen = State<Bool>(false)
+    /** 上次停留的一级页签（启动时恢复；0 = 还没有记录）。 */
+    private var savedLastTab: Int64 = 0
     /** 最近阅读（最多 12 本，持久化到 recents.json；首页横向书带用）。 */
     public let recentBooks = State<ArrayList<BookCell>>(ArrayList<BookCell>())
     /** 最近阅读的持久化记录（与 recentBooks 同步维护，避免每帧从 BookCell 反推）。 */
@@ -1795,6 +1799,45 @@ public class AppState {
         detailOpen.value = false
         booklistOpen.value = false
         nav.resetTo(rootRouteName(index))
+        rememberLastTab(index)
+    }
+
+    /**
+     * 记住当前页签（下次启动恢复）。
+     *
+     * 和 `savedLastTab` 比较后只写一次：切页签本来就会改配置，但不该每次启动都写盘。
+     */
+    private func rememberLastTab(index: Int64): Unit {
+        if (index == savedLastTab) {
+            return
+        }
+        savedLastTab = index
+        saveUserConfig()
+    }
+
+    /** 启动时恢复上次页签（`--tab=N` 显式指定时不调用）。 */
+    public func restoreLastTab(): Unit {
+        if (savedLastTab > 0) {
+            setRootTab(savedLastTab)
+            writeDebugLog("restored last tab: ${savedLastTab}")
+        }
+    }
+
+    /* -------------------------------------------------- 快捷键帮助 */
+
+    public func toggleShortcutHelp(): Unit {
+        shortcutHelpOpen.value = !shortcutHelpOpen.value
+        // 打开时收起其它浮层，避免两层弹窗叠在一起
+        if (shortcutHelpOpen.value) {
+            searchHistoryOpen.value = false
+            searchFilterOpen.value = false
+            downloadMenuOpen.value = false
+        }
+        writeDebugLog("shortcut help: ${shortcutHelpOpen.value}")
+    }
+
+    public func closeShortcutHelp(): Unit {
+        shortcutHelpOpen.value = false
     }
 
     /** 打开详情页：压栈 + 镜像。 */
@@ -3719,6 +3762,8 @@ public class AppState {
             darkMode.value = dark
             setSelineTheme(if (dark) { SelineTheme.dark() } else { SelineTheme.light() })
         }
+        // 上次页签：只记下来，等窗口建好、--tab 判断完之后再 restoreLastTab()
+        savedLastTab = validTabIndex(config.display.lastTab)
         // 下载设置
         if (!config.download.dir.isEmpty()) {
             downloadDir.value = config.download.dir
@@ -3767,6 +3812,7 @@ public class AppState {
         // 保住 window 段（窗口几何由退出时单独写，但它不能在这里被冲掉）
         carryWindowSettings(readAppConfig(configJsonPath()), config)
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
+        config.display.lastTab = savedLastTab
         config.download.dir = downloadDir.value
         config.network.activeSite = activeSite.value
         config.network.customSites = customSites.value
@@ -5637,6 +5683,10 @@ public class AppState {
      * 返回 true 表示按键被消费；调用方据此决定是否继续往下传。
      */
     public func handleEscapeShortcut(): Bool {
+        if (shortcutHelpOpen.value) {
+            closeShortcutHelp()
+            return true
+        }
         if (searchFilterOpen.value) {
             searchFilterOpen.value = false
             return true

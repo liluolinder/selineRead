@@ -68,6 +68,8 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 记住窗口大小 / 位置 / 最大化状态（设置页可重置） | 完成 |
 | 最近阅读（首页顶部横向书带，持久化，可清空） | 完成 |
 | 单测不再写用户数据（`AppState(persist: false)`） | 修复 |
+| 快捷键帮助面板（Ctrl+K / 设置页入口） | 完成 |
+| 启动恢复上次停留的页签（`--tab=` 时以参数为准） | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
 | 本地阅读器 | 未开始（下载后可先用系统阅读器打开） |
@@ -207,6 +209,7 @@ $env:SELINE_READ_DELETABLE_DOWNLOAD="1"   # 在下载目录真建一个文件 + 
 $env:SELINE_READ_ASK_DELETE="1"           # 启动 1.2s 后弹出「删除下载文件」确认框
 $env:SELINE_READ_RECENTS_SEED="1"         # 种入 6 条假「最近阅读」（不写盘，截图用）
 $env:SELINE_READ_RECENT_OPEN="1"          # 1.5s 后模拟打开一本书（走生产路径写 recents.json）
+$env:SELINE_READ_SHORTCUT_HELP="1"        # 1.2s 后打开「键盘快捷键」面板（截图用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -278,6 +281,21 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 现在写盘前先读旧配置并把 `window` 段带回来（`carryWindowSettings`）。
 
 验证：`cjpm test` 前后对 `config.json` 做 SHA256 比对，完全一致。
+
+## 快捷键帮助
+
+- `Ctrl+K` 随时打开/关闭；设置 → 显示 → 「键盘快捷键 → 查看」也能进；
+- 面板列出 Ctrl+F / Ctrl+K / Ctrl+R / Ctrl+1..6 / Esc 逐层返回 / 侧键返回 / 双击标题栏最大化；
+- Esc 的优先级里它排**最前**（先关帮助面板，再关筛选/历史/菜单/登录框/详情）；
+- 手机端每行改成"按键一行、说明一行"：两列布局在 390 宽下说明文字会溢出卡片（实测截图确认）。
+
+## 启动恢复上次页签
+
+- 切页签时把页签名写进 `config.json` 的 `display.lastTab`（和 `savedLastTab` 比较，没变就不写盘）；
+- 启动时若**没有**显式 `--tab=N`（截图/验收场景），`restoreLastTab()` 恢复到上次那一页；
+  越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
+- 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
+  `restored last tab: 3`、窗口直接停在下载页（截图确认）。
 
 ## 最近阅读
 

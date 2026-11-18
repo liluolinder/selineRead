@@ -328,6 +328,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot()
         state.markFakeSearchPageForShot("三体")
     }
+    if ((getVariable("SELINE_READ_SHORTCUT_HELP") ?? "") == "1") {
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=> state.toggleShortcutHelp() })
+        }
+    }
     if ((getVariable("SELINE_READ_RECENT_OPEN") ?? "") == "1") {
         // 模拟打开一本（走生产路径写 recents.json），用于验证"写盘→重启→读回"
         let _ = spawn {=>

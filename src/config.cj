@@ -26,6 +26,24 @@ import CJson.jsonmacro.*
 public class DisplaySettings {
     /** `dark` / `light`。 */
     public var theme: String = "dark"
+    /** 上次停留的一级页签（0 热门 / 1 收藏 / 2 书单 / 3 下载 / 4 设置 / 5 账号）。 */
+    public var lastTab: Int64 = 0
+}
+
+/** 一级页签数量（恢复上次页签时用来夹取值）。 */
+let ROOT_TAB_COUNT: Int64 = 6
+
+/**
+ * 把配置里读到的页签号夹到合法范围。
+ *
+ * 手改配置/旧版本残留都可能给出越界值，直接 setRootTab 会落进不存在的页面。
+ */
+func validTabIndex(value: Int64): Int64 {
+    if (value >= 0 && value < ROOT_TAB_COUNT) {
+        value
+    } else {
+        0
+    }
 }
 
 /** 下载设置（`config.json` → `download`）。 */
