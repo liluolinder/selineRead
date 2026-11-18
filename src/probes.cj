@@ -622,6 +622,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.seedFavoritesForTest()
     }
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
+    let dlScrollEnv = getVariable("SELINE_READ_DOWNLOAD_SCROLL") ?? ""
+    if (!dlScrollEnv.isEmpty()) {
+        // 截图用：把下载列表滚到指定位置（验证窗口化后占位高度正确、没有空洞/错位）
+        state.downloadsScroll.value = Float32.parse(dlScrollEnv)
+    }
     let dlFilterEnv = getVariable("SELINE_READ_DOWNLOAD_FILTER") ?? ""
     if (!dlFilterEnv.isEmpty()) {
         // 诊断：下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）

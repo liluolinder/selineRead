@@ -253,6 +253,7 @@ $env:SELINE_READ_DETAIL_ONLY="40"            # 打开假详情屏（评论几条
 $env:SELINE_READ_DOWNLOADS_SEED="63"         # 种 63 条下载记录（配合 --tab=3 --perf 量下载页）
 $env:SELINE_READ_SCROLL_PERF_TARGET="downloads"  # 下载页滚动压测
 $env:SELINE_READ_DOWNLOAD_FILTER="1"         # 下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
+$env:SELINE_READ_DOWNLOAD_SCROLL="2000"      # 截图用：把下载列表滚到指定位置（验证无空洞）
 $env:SELINE_READ_DETAIL_COMMENTS="20"        # 详情滚动压测的评论条数（默认 20）
 $env:SELINE_READ_DETAIL_DESC_PARAS="0"       # 假详情简介段落数（0 = 短简介，分离排版成本）
 $env:SELINE_READ_ACCOUNT_NOTE="1"            # 账号页假账号（带备注）；=open 再打开备注弹窗
@@ -723,8 +724,7 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 | 详情页（无评论）静止 | — | avg 18ms |
 | 详情页（40 条评论）静止 | avg 88ms | **avg 18ms**（评论行改自绘后） |
 | 详情页（40 条评论）连续滚动 | avg 87ms | **avg 17ms，slow=1（只有启动那一帧）** |
-| 下载页 63 条记录（静止） | avg 167ms | **avg 61ms**（限制只构造 20 行 + 滚到底加 20 行） |
-| 下载页 0 行 / 8 条记录滚动 | — | 17ms / 28ms（说明成本确实随"渲染行数"涨） |
+| 下载页 63 条记录（静止 / 滚动） | avg 167ms | **avg 35ms / 35ms**（窗口化：只构造视口附近的行） |
 | 首帧（打开窗口那一帧） | — | 300~359ms（一次性：字体/字形光栅化 + 首屏布局） |
 
 > 搜索页那两行用 `SELINE_READ_SCROLL_PERF_TARGET=search`（60 条假结果）。
@@ -778,7 +778,7 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 （像 `BookCard` 那样 `measure` 只按缓存行数算高度、`draw` 直接 `paintText` 每行），
 绕开 chui 的逐帧文本测量；顺带能按视口只画可见的几行。
 
-### 下载页很多记录：已限流，未根治（本轮部分解决）
+### 下载页很多记录：窗口化后 167ms → 35ms
 
 `SELINE_READ_DOWNLOADS_SEED=<n>` 种入 n 条记录后测得：**63 条记录静止 167ms/帧**（每行
 5~8 个组合控件：Label / 三个按钮 / 进度条），63 行就是 63 份测量。
@@ -790,10 +790,18 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 2. **`LoadMoreNotice` 改成"进入触发区只触发一次"**：它原来每帧都调 `trigger()`，而触发方常写
    State / 写日志 —— 滚动时每帧都在重排/写文件。这是通用修复（首页/书单/收藏/评论都受益）。
 
-**仍未解决**：63 条记录滚动时即使只构造 8 行，实测仍是 61~65ms/帧（8 条记录滚动只要 28ms，
-0 行只要 17ms）。已排除日志、LoadMoreNotice 重复触发、排序/过滤这些因素，残留原因还没定位；
-下一步按详情页评论的经验把**下载行改自绘控件**（`measure` 只算行高、`draw` 用 `paintText`），
-再用同一套探针复测。
+**定位过程**（关键一测）：给下载页各段加计时后发现——`build` 里把 63 行都"构造"出来只要
+**4ms**，而整帧 61ms。也就是说成本不在我们的构建代码，而在 **chui 的 measure/layout**：
+每行 5~8 个组合控件（Label/按钮/进度条）都要逐控件测量。这解释了为什么"限流到 20 行"没用
+（LoadMoreNotice 很快又把上限推到 63）。
+
+**解法：窗口化**。行高固定（`DOWNLOAD_ROW_H = 104`，错误文本只占一行免得撑破行高），
+按 `downloadsScroll / (行高+行距)` 只构造视口附近 ~13 行，被裁掉的行用一个**零子控件的
+`FixedHeightSpacer`** 顶住高度 —— 滚动几何（滚动条长度/位置）和全量渲染完全一致。
+63 条记录：**167ms → 35ms**（静止和滚动都是 35ms）。
+
+截图验证（桌面 1280 滚到中部、手机 390 滚到中部）：行内容连续（46/45/44/43/42/41 无空洞、
+无错位），滚动条长度正常。
 
 滚动卡顿的两刀：
 

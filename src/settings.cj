@@ -11,6 +11,37 @@ import std.fs.Path
 import chui.*
 import seline_ui.*
 
+/** 下载行内容高度（固定：虚拟化要按它算滚动几何）。 */
+let DOWNLOAD_ROW_H: Float32 = 104.0
+
+/** 虚拟化占位：只占高度、不建任何子控件（列表里被裁掉的那些行用它顶位）。 */
+class FixedHeightSpacer <: Widget {
+    private let fixedHeight: Float32
+
+    init(height: Float32) {
+        this.fixedHeight = height
+        emit(this)
+    }
+
+    public func measure(_: UiContext, available: Size): Size {
+        Size(available.w, fixedHeight)
+    }
+
+    public func layout(_: UiContext, _: Rect): Unit {
+        ()
+    }
+
+    public func draw(_: UiContext): Unit {
+        ()
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+}
+
+
+
 
 /* -------------------------------------------------- 设置页 */
 
@@ -853,29 +884,36 @@ func downloadsPage(state: AppState): Unit {
                             emptyBlock("tune", "没有符合筛选的下载", "把筛选切回「全部」看看")
                         }
                     } else {
-                        // 只构造前 N 行：每行 5~8 个组合控件，63 行实测 167ms/帧（--perf）。
-                        // 滚动中再收紧到 8 行（文案/按钮的测量发生在 build 期）。
-                        let cap = if (state.isFastScrolling()) {
-                            let fast = if (state.downloadsVisible.value < 8) {
-                                state.downloadsVisible.value
-                            } else {
-                                8
-                            }
-                            fast
+                        // 窗口化：只构造视口附近的行，其它行用一个零子控件的占位块顶高度。
+                        // 每行 5~8 个组合控件，63 行实测 167ms/帧；chui 的 measure/layout 是
+                        // 逐控件做的，所以"少建控件"是唯一有效的办法（自绘行是另一个方向）。
+                        let total = Int64(visible.size)
+                        let pitch = DOWNLOAD_ROW_H + SELINE_SPACE_SM
+                        let viewport = if (SELINE_WINDOW.height > 200.0) {
+                            SELINE_WINDOW.height
                         } else {
-                            state.downloadsVisible.value
+                            Float32(800.0)
                         }
-                        var rendered: Int64 = 0
-                        for (item in visible) {
-                            if (rendered >= cap) {
-                                break
-                            }
-                            downloadRow(state, item)
-                            rendered += 1
+                        var first = Int64(state.downloadsScroll.value / pitch) - 2
+                        if (first < 0) {
+                            first = 0
                         }
-                        if (rendered < Int64(visible.size)) {
-                            // 滚到底自动加 20 行（和评论、书单的加载更多一致）
-                            LoadMoreNotice(trigger: {=> state.showMoreDownloads()})
+                        var last = first + Int64(viewport / pitch) + 4
+                        if (last > total) {
+                            last = total
+                        }
+                        if (first > 0) {
+                            // 前面被裁掉的行：占位高度 = 它们的高度 + 行距（VStack 会再加一个行距）
+                            FixedHeightSpacer(Float32(first) * pitch - SELINE_SPACE_SM)
+                        }
+                        var index = first
+                        while (index < last) {
+                            downloadRow(state, visible[index])
+                            index += 1
+                        }
+                        if (last < total) {
+                            // 尾部剩余行同理，减掉 VStack 自己加的那个行距
+                            FixedHeightSpacer(Float32(total - last) * pitch - SELINE_SPACE_SM)
                         }
                     }
                 }.padding(PAGE_PAD, 12.0, PAGE_PAD, 96.0)
@@ -981,8 +1019,9 @@ func downloadRow(state: AppState, item: DownloadItem): Unit {
             }.hug().fillWidth()
             DownloadProgressBar(percent: item.percent(), height: 6.0)
             if (!item.error.isEmpty()) {
+                // 只占一行：错误文本换行会把固定行高撑破（虚拟化要求行高稳定）
                 Label(item.error).fontSize(theme.fontCaption)
-                    .foregroundColor(palette.danger).wrap()
+                    .foregroundColor(palette.danger).wrap().maxLines(1)
             }
             // 已结束的任务给文件操作：打开（看内容）/ 文件夹（定位）/ 重新下载
             if (!item.active()) {
@@ -1009,6 +1048,8 @@ func downloadRow(state: AppState, item: DownloadItem): Unit {
     }.hug().fillWidth()
         .padding(12.0)
         .background(palette.surfaceRaised, vp(10.0))
+        // 固定行高：虚拟化按 行高 + 行距 算滚动几何，行高必须稳定
+        .height(DOWNLOAD_ROW_H)
 }
 
 /** 下载行左侧的小封面（2:3，与书籍卡片同一套封面管线）。 */

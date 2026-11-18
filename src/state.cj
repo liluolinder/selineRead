@@ -1637,14 +1637,6 @@ public class AppState {
     /** 是否在首页显示「最近阅读」书带（配置项，默认开）。 */
     public let showRecents = State<Bool>(true)
 
-    /**
-     * 下载页最多构造多少行。
-     *
-     * 每行是 5~8 个组合控件（Label/按钮/进度条），63 行实测 167ms/帧（--perf）——
-     * 先把量控住：默认 20 行 + 滚到底自动加 20 行；滚动中只构造 8 行（同评论列表的取舍）。
-     */
-    public let downloadsVisible = State<Int64>(20)
-
     /** 下载页书名过滤关键词（本地匹配，空串 = 不过滤）。 */
     public let downloadQuery = State<String>("")
 
@@ -5572,22 +5564,6 @@ public class AppState {
         showToastNow("已重新加入下载队列（${newTaskId}）", kind: ToastKind.Success)
     }
 
-    /** 加一页可见行（滚到底时由 LoadMoreNotice 触发）。 */
-    public func showMoreDownloads(): Unit {
-        let total = Int64(visibleDownloads().size)
-        if (downloadsVisible.value >= total) {
-            return
-        }
-        downloadsVisible.value = downloadsVisible.value + 20
-        // 不打日志：LoadMoreNotice 在"还有更多"时可能连续触发，逐帧写文件本身就很贵
-        ()
-    }
-
-    /** 重置可见行数（切换筛选 / 排序 / 过滤词时回到 20）。 */
-    private func resetDownloadsVisible(): Unit {
-        downloadsVisible.value = 20
-    }
-
     /** 失败/停止的任务数量（下载页「重试失败」按钮的计数）。 */
     public func failedDownloadCount(): Int64 {
         var count: Int64 = 0
@@ -6318,7 +6294,6 @@ public class AppState {
     /** 切换下载排序：最近添加 → 按状态 → 按名称。 */
     public func cycleDownloadSort(): Unit {
         downloadSort.value = (downloadSort.value + 1) % Int64(DOWNLOAD_SORT_LABELS.size)
-        resetDownloadsVisible()
     }
 
     /** 当前排序名称（按钮文案）。 */
@@ -6334,7 +6309,6 @@ public class AppState {
     public func setDownloadFilter(index: Int64): Unit {
         if (index >= 0 && index < Int64(DOWNLOAD_FILTER_LABELS.size)) {
             downloadFilter.value = index
-        resetDownloadsVisible()
         }
     }
 
@@ -6358,7 +6332,6 @@ public class AppState {
     /** 下载页"书名过滤"输入；空串 = 不过滤。 */
     public func setDownloadQuery(text: String): Unit {
         downloadQuery.value = text
-        resetDownloadsVisible()
     }
 
     public func clearDownloadQuery(): Unit {
