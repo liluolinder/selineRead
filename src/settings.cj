@@ -256,6 +256,16 @@ func displaySettings(state: AppState): Unit {
             SelineButton("打开", {=> selineOpenFolder(state.downloadDir.value)},
                 glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
         }
+        selineDivider()
+        // 搜索历史 + 最近阅读都是本地记录的"浏览痕迹"，给一个总开关
+        let searchCount = Int64(state.searchHistory.value.size)
+        let recentCount = Int64(state.recentBooks.value.size)
+        settingsRow("浏览记录", detail: "搜索历史 ${searchCount} 条 · 最近阅读 ${recentCount} 本") {
+            if (searchCount > 0 || recentCount > 0) {
+                SelineButton("清空", {=> state.clearBrowserHistory()}, glyph: "trash",
+                    kind: SelineButtonKind.Ghost, compact: true)
+            }
+        }
     }
 }
 /** 账号页：一个列表管所有账号，当前账号高亮。 */

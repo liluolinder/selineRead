@@ -332,6 +332,18 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    let settingsScrollEnv = getVariable("SELINE_READ_SETTINGS_SCROLL") ?? ""
+    if (!settingsScrollEnv.isEmpty()) {
+        // 验收：设置页滚到指定位置（截图看下半部分的小节；越界会自动夹到最大值）
+        let target = Float32.parse(settingsScrollEnv)
+        // 设两次：900ms 时内容可能还没排版完（max 偏小被夹住），1.8s 再设一次取最终 max
+        let _ = spawn {=>
+            sleep(900 * Duration.millisecond)
+            app.postToUi({=> state.settingsScroll.value = target })
+            sleep(900 * Duration.millisecond)
+            app.postToUi({=> state.settingsScroll.value = target })
+        }
+    }
     if ((getVariable("SELINE_READ_COPY_DIAG") ?? "") == "1") {
         // 验证「复制诊断信息」真的写进了系统剪贴板（PowerShell Get-Clipboard 可查）
         let _ = spawn {=>

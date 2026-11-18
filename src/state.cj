@@ -5970,6 +5970,28 @@ public class AppState {
         writeRecentsFile(recentsJsonPath(), file)
     }
 
+    /**
+     * 一键清空「浏览记录」：搜索历史 + 最近阅读。
+     *
+     * 这两个都是为了方便回访而记的本地数据；隐私/清理场景下用户想要一个总开关，
+     * 而不是去搜索框、首页两处分别清。
+     */
+    public func clearBrowserHistory(): Unit {
+        let hadSearch = !searchHistory.value.isEmpty()
+        let hadRecent = !recentRecords.isEmpty()
+        if (!hadSearch && !hadRecent) {
+            showToastNow("没有可清理的浏览记录", kind: ToastKind.Info)
+            return
+        }
+        searchHistory.value = ArrayList<String>()
+        saveUserConfig()
+        recentRecords = ArrayList<RecentRecord>()
+        recentBooks.value = ArrayList<BookCell>()
+        persistRecents()
+        showToastNow("已清空搜索历史与最近阅读", kind: ToastKind.Success)
+        writeDebugLog("browser history cleared: search=${hadSearch} recent=${hadRecent}")
+    }
+
     /** 从「最近阅读」里移除一本书（不影响下载/收藏）。 */
     public func removeRecentBook(id: Int64): Unit {
         if (!removeRecentRecord(recentRecords, id)) {
@@ -6009,6 +6031,22 @@ public class AppState {
         detailCover.value = cover
         detailMeta.value = meta
         recordRecentFromDetail()
+    }
+
+    /** 测试用：不依赖 debug 构建的最近阅读种子（只放内存，不写盘）。 */
+    public func seedRecentBooksForTestForUnit(): Unit {
+        recentRecords = ArrayList<RecentRecord>()
+        var index: Int64 = 0
+        while (index < 3) {
+            let record = RecentRecord()
+            record.id = 7000 + index
+            record.hash = "unit${index}"
+            record.title = "单测书 ${index + 1}"
+            record.author = "作者"
+            recentRecords.add(record)
+            index += 1
+        }
+        recentBooks.value = recentCells(recentRecords)
     }
 
     /** 验收用：种入 6 本假最近阅读（不写盘，截图用）。 */

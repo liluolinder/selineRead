@@ -68,6 +68,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 设置 → 关于/诊断：版本、打开日志、一键复制诊断信息 | 完成 |
 | 复制书名 / 复制链接（书卡右键菜单、详情页下载菜单） | 完成 |
 | 最近阅读单本移除（卡片右上角 ✕） | 完成 |
+| 设置 → 数据与配置「浏览记录」一键清空（搜索历史 + 最近阅读） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -224,6 +225,7 @@ $env:SELINE_READ_RECENTS_REMOVE="1"       # 种入后移除第一条（验证「
 $env:SELINE_READ_SHORTCUT_HELP="1"        # 1.2s 后打开「键盘快捷键」面板（截图用）
 $env:SELINE_READ_BOOK_MENU="1"            # 假搜索结果 + 在卡片上弹出右键菜单（截图用）
 $env:SELINE_READ_COPY_DIAG="1"            # 1.2s 后把诊断信息复制到剪贴板（验证用）
+$env:SELINE_READ_SETTINGS_SCROLL="4000"   # 设置页滚到底（截下半部分小节用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -310,6 +312,25 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 一键清空浏览记录
+
+设置 → 显示 → 「数据与配置」里多了一行 **浏览记录**：
+「搜索历史 N 条 · 最近阅读 M 本」+「清空」按钮（两边都空时不显示按钮）。
+
+- `clearBrowserHistory()` 一次清空两处并分别落盘（搜索历史走 `saveUserConfig`、
+  最近阅读走 `recents.json`），提示「已清空搜索历史与最近阅读」；
+- 隐私/清理场景不用再跑去搜索框和首页两处分别清。
+
+实测：种子 `SELINE_READ_SEARCH_HISTORY_SEED=三体,活着` + `SELINE_READ_RECENTS_SEED=1` 后，
+手机 390 截图显示「搜索历史 2 条 · 最近阅读 6 本」+「清空」。
+（桌面 1280 上这一行正好在设置页最底部，截图里被窗口下边缘切掉一半 —— 见下方"已知小问题"。）
+
+### 已知小问题（未修，先记录）
+
+桌面设置页滚到最底时，最后一行只露出一半：`settingsScroll` 被外部设为超大值后仍停在同一个
+位置，说明 ScrollView 的最大偏移比内容实际高度小一点。手机端不受影响（底部胶囊留了空间）。
+下一轮可以单独查一下 `pageScrollView` 的 content height 与尾部 padding 的关系。
 
 ## 复制书名 / 复制链接
 

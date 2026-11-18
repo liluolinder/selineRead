@@ -781,3 +781,26 @@ func removeRecentBookOnEmptyStateIsSafe(): Unit {
     state.removeRecentBook(12345)
     @Expect(state.recentBooks.value.size, 0)
 }
+
+/* -------------------------------------------------- 一键清空浏览记录 */
+
+@Test
+func clearBrowserHistoryClearsSearchAndRecents(): Unit {
+    let state = AppState(persist: false)
+    state.searchHistory.value.add("三体")
+    state.searchHistory.value.add("活着")
+    state.seedRecentBooksForTestForUnit()
+    state.clearBrowserHistory()
+    @Expect(state.searchHistory.value.size, 0)
+    @Expect(state.recentBooks.value.size, 0)
+    @Expect(state.toastText.value.isEmpty(), false)
+}
+
+@Test
+func clearBrowserHistoryOnEmptyIsNoOp(): Unit {
+    let state = AppState(persist: false)
+    state.clearBrowserHistory()
+    // 没东西可清：只提示，不写盘、不报错
+    @Expect(state.searchHistory.value.size, 0)
+    @Expect(state.recentBooks.value.size, 0)
+}
