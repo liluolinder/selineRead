@@ -954,6 +954,12 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /** 搜索筛选：排序 / 语言 / 格式（空串 = 不过滤），随 config.json 持久化。 */
+    public let searchOrder = State<String>("")
+    public let searchLanguage = State<String>("")
+    public let searchExtension = State<String>("")
+    /** 搜索结果上方的筛选面板是否展开。 */
+    public let searchFilterOpen = State<Bool>(false)
     /** 搜索历史面板的弹出弹簧（跨帧稳定，和下载菜单同一套用法）。 */
     public let searchHistorySpring = Spring(0.0, stiffness: 260.0, damping: 26.0)
     /** 下载历史是否已经从磁盘载入（每个进程只载一次）。 */
@@ -2176,7 +2182,9 @@ public class AppState {
     /** 回车提交搜索。 */
     public func submitSearch(): Unit {
         let keyword = searchText.value.trimAscii()
-        writeDebugLog("submitSearch: '${keyword}'")
+        // 把筛选一起打日志：验证"配置里的筛选真的传给了接口"只能靠这一行
+        writeDebugLog("submitSearch: '${keyword}' order='${searchOrder.value}' " +
+            "lang='${searchLanguage.value}' ext='${searchExtension.value}'")
         // 启动期客户端还在后台创建：先排队，等客户端就绪再真正搜
         match (this.client) {
             case None =>
@@ -2221,7 +2229,10 @@ public class AppState {
         error.value = ""
         let _ = spawn {=>
             try {
-                let page = SearchApi.search(clientBox.value, keyword, limit: 20)
+                let page = SearchApi.search(clientBox.value, keyword, limit: 20,
+                    languages: searchFilterArray(searchLanguage.value),
+                    extensions: searchFilterArray(searchExtension.value),
+                    order: searchFilterOrder())
                 let cells = cellsFromBooks(page.books, clientBox.value.currentSiteUrl())
                 postToUi({=>
                     // 期间又搜了别的词：这次结果已经过期，直接丢弃
@@ -2273,7 +2284,11 @@ public class AppState {
         searchLoadingMore.value = true
         let _ = spawn {=>
             try {
-                let page = SearchApi.search(clientBox.value, keyword, page: nextPage, limit: 20)
+                // 分页必须沿用首页那组筛选，否则第二页会变成"默认条件"的结果
+                let page = SearchApi.search(clientBox.value, keyword, page: nextPage, limit: 20,
+                    languages: searchFilterArray(searchLanguage.value),
+                    extensions: searchFilterArray(searchExtension.value),
+                    order: searchFilterOrder())
                 let cells = cellsFromBooks(page.books, clientBox.value.currentSiteUrl())
                 postToUi({=>
                     if (generation != searchGeneration) {
@@ -2519,6 +2534,19 @@ public class AppState {
      * 手动把 hasMore 置真 → loadMoreSearch（站点 503 时会失败）→
      * 期望 loadingMore 归位、hasMore 关掉，不会无限重试。
      */
+    /**
+     * 验收用：把界面切到「搜索结果页」（离线，配合 forceFakeSearchForShot）。
+     *
+     * 只造结果不设 `lastKeyword` 的话，`pageFor` 仍然渲染首页 —— 真机上搜索是
+     * 用户点回车后才进搜索态；启动探针触发得太早（客户端没就绪，搜索被排队），
+     * 所以截图探针需要自己把搜索态标记出来。
+     */
+    @When[debug]
+    public func markFakeSearchPageForShot(keyword: String): Unit {
+        searchText.value = keyword
+        lastKeyword.value = keyword
+    }
+
     @When[debug]
     public func runSearchPagingOfflineTest(): Unit {
         let _ = spawn {=>
@@ -3543,7 +3571,6 @@ public class AppState {
             }
         }
         seedSite.value = normalizeSiteUrl(config.network.seedSite)
-        seedDefaultSitesIfNeeded()
         // 搜索历史（去重 + 截断，防止手改过的配置把面板撑爆）
         searchHistory.value = ArrayList<String>()
         for (item in config.search.history) {
@@ -3553,7 +3580,15 @@ public class AppState {
                 searchHistory.value.add(text)
             }
         }
+        // 搜索筛选（手改配置里的非法值由 searchFilterIndex 兜底回退到"不过滤"）
+        searchOrder.value = config.search.order
+        searchLanguage.value = config.search.language
+        searchExtension.value = config.search.extension
         downloadPathInput.value = downloadDir.value
+        // ⚠ 种子站兜底必须放在**所有字段都读进 state 之后**：它会调用
+        // `saveUserConfig()` 写盘，早写会把"还没加载"的搜索历史/筛选当成空值冲掉
+        // （实测：配置里明明有 order/language，第二次启动就丢了）。
+        seedDefaultSitesIfNeeded()
         // 下载历史最后载：它要读 downloadDir 之外的自己的文件
         loadDownloadHistory()
         writeDebugLog("config loaded: dark=${darkMode.value} sites=${customSites.value.size} " +
@@ -3570,6 +3605,9 @@ public class AppState {
         config.network.customSites = customSites.value
         config.network.seedSite = seedSite.value
         config.search.history = searchHistory.value
+        config.search.order = searchOrder.value
+        config.search.language = searchLanguage.value
+        config.search.extension = searchExtension.value
         writeAppConfig(configJsonPath(), config)
     }
     /** 设置页页签切换。 */
@@ -4882,6 +4920,32 @@ public class AppState {
         item
     }
 
+    /** 验收用：直接设置搜索筛选（不触发重搜，截图用）。 */
+    @When[debug]
+    public func seedSearchFiltersForTest(text: String): Unit {
+        let parts = text.split("|")
+        if (parts.size >= 1) {
+            searchOrder.value = parts[0]
+        }
+        if (parts.size >= 2) {
+            searchLanguage.value = parts[1]
+        }
+        if (parts.size >= 3) {
+            searchExtension.value = parts[2]
+        }
+        writeDebugLog("search filters seeded: order=${searchOrder.value} " +
+            "lang=${searchLanguage.value} ext=${searchExtension.value}")
+    }
+
+    /** 验收用：延迟 1.2s 展开筛选面板（等搜索结果先回来）。 */
+    @When[debug]
+    public func openSearchFilterForTest(): Unit {
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            postToUi({=> searchFilterOpen.value = true })
+        }
+    }
+
     /** 验收用：种入 6 本假收藏（不联网），用来看收藏页的「取消收藏」按钮。 */
     @When[debug]
     public func seedFavoritesForTest(): Unit {
@@ -5086,6 +5150,95 @@ public class AppState {
             return
         }
         selineOpenUrl("${currentSite()}/book/${detailId.value}/${detailHash.value}")
+    }
+
+    /* -------------------------------------------------- 搜索筛选 */
+
+    /** 展开/收起筛选面板。 */
+    public func toggleSearchFilter(): Unit {
+        searchFilterOpen.value = !searchFilterOpen.value
+    }
+
+    public func searchOrderIndex(): Int64 {
+        searchFilterIndex(SEARCH_ORDER_VALUES, searchOrder.value)
+    }
+
+    public func searchLanguageIndex(): Int64 {
+        searchFilterIndex(SEARCH_LANGUAGE_VALUES, searchLanguage.value)
+    }
+
+    public func searchExtensionIndex(): Int64 {
+        searchFilterIndex(SEARCH_EXTENSION_VALUES, searchExtension.value)
+    }
+
+    public func setSearchOrder(index: Int64): Unit {
+        searchOrder.value = searchFilterValue(SEARCH_ORDER_VALUES, index)
+        saveUserConfig()
+        resubmitSearch()
+    }
+
+    public func setSearchLanguage(index: Int64): Unit {
+        searchLanguage.value = searchFilterValue(SEARCH_LANGUAGE_VALUES, index)
+        saveUserConfig()
+        resubmitSearch()
+    }
+
+    public func setSearchExtension(index: Int64): Unit {
+        searchExtension.value = searchFilterValue(SEARCH_EXTENSION_VALUES, index)
+        saveUserConfig()
+        resubmitSearch()
+    }
+
+    /** 筛选摘要（"默认排序 · 全部语言 · 全部格式"）。 */
+    public func searchFilterSummary(): String {
+        let orderText = match (searchOrder.value) {
+            case "year" => "最新上传"
+            case "popular" => "最热门"
+            case _ => "默认排序"
+        }
+        let languageText = match (searchLanguage.value) {
+            case "" => "全部语言"
+            case "chinese" => "中文"
+            case "english" => "英语"
+            case "german" => "德语"
+            case "french" => "法语"
+            case _ => searchLanguage.value
+        }
+        let extensionText = match (searchExtension.value) {
+            case "" => "全部格式"
+            case "epub" => "EPUB"
+            case "pdf" => "PDF"
+            case "mobi" => "MOBI"
+            case "azw3" => "AZW3"
+            case _ => searchExtension.value
+        }
+        "${orderText} · ${languageText} · ${extensionText}"
+    }
+
+    /** 筛选变化后按当前关键词重搜（不在搜索态就什么也不做）。 */
+    private func resubmitSearch(): Unit {
+        if (searchText.value.trimAscii().isEmpty() && lastKeyword.value.isEmpty()) {
+            return
+        }
+        submitSearch()
+    }
+
+    /** 单值筛选项 → 接口的数组参数（空串 = 空数组 = 不过滤）。 */
+    private func searchFilterArray(value: String): Array<String> {
+        if (value.isEmpty()) {
+            Array<String>()
+        } else {
+            [value]
+        }
+    }
+
+    /** 排序参数：空串 → None（服务端默认排序）。 */
+    private func searchFilterOrder(): ?String {
+        if (searchOrder.value.isEmpty()) {
+            None
+        } else {
+            Some(searchOrder.value)
+        }
     }
 
     /* -------------------------------------------------- 网络封面 */

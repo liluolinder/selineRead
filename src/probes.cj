@@ -303,6 +303,19 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
         state.startScrollPerfForTest(steps)
     }
+    if ((getVariable("SELINE_READ_FAKE_SEARCH_PAGE") ?? "") == "1") {
+        // 离线截图搜索结果页（筛选条 + 假书卡），不依赖网络
+        state.forceFakeSearchForShot()
+        state.markFakeSearchPageForShot("三体")
+    }
+    // 验收：搜索筛选（种入 + 展开面板；配合 SELINE_READ_SEARCH 看搜索结果页）
+    let searchFilters = getVariable("SELINE_READ_SEARCH_FILTERS") ?? ""
+    if (!searchFilters.isEmpty()) {
+        state.seedSearchFiltersForTest(searchFilters)
+    }
+    if ((getVariable("SELINE_READ_OPEN_SEARCH_FILTER") ?? "") == "1") {
+        state.openSearchFilterForTest()
+    }
     if ((getVariable("SELINE_READ_FAVORITES_SEED") ?? "") == "1") {
         state.seedFavoritesForTest()
     }

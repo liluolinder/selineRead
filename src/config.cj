@@ -40,6 +40,12 @@ public class DownloadSettings {
 public class SearchSettings {
     /** 最近搜索关键词（最近在前，最多 10 条）。 */
     public var history: ArrayList<String> = ArrayList<String>()
+    /** 排序（空串 = 服务端默认，`year` 按出版年，`popular` 按热度）。 */
+    public var order: String = ""
+    /** 语言过滤（空串 = 全部，如 `chinese` / `english`）。 */
+    public var language: String = ""
+    /** 格式过滤（空串 = 全部，如 `epub` / `pdf`）。 */
+    public var extension: String = ""
 }
 
 /** 网络设置（`config.json` → `network`）。 */

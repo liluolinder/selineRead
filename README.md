@@ -57,6 +57,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 评论（papi：书/书单评论、点赞、回复关系，offset 分页） | 完成 |
 | 收藏（eapi `user/book/saved`，登录后分页加载） | 完成 |
 | 搜索历史（点搜索框弹出最近 10 条，可清空） | 完成 |
+| 搜索筛选（排序 / 语言 / 格式，随配置持久化） | 完成 |
 | 收藏页取消收藏（卡片右上角星钮） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
@@ -188,10 +189,28 @@ $env:SELINE_READ_SEARCH_HISTORY_SEED="三体,活着"   # 种入搜索历史（�
 $env:SELINE_READ_OPEN_SEARCH_HISTORY="1"  # 启动后展开搜索历史面板（截图用）
 $env:SELINE_READ_DOWNLOADS_SEED="1"       # 种入 3 条不同状态的下载记录（不写盘）
 $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页的「取消收藏」星钮）
+$env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
+$env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
+$env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_DOWNLOADS_PERSIST="1"    # 把当前已结束的记录落盘（验证持久化写入）
 $env:SELINE_READ_SCROLL_PERF="180"        # 启动 1.2s 后连续滚动 180 步，量滚动期帧时间
 $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载一本书，日志 dlselftest）
 ```
+## 搜索筛选
+
+结果页顶部一行摘要（如「最新上传 · 中文 · EPUB」）+「筛选」按钮，点开后三个分段控件：
+
+| 项 | 取值 | 说明 |
+| --- | --- | --- |
+| 排序 | 默认 / `year` / `popular` | 原样透传给 `SearchApi.search(order:)` |
+| 语言 | 全部 / `chinese` / `english` / `german` / `french` | `languages[]` 数组参数 |
+| 格式 | 全部 / `epub` / `pdf` / `mobi` / `azw3` | `extensions[]` 数组参数 |
+
+- 改任何一项立即用当前关键词重搜；分页（`loadMoreSearch`）沿用同一组筛选，
+  防止第二页变回默认条件；
+- 三项都存 `config.json` 的 `search` 分组，重启后保留；
+- 配置里写了服务端不认识的取值时，控件回退到「不过滤」（`searchFilterIndex` 兜底）。
+
 ## 性能
 
 实测（1280x820，debug 构建，`FRAME` 心跳日志）：

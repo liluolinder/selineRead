@@ -16,6 +16,8 @@ func searchPage(state: AppState): Unit {
     VStack(spacing: vp(0.0)) {
         pageScrollView(scrollState: state.searchScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
+                // 筛选条常驻：加载中也能改条件；改完立刻用当前关键词重搜
+                searchFilterBar(state)
                 if (failedOnEmpty) {
                     VStack(spacing: vp(0.0)) {
                         errorStateCard("搜索失败", state.error.value,
@@ -43,4 +45,37 @@ func searchPage(state: AppState): Unit {
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
         }
     }.fillWidth().fillHeight()
+}
+
+/**
+ * 搜索结果上方的筛选条：排序 / 语言 / 格式。
+ *
+ * 平时只占一行摘要（"默认排序 · 全部语言 · 全部格式"），点「筛选」才展开三个
+ * 分段控件 —— 结果页不要常年被三行控件占掉屏幕。改任何一项都会用当前关键词
+ * 立即重搜（`setSearchXxx` 里调 `submitSearch`）。
+ */
+func searchFilterBar(state: AppState): Unit {
+    let theme = selineTheme()
+    VStack(spacing: vp(SELINE_SPACE_SM)) {
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            SelineButton(if (state.searchFilterOpen.value) { "收起筛选" } else { "筛选" },
+                {=> state.toggleSearchFilter()}, glyph: "tune",
+                kind: SelineButtonKind.Ghost, compact: true)
+            Label(state.searchFilterSummary()).fontSize(theme.fontCaption).muted()
+            Spacer()
+        }.hug().fillWidth()
+        if (state.searchFilterOpen.value) {
+            SelineSegmented(["默认排序", "最新上传", "最热门"], state.searchOrderIndex(),
+                {index => state.setSearchOrder(index)}, stretch: true, minSegment: 64.0)
+                .fillWidth()
+            SelineSegmented(["全部语言", "中文", "英语", "德语", "法语"],
+                state.searchLanguageIndex(),
+                {index => state.setSearchLanguage(index)}, stretch: true, minSegment: 56.0)
+                .fillWidth()
+            SelineSegmented(["全部格式", "EPUB", "PDF", "MOBI", "AZW3"],
+                state.searchExtensionIndex(),
+                {index => state.setSearchExtension(index)}, stretch: true, minSegment: 56.0)
+                .fillWidth()
+        }
+    }.hug().fillWidth()
 }

@@ -124,3 +124,24 @@ func coverRetryGivesUpAtLimit(): Unit {
     @Expect(coverRetryGaveUp(2), false)
     @Expect(coverRetryGaveUp(3), true)
 }
+
+/* -------------------------------------------------- 搜索筛选下标换算 */
+
+@Test
+func searchFilterIndexRoundTrip(): Unit {
+    @Expect(searchFilterIndex(SEARCH_ORDER_VALUES, ""), 0)
+    @Expect(searchFilterIndex(SEARCH_ORDER_VALUES, "year"), 1)
+    @Expect(searchFilterIndex(SEARCH_ORDER_VALUES, "popular"), 2)
+    @Expect(searchFilterIndex(SEARCH_LANGUAGE_VALUES, "chinese"), 1)
+    @Expect(searchFilterIndex(SEARCH_EXTENSION_VALUES, "pdf"), 2)
+}
+
+@Test
+func searchFilterUnknownFallsBackToAll(): Unit {
+    // 手改配置写了服务端不认识的排序：控件回到「默认」，不会空选
+    @Expect(searchFilterIndex(SEARCH_ORDER_VALUES, "bogus"), 0)
+    // 越界下标回退空串（不过滤）
+    @Expect(searchFilterValue(SEARCH_ORDER_VALUES, 99), "")
+    @Expect(searchFilterValue(SEARCH_ORDER_VALUES, -1), "")
+    @Expect(searchFilterValue(SEARCH_LANGUAGE_VALUES, 1), "chinese")
+}
