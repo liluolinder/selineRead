@@ -54,6 +54,12 @@ func validTabIndex(value: Int64): Int64 {
 public class DownloadSettings {
     /** 下载目录绝对路径；空串表示用默认目录。 */
     public var dir: String = ""
+    /**
+     * 每个站点同时进行的下载数（1..16）；0 = 用库默认值（16）。
+     *
+     * 站点慢/被限流时调小能明显减少超时，正常情况保持默认即可。
+     */
+    public var concurrency: Int64 = 0
 }
 
 /** 搜索设置（`config.json` → `search`）。 */

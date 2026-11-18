@@ -594,6 +594,14 @@ func downloadSettings(state: AppState): Unit {
             Spacer()
         }.hug().fillWidth()
     }
+    settingsSection("download", "下载并发", hint: "每站点同时下载几个") {
+        settingsRow("同时下载数",
+            detail: "站点慢/被限流时调小能减少超时；调大立即生效，调小下次启动生效") {
+            SelineButton("${state.downloadConcurrencyLabel()}（点一下换档）",
+                {=> state.cycleDownloadConcurrency()}, glyph: "list",
+                kind: SelineButtonKind.Ghost, compact: true)
+        }
+    }
     settingsSection("grid", "封面缓存", hint: "可随时清理") {
         // 手机放不下一行"统计 + 两个按钮"（实测 390 宽会把第二个按钮挤出卡片），
         // 所以手机改成两行：统计一行、按钮一行。

@@ -832,3 +832,34 @@ func connectionSummaryForHealthyAndRedirect(): Unit {
     @Expect(connectionTestSummary(probeOf(403, ""), "https://a.example").indexOf("状态异常")
         .isSome(), true)
 }
+
+/* -------------------------------------------------- 下载并发档位 */
+
+@Test
+func downloadConcurrencyCyclesThroughSteps(): Unit {
+    let state = AppState(persist: false)
+    // 未设置时按库默认 16 显示，且循环从 2 开始
+    @Expect(state.downloadConcurrencyLabel(), "默认（16）")
+    state.cycleDownloadConcurrency()
+    @Expect(state.downloadConcurrency.value, 2)
+    @Expect(state.downloadConcurrencyLabel(), "2 个")
+    state.cycleDownloadConcurrency()
+    @Expect(state.downloadConcurrency.value, 4)
+    state.cycleDownloadConcurrency()
+    @Expect(state.downloadConcurrency.value, 8)
+    state.cycleDownloadConcurrency()
+    @Expect(state.downloadConcurrency.value, 16)
+    // 到顶再循环回 2
+    state.cycleDownloadConcurrency()
+    @Expect(state.downloadConcurrency.value, 2)
+}
+
+@Test
+func setDownloadConcurrencyClampsToRange(): Unit {
+    let state = AppState(persist: false)
+    state.setDownloadConcurrency(0)
+    @Expect(state.downloadConcurrency.value, 1)
+    state.setDownloadConcurrency(99)
+    @Expect(state.downloadConcurrency.value, 16)
+    @Expect(state.downloadConcurrencyIndex(), 3)
+}

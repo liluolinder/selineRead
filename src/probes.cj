@@ -332,6 +332,15 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    let concurrencyEnv = getVariable("SELINE_READ_DOWNLOAD_CONCURRENCY") ?? ""
+    if (!concurrencyEnv.isEmpty()) {
+        // 验收：设置并发档位（会写 config.json，也会调库的 setMaxConnectionsPerHost）
+        let wanted = Int64.parse(concurrencyEnv)
+        let _ = spawn {=>
+            sleep(900 * Duration.millisecond)
+            app.postToUi({=> state.setDownloadConcurrency(wanted) })
+        }
+    }
     if ((getVariable("SELINE_READ_TEST_CONNECTION") ?? "") == "1") {
         // 验收：启动后自动跑一次连接测试（结果写在设置页 + 日志）
         let _ = spawn {=>

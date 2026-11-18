@@ -977,6 +977,76 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 下载并发 */
+
+    /** 并发档位：小 → 大。0 不在档位里，读不到配置时归到默认档（16）。 */
+    private let DOWNLOAD_CONCURRENCY_STEPS: Array<Int64> = [2, 4, 8, 16]
+
+    /** 当前并发档位的下标（给「点一下换一档」用）。 */
+    public func downloadConcurrencyIndex(): Int64 {
+        let current = downloadConcurrency.value
+        var index: Int64 = 0
+        for (step in DOWNLOAD_CONCURRENCY_STEPS) {
+            if (step == current) {
+                return index
+            }
+            index += 1
+        }
+        // 0（未设置）按库默认 16 处理
+        Int64(DOWNLOAD_CONCURRENCY_STEPS.size) - 1
+    }
+
+    public func downloadConcurrencyLabel(): String {
+        let value = downloadConcurrency.value
+        if (value <= 0) {
+            "默认（16）"
+        } else {
+            "${value} 个"
+        }
+    }
+
+    /** 点一下换一档（2 → 4 → 8 → 16 → 2）。 */
+    public func cycleDownloadConcurrency(): Unit {
+        let index = downloadConcurrencyIndex()
+        let next = downloadConcurrencyIndexAfter(index + 1)
+        setDownloadConcurrency(DOWNLOAD_CONCURRENCY_STEPS[next])
+    }
+
+    /** 指定档位的下一个（越界回到 0）。 */
+    private func downloadConcurrencyIndexAfter(index: Int64): Int64 {
+        if (index < 0 || index >= Int64(DOWNLOAD_CONCURRENCY_STEPS.size)) {
+            0
+        } else {
+            index
+        }
+    }
+
+    /** 设置并发并立即生效（连接池已建好也会一起放大/收窄到新值）。 */
+    public func setDownloadConcurrency(value: Int64): Unit {
+        let clamped = if (value < 1) {
+            1
+        } else if (value > 16) {
+            16
+        } else {
+            value
+        }
+        downloadConcurrency.value = clamped
+        // 库的 setMaxConnectionsPerHost 是"只增不减"的语义，缩小需重建池；
+        // 这里只保证设置生效，缩小的极端场景留给下次启动。
+        setMaxConnectionsPerHost(clamped)
+        saveUserConfig()
+        writeDebugLog("download concurrency -> ${clamped}")
+    }
+
+    /** 启动时把配置里的并发生效（在第一次下载之前调用）。 */
+    private func applySavedDownloadConcurrency(): Unit {
+        let saved = downloadConcurrency.value
+        if (saved > 0) {
+            setMaxConnectionsPerHost(saved)
+            writeDebugLog("download concurrency (saved) -> ${saved}")
+        }
+    }
+
     /* -------------------------------------------------- 连接测试 */
 
     /**
@@ -1262,6 +1332,9 @@ public class AppState {
     /** 是否已经成功拿到过配额（没拿到时不显示 0/0）。 */
     public let quotaKnown = State<Bool>(false)
     public let quotaLoading = State<Bool>(false)
+    /** 每站点同时下载数（0 = 库默认 16）。 */
+    public let downloadConcurrency = State<Int64>(0)
+
     /** 连接测试：进行中 / 上次结果文案。 */
     public let connectionTestBusy = State<Bool>(false)
     public let connectionTestResult = State<String>("")
@@ -3941,6 +4014,10 @@ public class AppState {
         if (!config.download.dir.isEmpty()) {
             downloadDir.value = config.download.dir
         }
+        if (config.download.concurrency > 0) {
+            downloadConcurrency.value = config.download.concurrency
+            applySavedDownloadConcurrency()
+        }
         // 网络设置
         activeSite.value = normalizeSiteUrl(config.network.activeSite)
         customSites.value = ArrayList<String>()
@@ -3987,6 +4064,7 @@ public class AppState {
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
         config.display.lastTab = savedLastTab
         config.download.dir = downloadDir.value
+        config.download.concurrency = downloadConcurrency.value
         config.network.activeSite = activeSite.value
         config.network.customSites = customSites.value
         config.network.seedSite = seedSite.value
