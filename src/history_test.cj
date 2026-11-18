@@ -176,3 +176,53 @@ func escapeExitsSearchMode(): Unit {
     @Expect(state.handleEscapeShortcut(), true)
     @Expect(state.lastKeyword.value, "")
 }
+
+/* -------------------------------------------------- 下载排序 / 筛选 */
+
+private func mkDownloadItem(title: String, status: String): DownloadItem {
+    let item = DownloadItem("t-${title}", title, cover: "", bookId: 1, hash: "h")
+    item.status = status
+    item
+}
+
+@Test
+func downloadViewNewestFirst(): Unit {
+    // 列表是插入顺序（旧 → 新）：默认排序要"最近添加"在最前
+    let items = ArrayList<DownloadItem>()
+    items.add(mkDownloadItem("旧", DL_COMPLETED))
+    items.add(mkDownloadItem("中", DL_COMPLETED))
+    items.add(mkDownloadItem("新", DL_COMPLETED))
+    let view = downloadViewItems(items, 0, 0)
+    @Expect(view.size, 3)
+    @Expect(view[0].title, "新")
+    @Expect(view[2].title, "旧")
+}
+
+@Test
+func downloadViewFiltersActiveOnly(): Unit {
+    let items = ArrayList<DownloadItem>()
+    items.add(mkDownloadItem("跑着的", DL_RUNNING))
+    items.add(mkDownloadItem("完成的", DL_COMPLETED))
+    items.add(mkDownloadItem("排队的", DL_PENDING))
+    let active = downloadViewItems(items, 0, 1)
+    @Expect(active.size, 2)
+    let finished = downloadViewItems(items, 0, 2)
+    @Expect(finished.size, 1)
+    @Expect(finished[0].title, "完成的")
+}
+
+@Test
+func downloadViewSortsByStatusThenName(): Unit {
+    let items = ArrayList<DownloadItem>()
+    items.add(mkDownloadItem("b-failed", DL_FAILED))
+    items.add(mkDownloadItem("a-running", DL_RUNNING))
+    items.add(mkDownloadItem("c-done", DL_COMPLETED))
+    let byStatus = downloadViewItems(items, 1, 0)
+    @Expect(byStatus[0].title, "a-running")
+    @Expect(byStatus[1].title, "c-done")
+    @Expect(byStatus[2].title, "b-failed")
+    let byName = downloadViewItems(items, 2, 0)
+    @Expect(byName[0].title, "a-running")
+    @Expect(byName[1].title, "b-failed")
+    @Expect(byName[2].title, "c-done")
+}

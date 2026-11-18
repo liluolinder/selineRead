@@ -954,6 +954,10 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /** 下载页排序模式（0 最近添加 / 1 按状态 / 2 按名称，仅界面态不持久化）。 */
+    public let downloadSort = State<Int64>(0)
+    /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
+    public let downloadFilter = State<Int64>(0)
     /** 搜索筛选：排序 / 语言 / 格式（空串 = 不过滤），随 config.json 持久化。 */
     public let searchOrder = State<String>("")
     public let searchLanguage = State<String>("")
@@ -5239,6 +5243,34 @@ public class AppState {
         } else {
             Some(searchOrder.value)
         }
+    }
+
+    /* -------------------------------------------------- 下载页排序/筛选 */
+
+    /** 切换下载排序：最近添加 → 按状态 → 按名称。 */
+    public func cycleDownloadSort(): Unit {
+        downloadSort.value = (downloadSort.value + 1) % Int64(DOWNLOAD_SORT_LABELS.size)
+    }
+
+    /** 当前排序名称（按钮文案）。 */
+    public func downloadSortLabel(): String {
+        let index = downloadSort.value
+        if (index >= 0 && index < Int64(DOWNLOAD_SORT_LABELS.size)) {
+            DOWNLOAD_SORT_LABELS[index]
+        } else {
+            DOWNLOAD_SORT_LABELS[0]
+        }
+    }
+
+    public func setDownloadFilter(index: Int64): Unit {
+        if (index >= 0 && index < Int64(DOWNLOAD_FILTER_LABELS.size)) {
+            downloadFilter.value = index
+        }
+    }
+
+    /** 下载页展示列表：按当前排序 + 筛选生成快照。 */
+    public func visibleDownloads(): ArrayList<DownloadItem> {
+        downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
     }
 
     /* -------------------------------------------------- 全局快捷键 */

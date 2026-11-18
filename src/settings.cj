@@ -654,8 +654,13 @@ func downloadsPage(state: AppState): Unit {
             pageScrollView(scrollState: state.downloadsScroll) {
                 VStack(spacing: vp(SELINE_SPACE_SM)) {
                     downloadToolbar(state)
-                    for (item in state.downloadItems.value) {
-                        downloadRow(state, item)
+                    let visible = state.visibleDownloads()
+                    if (visible.isEmpty()) {
+                        emptyBlock("tune", "没有符合筛选的下载", "把筛选切回「全部」看看")
+                    } else {
+                        for (item in visible) {
+                            downloadRow(state, item)
+                        }
                     }
                 }.padding(PAGE_PAD, 12.0, PAGE_PAD, 96.0)
             }.fillWidth().fillHeight()
@@ -675,16 +680,24 @@ func downloadFolderFab(state: AppState): Unit {
     SelineFab("folder-open", {=> selineOpenFolder(state.downloadDir.value)})
 }
 
-/** 下载页顶部小工具条：任务数 + 「清空已结束」。 */
+/** 下载页顶部小工具条：任务数 + 排序 + 状态筛选 + 「清空已结束」。 */
 func downloadToolbar(state: AppState): Unit {
     let theme = selineTheme()
-    HStack(spacing: vp(SELINE_SPACE_SM)) {
-        Label("${state.downloadItems.value.size} 个任务").fontSize(theme.fontCaption).muted()
-        Spacer()
-        if (state.hasFinishedDownloads()) {
-            SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
-                glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
-        }
+    VStack(spacing: vp(SELINE_SPACE_SM)) {
+        HStack(spacing: vp(SELINE_SPACE_SM)) {
+            Label("${state.downloadItems.value.size} 个任务").fontSize(theme.fontCaption).muted()
+            Spacer()
+            // 排序做成"点一下换一种"：三个模式不值得占一行分段控件
+            SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
+                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+            if (state.hasFinishedDownloads()) {
+                SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                    glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+            }
+        }.hug().fillWidth()
+        SelineSegmented(DOWNLOAD_FILTER_LABELS, state.downloadFilter.value,
+            {index => state.setDownloadFilter(index)}, stretch: true, minSegment: 72.0)
+            .fillWidth()
     }.hug().fillWidth().padding(2.0, 0.0, 2.0, 0.0)
 }
 
