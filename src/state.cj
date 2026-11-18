@@ -984,6 +984,17 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /**
+     * 会被写入的用户数据文件清单（诊断 / 测试用）。
+     *
+     * 「unit 测试不许写用户数据」这条规矩需要一个可检查的边界：测试拿这份清单在前后各算一次
+     * 内容哈希，就能发现某个写盘函数漏了 `persist: false` 守卫（第 46 轮 accounts.json 被覆盖
+     * 就是这么发现的）。
+     */
+    public func userDataFiles(): Array<String> {
+        [configFilePath(), accountsJsonPath(), downloadsJsonPath(), recentsJsonPath()]
+    }
+
     /* -------------------------------------------------- 账号备注 */
 
     /** 打开某账号的备注编辑框（预填已有备注）。 */

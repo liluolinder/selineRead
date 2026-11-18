@@ -1134,3 +1134,53 @@ func accountNoteDialogOnUnknownAccountIsSafe(): Unit {
     state.saveAccountNote()
     @Expect(state.accountNoteOpen.value, false)
 }
+
+/* -------------------------------------------------- 数据安全：persist=false 不写盘 */
+
+/** 文件内容哈希（不存在算空）。 */
+private func fileFingerprint(path: String): String {
+    if (!exists(Path(path))) {
+        return "<missing>"
+    }
+    try {
+        String.fromUtf8(File.readFrom(Path(path)))
+    } catch (_: Exception) {
+        "<unreadable>"
+    }
+}
+
+@Test
+func persistenceDisabledNeverWritesUserData(): Unit {
+    let state = AppState(persist: false)
+    let files = state.userDataFiles()
+    let before = ArrayList<String>()
+    for (path in files) {
+        before.add(fileFingerprint(path))
+    }
+    // 把所有"会落盘"的公开入口都跑一遍：任何一处漏了守卫，下面的指纹比对就会失败
+    state.saveUserConfig()
+    state.saveAccounts()
+    state.resetWindowGeometry()
+    state.setDownloadConcurrency(4)
+    state.toggleShowRecents()
+    state.toggleShowRecents()
+    state.setFavoritesFilter("三体")
+    state.clearFavoritesFilter()
+    state.searchHistory.value.add("活着")
+    state.clearBrowserHistory()
+    state.clearSearchHistory()
+    state.seedRecentBooksForTestForUnit()
+    state.removeRecentBook(7000)
+    state.clearRecentBooks()
+    state.accounts.value = ArrayList<AccountEntry>()
+    state.accounts.value.add(AccountEntry("t@t", "T", "1", "k", "zh", true))
+    state.openAccountNoteDialog("1")
+    state.accountNoteText.value = "测试备注"
+    state.saveAccountNote()
+    // 逐文件比对：读失败/不存在都当同一种指纹，只要"内容没变"就通过
+    var index: Int64 = 0
+    for (path in files) {
+        @Expect(fileFingerprint(path), before[index])
+        index += 1
+    }
+}

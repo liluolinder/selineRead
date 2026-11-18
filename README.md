@@ -337,6 +337,22 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
 
+## 数据安全：单测不许写用户数据
+
+第 46 轮账号备注的单测把用户真实 `accounts.json` 覆盖成了假账号（对比 SHA256 才发现）。
+这轮把它变成**可自动检查的边界**：
+
+- `AppState.userDataFiles()` 返回会被写的四个文件（config / accounts / downloads / recents）；
+- 单测 `persistenceDisabledNeverWritesUserData`：拿这四份内容做指纹 → 用 `AppState(persist: false)`
+  把**所有"会落盘"的公开入口**跑一遍（保存配置/账号、重置窗口、改并发、切最近阅读、筛选收藏、
+  清浏览记录、删最近阅读、写账号备注…）→ 再比对指纹，任何一处漏守卫都会失败；
+- **测试有效性自证**：临时拆掉 `saveAccounts()` 的守卫再跑，该用例确实 FAILED
+  （`negative test exit=1 / [ FAILED ] CASE: persistenceDisabledNeverWritesUserData`），
+  恢复后 75/75 全绿、四个文件 SHA256 与跑前一致。
+
+现有守卫清单：`saveUserConfig` / `saveAccounts` / `persistDownloadHistory` / `persistRecents` /
+`resetWindowGeometry` 都尊重 `persist: false`；`saveWindowGeometry`（退出时写）只在真实退出路径调用。
+
 ## 账号备注
 
 邮箱和 uid 都认不出人：多账号时最缺的是「这个是干嘛的」。
