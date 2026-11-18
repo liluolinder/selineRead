@@ -977,6 +977,16 @@ public class AppState {
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
     public let searchHistoryOpen = State<Bool>(false)
+    /* -------------------------------------------------- 书籍右键菜单 */
+    /** 卡片右键菜单是否展开 / 正在收起（动画）。 */
+    public let bookMenuOpen = State<Bool>(false)
+    public let bookMenuClosing = State<Bool>(false)
+    public let bookMenuSpring = Spring(0.0, stiffness: 300.0, damping: 28.0)
+    /** 右键选中的书（菜单项的动作对象）。 */
+    private var bookMenuCell: ?BookCell = None
+    private var bookMenuAnchorX: Float32 = 0.0
+    private var bookMenuAnchorY: Float32 = 0.0
+
     /** 快捷键帮助面板是否展开（Ctrl+K）。 */
     public let shortcutHelpOpen = State<Bool>(false)
     /** 上次停留的一级页签（启动时恢复；0 = 还没有记录）。 */
@@ -5172,6 +5182,16 @@ public class AppState {
         writeDebugLog("deletable download seeded: ${path}")
     }
 
+    /** 验收用：给假搜索结果里的第 index 本书弹出右键菜单（截图/测试用）。 */
+    @When[debug]
+    public func openBookMenuForTest(index: Int64, x: Float32, y: Float32): Unit {
+        if (index < 0 || index >= Int64(results.value.size)) {
+            writeDebugLog("book menu test: index ${index} out of range")
+            return
+        }
+        openBookMenu(results.value[index], x, y)
+    }
+
     /** 验收用：直接进入「站点连接失败」状态（截图/测试用，不等 20 秒看门狗）。 */
     @When[debug]
     public func markClientStalledForTest(): Unit {
@@ -5540,6 +5560,148 @@ public class AppState {
         downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
     }
 
+    /* -------------------------------------------------- 书籍右键菜单 */
+
+    /** 右键一张书卡：在鼠标位置弹出「打开详情 / 在网页打开 / 收藏」。 */
+    public func openBookMenu(cell: BookCell, x: Float32, y: Float32): Unit {
+        // 同时只留一个菜单，避免叠在一起
+        downloadMenuOpen.value = false
+        downloadMenuClosing.value = false
+        searchHistoryOpen.value = false
+        bookMenuCell = Some(cell)
+        bookMenuAnchorX = x
+        bookMenuAnchorY = y
+        bookMenuOpen.value = true
+        bookMenuClosing.value = false
+        writeDebugLog("book menu: id=${cell.id} at (${x}, ${y})")
+    }
+
+    public func closeBookMenu(): Unit {
+        if (!bookMenuOpen.value) {
+            return
+        }
+        bookMenuOpen.value = false
+        bookMenuClosing.value = false
+        bookMenuCell = None
+    }
+
+    /** 菜单锚点（逻辑像素，直接来自鼠标事件）。 */
+    public func bookMenuAnchor(): (Float32, Float32) {
+        (bookMenuAnchorX, bookMenuAnchorY)
+    }
+
+    /** 这本书是否已收藏（决定菜单显示「收藏」还是「取消收藏」）。 */
+    public func isBookSaved(cell: BookCell): Bool {
+        if (cell.id <= 0) {
+            return false
+        }
+        for (fav in favorites.value) {
+            if (fav.id == cell.id) {
+                return true
+            }
+        }
+        // 列表接口自带 saved 标记时也认（详情页返回的 BookInfo）
+        match (cell.info) {
+            case Some(info) => info.saved()
+            case None => false
+        }
+    }
+
+    public func bookMenuItems(): Array<SelineMenuItem> {
+        let items = ArrayList<SelineMenuItem>()
+        let cell = match (bookMenuCell) {
+            case Some(value) => value
+            case None => return items.toArray()
+        }
+        items.add(SelineMenuItem("打开详情", {=> openBook(cell)}, glyph: "doc"))
+        items.add(SelineMenuItem("在网页打开", {=> openWebPageFor(cell)}, glyph: "globe"))
+        if (isBookSaved(cell)) {
+            items.add(SelineMenuItem("取消收藏", {=> toggleFavoriteFor(cell)}, glyph: "star"))
+        } else {
+            items.add(SelineMenuItem("收藏", {=> toggleFavoriteFor(cell)}, glyph: "star-o"))
+        }
+        items.toArray()
+    }
+
+    /**
+     * 收藏 / 取消收藏某本书（不打开详情）。
+     *
+     * 成功后就地更新收藏列表并重建排序/筛选快照，收藏页立刻能看到变化。
+     */
+    public func toggleFavoriteFor(cell: BookCell): Unit {
+        if (!loggedIn.value) {
+            showToastNow("收藏需要先登录：请到「账号」页登录", kind: ToastKind.Info)
+            return
+        }
+        if (favoriteBusy.value) {
+            return
+        }
+        let clientBox = match (this.client) {
+            case Some(value) => value
+            case None =>
+                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                return
+        }
+        let saving = !isBookSaved(cell)
+        favoriteBusy.value = true
+        let _ = spawn {=>
+            try {
+                if (saving) {
+                    BookApi.save(clientBox.value, cell.id)
+                } else {
+                    BookApi.unsave(clientBox.value, cell.id)
+                }
+                postToUi({=>
+                    favoriteBusy.value = false
+                    let updated = ArrayList<BookCell>()
+                    if (saving) {
+                        // 刚收藏的放最前（收藏接口就是"最近在前"）
+                        updated.add(cell)
+                    }
+                    for (fav in favorites.value) {
+                        if (fav.id != cell.id) {
+                            updated.add(fav)
+                        }
+                    }
+                    favorites.value = updated
+                    rebuildFavoritesSorted()
+                    if (saving) {
+                        showToastNow("已收藏：${cell.title}", kind: ToastKind.Success)
+                    } else {
+                        showToastNow("已取消收藏", kind: ToastKind.Info)
+                    }
+                    writeDebugLog("book favorite -> saved=${saving} id=${cell.id}")
+                })
+            } catch (failure: ZlibError) {
+                postToUi({=>
+                    favoriteBusy.value = false
+                    showToastNow(
+                        (if (saving) { "收藏失败：" } else { "取消收藏失败：" }) +
+                        friendlyErrorMessage(failure), kind: ToastKind.Error)
+                })
+            } catch (failure: Exception) {
+                postToUi({=>
+                    favoriteBusy.value = false
+                    showToastNow((if (saving) { "收藏失败：" } else { "取消收藏失败：" }) +
+                        failure.message, kind: ToastKind.Error)
+                })
+            }
+        }
+    }
+
+    /** 在浏览器打开某本书的网页版（不依赖详情页状态，卡片右键菜单用）。 */
+    public func openWebPageFor(cell: BookCell): Unit {
+        if (cell.id <= 0 || cell.hash.isEmpty()) {
+            showToastNow("正在获取中，请稍后")
+            return
+        }
+        if (this.client.isNone()) {
+            showToastNow("客户端未就绪", kind: ToastKind.Error)
+            return
+        }
+        selineOpenUrl("${currentSite()}/book/${cell.id}/${cell.hash}")
+    }
+
     /* -------------------------------------------------- 搜索筛选辅助 */
 
     /** 是否有生效中的搜索筛选（排序/语言/格式任一非空）。 */
@@ -5784,6 +5946,10 @@ public class AppState {
         }
         if (searchHistoryOpen.value) {
             searchHistoryOpen.value = false
+            return true
+        }
+        if (bookMenuOpen.value || bookMenuClosing.value) {
+            closeBookMenu()
             return true
         }
         if (downloadMenuOpen.value) {

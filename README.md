@@ -62,6 +62,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 收藏页排序（最近收藏 / 按书名 / 按作者，本地排序） | 完成 |
 | 收藏页本地筛选（书名/作者关键词，不重新请求） | 完成 |
 | 搜索 0 结果时识别"被筛选筛掉"并给一键清除 | 完成 |
+| 书卡右键菜单（打开详情 / 在网页打开 / 收藏，无需先点开） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
@@ -215,6 +216,7 @@ $env:SELINE_READ_ASK_DELETE="1"           # 启动 1.2s 后弹出「删除下载
 $env:SELINE_READ_RECENTS_SEED="1"         # 种入 6 条假「最近阅读」（不写盘，截图用）
 $env:SELINE_READ_RECENT_OPEN="1"          # 1.5s 后模拟打开一本书（走生产路径写 recents.json）
 $env:SELINE_READ_SHORTCUT_HELP="1"        # 1.2s 后打开「键盘快捷键」面板（截图用）
+$env:SELINE_READ_BOOK_MENU="1"            # 假搜索结果 + 在卡片上弹出右键菜单（截图用）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -301,6 +303,19 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
   越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
 - 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
   `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+
+## 书卡右键菜单
+
+- 首页 / 搜索 / 收藏的书籍卡片**右键**弹出菜单：**打开详情 / 在网页打开 / 收藏（或取消收藏）**；
+- 菜单出现在鼠标位置（`SelineContextMenuOverlay` 会夹进视口，手机上不会一半在窗外）；
+  同时只保留一个浮层（打开右键菜单会收起下载菜单/搜索历史）；
+- 「收藏」就地调 `BookApi.save/unsave`，成功后立刻更新收藏列表与排序/筛选快照，
+  不用打开详情页；未登录时只提示去登录；
+- 「在网页打开」直接拼 `${currentSite()}/book/{id}/{hash}`，不依赖详情页状态；
+- Esc 优先关它（在下载菜单之前）。
+
+实测（断网 + `SELINE_READ_BOOK_MENU=1`）：桌面 1280 菜单在鼠标处展开；手机 390 自动
+收回视口内（截图确认）。
 
 ## 搜索 0 结果的空态
 

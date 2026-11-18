@@ -191,6 +191,13 @@ func appShell(state: AppState): Unit {
             pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
             pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
     }
+    // 书籍卡片右键菜单（在鼠标位置弹出）
+    if (state.bookMenuOpen.value || state.bookMenuClosing.value) {
+        let (anchorX, anchorY) = state.bookMenuAnchor()
+        SelineContextMenuOverlay(state.bookMenuItems(), anchorX, anchorY,
+            {=> state.closeBookMenu()}, width: 210.0,
+            closing: state.bookMenuClosing.value, spring: state.bookMenuSpring)
+    }
     // 快捷键帮助（Ctrl+K 或设置页按钮）
     if (state.shortcutHelpOpen.value) {
         shortcutHelpPanel(state)

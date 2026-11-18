@@ -206,6 +206,15 @@ class BookCard <: Widget {
                 } else {
                     false
                 }
+            // 右键：弹「打开详情 / 在网页打开 / 收藏」菜单（卡片不用先点开）
+            case UiEvent.MouseDown(MouseButton.Right, x, y) =>
+                if (frame.contains(x, y)) {
+                    state.openBookMenu(cell, x, y)
+                    true
+                } else {
+                    false
+                }
+            case UiEvent.MouseUp(MouseButton.Right, _, _) => true
             case _ => false
         }
     }

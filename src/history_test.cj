@@ -662,3 +662,36 @@ func clearSearchFiltersIsNoOpWhenAlreadyClear(): Unit {
     state.clearSearchFilters()
     @Expect(state.hasActiveSearchFilters(), false)
 }
+
+/* -------------------------------------------------- 书籍右键菜单 */
+
+@Test
+func bookMenuShowsFavoriteState(): Unit {
+    let state = AppState(persist: false)
+    let cell = BookCell(42, "hash42", "三体", "刘慈欣", "", "")
+    // 没收藏：菜单 3 项，第 3 项是「收藏」
+    state.openBookMenu(cell, 100.0, 120.0)
+    @Expect(state.bookMenuOpen.value, true)
+    let items = state.bookMenuItems()
+    @Expect(items.size, 3)
+    @Expect(items[0].label, "打开详情")
+    @Expect(items[1].label, "在网页打开")
+    @Expect(items[2].label, "收藏")
+    // 已收藏：文案变成「取消收藏」
+    // isBookSaved 直接查收藏列表，不依赖排序快照（测试构建里 @When[debug] 方法不可见）
+    state.favorites.value.add(BookCell(42, "hash42", "三体", "刘慈欣", "", ""))
+    @Expect(state.isBookSaved(cell), true)
+    @Expect(state.bookMenuItems()[2].label, "取消收藏")
+    state.closeBookMenu()
+    @Expect(state.bookMenuOpen.value, false)
+    @Expect(state.bookMenuItems().size, 0)
+}
+
+@Test
+func bookMenuRequiresLoginForFavorite(): Unit {
+    let state = AppState(persist: false)
+    // 未登录点收藏：只提示，不崩、不进 busy
+    state.toggleFavoriteFor(BookCell(7, "h", "书", "作者", "", ""))
+    @Expect(state.toastText.value.isEmpty(), false)
+    @Expect(state.favoriteBusy.value, false)
+}

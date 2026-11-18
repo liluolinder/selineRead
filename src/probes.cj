@@ -323,6 +323,16 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    let bookMenuProbe = getVariable("SELINE_READ_BOOK_MENU") ?? ""
+    if (bookMenuProbe == "1") {
+        // 用假搜索结果摆出卡片，再在卡片上弹右键菜单（断网可跑）
+        state.forceFakeSearchForShot()
+        state.markFakeSearchPageForShot("三体")
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=> state.openBookMenuForTest(0, 560.0, 300.0) })
+        }
+    }
     let fakeSearchMode = getVariable("SELINE_READ_FAKE_SEARCH_PAGE") ?? ""
     if (fakeSearchMode == "1") {
         // 离线截图搜索结果页（筛选条 + 假书卡），不依赖网络
