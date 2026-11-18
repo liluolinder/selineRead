@@ -968,6 +968,8 @@ public class AppState {
     public let downloadSort = State<Int64>(0)
     /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
     public let downloadFilter = State<Int64>(0)
+    /** 待确认删除的下载记录 taskId（空串 = 没弹确认框）。 */
+    public let pendingDeleteTaskId = State<String>("")
     /** 搜索筛选：排序 / 语言 / 格式（空串 = 不过滤），随 config.json 持久化。 */
     public let searchOrder = State<String>("")
     public let searchLanguage = State<String>("")
@@ -5047,6 +5049,34 @@ public class AppState {
         item
     }
 
+    /** 验收用：种入一条记录，并在下载目录里真的建一个同名空文件（测删除流程）。 */
+    @When[debug]
+    public func seedDeletableDownloadForTest(): Unit {
+        try {
+            Directory.create(Path(downloadDir.value), recursive: true)
+        } catch (_: Exception) {
+            ()
+        }
+        let name = "seline-delete-test.epub"
+        let path = Path(downloadDir.value).join(name).toString()
+        try {
+            File.writeTo(Path(path), Array<Byte>())
+        } catch (_: Exception) {
+            ()
+        }
+        let item = DownloadItem("9999-1", "待删除测试书", cover: "", bookId: 9999, hash: "h")
+        item.status = DL_COMPLETED
+        item.fileName = name
+        item.savePath = path
+        item.totalBytes = 1024
+        item.downloadedBytes = 1024
+        let seeded = ArrayList<DownloadItem>()
+        seeded.add(item)
+        downloadItems.value = seeded
+        downloadsTick.value += 1
+        writeDebugLog("deletable download seeded: ${path}")
+    }
+
     /** 验收用：直接进入「站点连接失败」状态（截图/测试用，不等 20 秒看门狗）。 */
     @When[debug]
     public func markClientStalledForTest(): Unit {
@@ -5411,6 +5441,53 @@ public class AppState {
     /** 下载页展示列表：按当前排序 + 筛选生成快照。 */
     public func visibleDownloads(): ArrayList<DownloadItem> {
         downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
+    }
+
+    /* -------------------------------------------------- 删除下载文件 */
+
+    /** 点「删除」：先弹确认框（文件删了不可恢复）。 */
+    public func askDeleteDownloadedFile(taskId: String): Unit {
+        let target = match (downloadTaskById(taskId)) {
+            case Some(item) => item
+            case None =>
+                showToastNow("找不到这条下载记录")
+                return
+        }
+        if (target.active()) {
+            showToastNow("任务还在下载中，请先停止")
+            return
+        }
+        pendingDeleteTaskId.value = taskId
+    }
+
+    public func cancelDeleteDownloadedFile(): Unit {
+        pendingDeleteTaskId.value = ""
+    }
+
+    /** 确认删除：删磁盘文件 + 移除记录 + 落盘。 */
+    public func confirmDeleteDownloadedFile(): Unit {
+        let taskId = pendingDeleteTaskId.value
+        pendingDeleteTaskId.value = ""
+        let target = match (downloadTaskById(taskId)) {
+            case Some(item) => item
+            case None =>
+                showToastNow("找不到这条下载记录")
+                return
+        }
+        let path = downloadPathOf(target)
+        let removed = deleteFileQuietly(path)
+        removeDownloadItem(taskId)
+        persistDownloadHistory()
+        if (removed) {
+            showToastNow("已删除文件：${target.title}", kind: ToastKind.Success)
+        } else {
+            showToastNow("文件已不存在，已移除这条记录", kind: ToastKind.Info)
+        }
+    }
+
+    /** 待确认删除的那条记录（弹窗渲染用）。 */
+    public func pendingDeleteItem(): ?DownloadItem {
+        downloadTaskById(pendingDeleteTaskId.value)
     }
 
     /* -------------------------------------------------- 全局快捷键 */

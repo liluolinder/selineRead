@@ -6,7 +6,7 @@
 package seline_read
 
 import std.collection.ArrayList
-import std.fs.Path
+import std.fs.{Directory, File, Path, exists}
 import chui.*
 import seline_ui.*
 import std.unittest.*
@@ -334,4 +334,50 @@ func stalledMessageFillsEmptyError(): Unit {
 func stalledMessageKeepsExistingError(): Unit {
     // 已经有更具体的错误（例如「网络链接失败」）时不要盖掉
     @Expect(bootstrapStalledMessage("网络链接失败"), "网络链接失败")
+}
+
+/* -------------------------------------------------- 删除下载文件 */
+
+@Test
+func deleteFileQuietlyRemovesExistingFile(): Unit {
+    let dir = Path("target")
+    let path = dir.join("seline-delete-unit.epub").toString()
+    try {
+        Directory.create(dir, recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    File.writeTo(Path(path), Array<Byte>())
+    @Expect(exists(Path(path)), true)
+    @Expect(deleteFileQuietly(path), true)
+    @Expect(exists(Path(path)), false)
+    // 第二次删：文件已经不在，返回 false 但不是错误（调用方仍会清记录）
+    @Expect(deleteFileQuietly(path), false)
+}
+
+@Test
+func confirmDeleteRemovesRecordAndFile(): Unit {
+    let state = AppState()
+    let path = Path("target").join("seline-delete-flow.epub").toString()
+    try {
+        Directory.create(Path("target"), recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    File.writeTo(Path(path), Array<Byte>())
+    let item = DownloadItem("7777-1", "流程测试", cover: "", bookId: 7777, hash: "h")
+    item.status = DL_COMPLETED
+    item.fileName = "seline-delete-flow.epub"
+    item.savePath = path
+    state.downloadItems.value = ArrayList<DownloadItem>()
+    state.downloadItems.value.add(item)
+    // 先弹确认框（此时不该删任何东西）
+    state.askDeleteDownloadedFile("7777-1")
+    @Expect(state.pendingDeleteTaskId.value, "7777-1")
+    @Expect(exists(Path(path)), true)
+    // 确认后才删文件 + 移除记录
+    state.confirmDeleteDownloadedFile()
+    @Expect(state.pendingDeleteTaskId.value, "")
+    @Expect(state.downloadItems.value.size, 0)
+    @Expect(exists(Path(path)), false)
 }

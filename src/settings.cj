@@ -493,6 +493,49 @@ class DialogScrim <: Widget {
         }
     }
 }
+/** 「删除下载文件」确认弹窗：文件删了不可恢复，必须先确认。 */
+func deleteDownloadDialog(state: AppState): Unit {
+    let theme = selineTheme()
+    let palette = theme.palette
+    let title = match (state.pendingDeleteItem()) {
+        case Some(item) => item.title
+        case None => ""
+    }
+    let path = match (state.pendingDeleteItem()) {
+        case Some(item) => state.downloadPathOf(item)
+        case None => ""
+    }
+    ZStack {
+        DialogScrim({=> state.cancelDeleteDownloadedFile()})
+        VStack(spacing: vp(0.0)) {
+            Spacer()
+            HStack(spacing: vp(0.0)) {
+                Spacer()
+                VStack(spacing: vp(SELINE_SPACE_MD)) {
+                    Label("删除下载文件？").fontSize(theme.fontHeading).bold()
+                    Label("《${title}》").fontSize(theme.fontBody)
+                    Label("文件会从磁盘删除，无法恢复（下载记录也会一起移除）。")
+                        .fontSize(theme.fontCaption).muted().wrap()
+                    // 路径可能很长：单独一行小字，避免把按钮挤走
+                    Label(path).fontSize(theme.fontCaption)
+                        .foregroundColor(palette.textFaint).wrap()
+                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                        Spacer()
+                        SelineButton("取消", {=> state.cancelDeleteDownloadedFile()},
+                            kind: SelineButtonKind.Ghost, compact: true)
+                        SelineButton("删除", {=> state.confirmDeleteDownloadedFile()},
+                            glyph: "trash", kind: SelineButtonKind.Danger, compact: true)
+                    }.hug().fillWidth()
+                }.hug().width(400.0)
+                    .padding(24.0, 22.0, 24.0, 22.0)
+                    .background(palette.surfaceRaised, vp(16.0))
+                Spacer()
+            }.hug().fillWidth()
+            Spacer()
+        }.fillWidth().fillHeight()
+    }.fillWidth().fillHeight()
+}
+
 /** 下载设置：下载目录 + 引擎限制说明。 */
 func downloadSettings(state: AppState): Unit {
     let theme = selineTheme()
@@ -737,6 +780,9 @@ func downloadRow(state: AppState, item: DownloadItem): Unit {
                     }
                     SelineButton("文件夹", {=> state.revealDownloadedFile(item.taskId)},
                         glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
+                    // 删除文件不可恢复：走确认弹窗（askDeleteDownloadedFile → 弹窗 → 确认）
+                    SelineButton("删除", {=> state.askDeleteDownloadedFile(item.taskId)},
+                        glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
                 }.hug()
             }
         }.flex()

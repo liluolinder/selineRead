@@ -167,6 +167,10 @@ func appShell(state: AppState): Unit {
     if (state.loginDialogOpen.value) {
         loginDialogPanel(state)
     }
+    // 删除下载文件的确认框（文件不可恢复，必须二次确认）
+    if (!state.pendingDeleteTaskId.value.isEmpty()) {
+        deleteDownloadDialog(state)
+    }
     // 底部右侧 toast：所有"横幅式"报错都走这里（几何由 seline_ui 统一处理：
     // 手机上会收窄到视口内、并抬到底部胶囊上方）
     SelineToastOverlay(state.toastText.value, state.toastSpring,

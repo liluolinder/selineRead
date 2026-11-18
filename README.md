@@ -63,6 +63,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
 | 下载页排序（最近添加 / 按状态 / 按名称）与状态筛选 | 完成 |
+| 删除下载文件（二次确认，同时移除记录） | 完成 |
 | 站点连不上时的「连接失败」卡片（重试 / 去网络设置，替代无限骨架） | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
@@ -166,6 +167,9 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
   「重新下载」（失败/停止后可重试）；
 - 顶部工具条可切换**排序**（最近添加 → 按状态 → 按名称，点一下换一种）与**状态筛选**
   （全部 / 进行中 / 已结束）；筛选后为空时显示提示而不是空白页；
+- 每条已结束记录还有「删除」：弹出确认框（书名 + 完整路径 + "无法恢复"提示），
+  确认后删磁盘文件并移除记录；文件早已不存在时只移除记录（不报错）；
+- 进行中的任务不允许删除（先「停止」），避免边下边删。
 - zlib 链接不支持 Range / 多线程，所以固定**单线程 + 关闭断点续传**：停止后只能重新下载；
 - 进度回调经 `postToUi` 回到 UI 线程，每 100ms 刷新一次。
 
@@ -196,6 +200,8 @@ $env:SELINE_READ_FAVORITES_SEED="1"       # 种入 6 本假收藏（看收藏页
 $env:SELINE_READ_FAKE_SEARCH_PAGE="1"     # 离线假搜索结果 + 进入搜索态（截图筛选条用）
 $env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认）/ newest
 $env:SELINE_READ_CLIENT_STALL_TEST="1"    # 强制进入「站点连接失败」卡片（不等 20s 看门狗）
+$env:SELINE_READ_DELETABLE_DOWNLOAD="1"   # 在下载目录真建一个文件 + 种一条「已完成」记录（测删除）
+$env:SELINE_READ_ASK_DELETE="1"           # 启动 1.2s 后弹出「删除下载文件」确认框
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）

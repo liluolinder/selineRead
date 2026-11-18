@@ -328,6 +328,16 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot()
         state.markFakeSearchPageForShot("三体")
     }
+    if ((getVariable("SELINE_READ_DELETABLE_DOWNLOAD") ?? "") == "1") {
+        state.seedDeletableDownloadForTest()
+    }
+    if ((getVariable("SELINE_READ_ASK_DELETE") ?? "") == "1") {
+        // 延迟到窗口建好：直接展开"删除下载文件"确认框（截图/验收用）
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=> state.askDeleteDownloadedFile("9999-1") })
+        }
+    }
     if ((getVariable("SELINE_READ_CLIENT_STALL_TEST") ?? "") == "1") {
         state.markClientStalledForTest()
     }
