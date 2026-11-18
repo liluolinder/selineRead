@@ -32,7 +32,15 @@ func booklistDetailPage(state: AppState): Unit {
                 VStack(spacing: vp(SELINE_SPACE_XS)) {
                     Label(state.booklistTitle.value).fontSize(theme.fontTitle).bold()
                         .wrap()
-                    Label("${authorText} · ${state.booklistTotal.value} 本书")
+                    // 分页时把"已加载/总数"写出来：滚到底是否还有内容一目了然
+                    let loaded = Int64(state.booklistBooks.value.size)
+                    let total = state.booklistTotal.value
+                    let progress = if (total > 0 && loaded < total) {
+                        " · 已加载 ${loaded}/${total}"
+                    } else {
+                        ""
+                    }
+                    Label("${authorText} · ${total} 本书${progress}")
                         .fontSize(theme.fontCaption).muted()
                     if (!state.booklistDescription.value.isEmpty()) {
                         Label(plainText(state.booklistDescription.value))

@@ -741,18 +741,35 @@ func downloadFolderFab(state: AppState): Unit {
 /** 下载页顶部小工具条：任务数 + 排序 + 状态筛选 + 「清空已结束」。 */
 func downloadToolbar(state: AppState): Unit {
     let theme = selineTheme()
+    // 失败/停止的任务一键重试：失败的多时不用一条条点
+    let retryable = state.failedDownloadCount()
+    let hasFinished = state.hasFinishedDownloads()
+    // 手机上"计数 + 重试 + 排序 + 清空"一行放不下（实测清空会被挤出屏幕），
+    // 所以桌面保持一行、手机把「清空已结束」挪到第二行右侧。
+    let clearOnTopRow = hasFinished && !isMobileLayout()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
         HStack(spacing: vp(SELINE_SPACE_SM)) {
             Label("${state.downloadItems.value.size} 个任务").fontSize(theme.fontCaption).muted()
             Spacer()
+            if (retryable > 0) {
+                SelineButton("重试失败 ${retryable}", {=> state.retryAllFailedDownloads()},
+                    glyph: "refresh", kind: SelineButtonKind.Secondary, compact: true)
+            }
             // 排序做成"点一下换一种"：三个模式不值得占一行分段控件
             SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                 glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
-            if (state.hasFinishedDownloads()) {
+            if (clearOnTopRow) {
                 SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
                     glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
             }
         }.hug().fillWidth()
+        if (hasFinished && isMobileLayout()) {
+            HStack(spacing: vp(0.0)) {
+                Spacer()
+                SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                    glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
+            }.hug().fillWidth()
+        }
         SelineSegmented(DOWNLOAD_FILTER_LABELS, state.downloadFilter.value,
             {index => state.setDownloadFilter(index)}, stretch: true, minSegment: 72.0)
             .fillWidth()

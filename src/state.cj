@@ -4959,6 +4959,45 @@ public class AppState {
         showToastNow("已重新加入下载队列（${newTaskId}）", kind: ToastKind.Success)
     }
 
+    /** 失败/停止的任务数量（下载页「重试失败」按钮的计数）。 */
+    public func failedDownloadCount(): Int64 {
+        var count: Int64 = 0
+        for (item in downloadItems.value) {
+            if (!item.active() && (item.status == DL_FAILED || item.status == DL_STOPPED)) {
+                count += 1
+            }
+        }
+        count
+    }
+
+    /**
+     * 一键重试所有失败/停止的任务。
+     *
+     * 先收集 taskId 再逐个重试：retryDownload 会把旧记录移除、插入新记录，
+     * 边遍历边改会漏项。
+     */
+    public func retryAllFailedDownloads(): Unit {
+        let taskIds = ArrayList<String>()
+        for (item in downloadItems.value) {
+            if (!item.active() && (item.status == DL_FAILED || item.status == DL_STOPPED)) {
+                taskIds.add(item.taskId)
+            }
+        }
+        if (taskIds.isEmpty()) {
+            showToastNow("没有需要重试的任务", kind: ToastKind.Info)
+            return
+        }
+        var retried: Int64 = 0
+        for (taskId in taskIds) {
+            if (downloadTaskById(taskId).isSome()) {
+                retryDownload(taskId)
+                retried += 1
+            }
+        }
+        showToastNow("已重新排队 ${retried} 个任务", kind: ToastKind.Success)
+        writeDebugLog("downloads: retry all failed -> ${retried}")
+    }
+
     /** 清空已结束的记录（进行中的保留）。 */
     public func clearFinishedDownloads(): Unit {
         let kept = ArrayList<DownloadItem>()

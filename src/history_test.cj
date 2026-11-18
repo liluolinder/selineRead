@@ -695,3 +695,35 @@ func bookMenuRequiresLoginForFavorite(): Unit {
     @Expect(state.toastText.value.isEmpty(), false)
     @Expect(state.favoriteBusy.value, false)
 }
+
+/* -------------------------------------------------- 下载：一键重试失败 */
+
+private func dlItem(id: String, status: String): DownloadItem {
+    let item = DownloadItem(id, "书 ${id}", cover: "", bookId: 1, hash: "h")
+    item.status = status
+    item
+}
+
+@Test
+func failedDownloadCountOnlyCountsFailedAndStopped(): Unit {
+    let state = AppState(persist: false)
+    state.downloadItems.value = ArrayList<DownloadItem>()
+    state.downloadItems.value.add(dlItem("a", DL_COMPLETED))
+    state.downloadItems.value.add(dlItem("b", DL_FAILED))
+    state.downloadItems.value.add(dlItem("c", DL_STOPPED))
+    state.downloadItems.value.add(dlItem("d", DL_RUNNING))
+    state.downloadItems.value.add(dlItem("e", DL_PENDING))
+    // 只数失败/停止：完成/进行中/排队都不算
+    @Expect(state.failedDownloadCount(), 2)
+}
+
+@Test
+func retryAllFailedWithoutTargetsIsNoOp(): Unit {
+    let state = AppState(persist: false)
+    state.downloadItems.value = ArrayList<DownloadItem>()
+    state.downloadItems.value.add(dlItem("ok", DL_COMPLETED))
+    state.retryAllFailedDownloads()
+    // 没得重试：只提示，列表不变
+    @Expect(state.downloadItems.value.size, 1)
+    @Expect(state.toastText.value.isEmpty(), false)
+}
