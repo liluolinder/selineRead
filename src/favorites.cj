@@ -19,6 +19,10 @@ func favoritesPage(state: AppState): Unit {
     VStack(spacing: vp(0.0)) {
         pageScrollView(scrollState: state.favoritesScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
+                // 收藏多起来以后需要排序：接口固定"最近在前"，本地给书名/作者两种
+                if (state.loggedIn.value && !state.favorites.value.isEmpty()) {
+                    favoritesToolbar(state)
+                }
                 if (!state.loggedIn.value) {
                     VStack(spacing: vp(0.0)) {
                         emptyBlock("user", "登录后查看收藏",
@@ -45,7 +49,7 @@ func favoritesPage(state: AppState): Unit {
                         bookSkeletonGrid(count: 12)
                     } else {
                         // 收藏页的卡片带「取消收藏」星钮（点一下直接从收藏移除）
-                        bookGrid(state, state.favorites.value, unfavorite: true)
+                        bookGrid(state, state.visibleFavorites(), unfavorite: true)
                     }
                     if (state.favoritesNextPage.value > 0) {
                         LoadMoreNotice(trigger: {=>
@@ -66,3 +70,15 @@ func favoritesPage(state: AppState): Unit {
     }.fillWidth().fillHeight()
 }
 
+
+/** 收藏页工具条：数量 + 排序（点一下换一种）。 */
+func favoritesToolbar(state: AppState): Unit {
+    let theme = selineTheme()
+    HStack(spacing: vp(SELINE_SPACE_SM)) {
+        Label("${state.favorites.value.size} 本收藏")
+            .fontSize(theme.fontCaption).muted()
+        Spacer()
+        SelineButton("排序：${state.favoritesSortLabel()}", {=> state.cycleFavoritesSort()},
+            glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+    }.hug().fillWidth()
+}

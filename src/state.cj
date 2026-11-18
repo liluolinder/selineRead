@@ -1242,6 +1242,7 @@ public class AppState {
         favoritesGeneration += 1
         favoritesLoaded = false
         favorites.value = ArrayList<BookCell>()
+        favoritesSorted.value = ArrayList<BookCell>()
         favoritesNextPage.value = 0
         favoritesError.value = ""
         detailGeneration += 1
@@ -1404,11 +1405,17 @@ public class AppState {
 
     /* ---- 收藏（eapi /user/book/saved） ---- */
     public let favorites = State<ArrayList<BookCell>>(ArrayList<BookCell>())
+    /** 收藏排序模式（0 最近收藏 / 1 按书名 / 2 按作者）。 */
+    public let favoritesSort = State<Int64>(0)
+    /** 排序后的展示列表（只在数据/排序变化时重算，别每帧排几百条）。 */
+    private let favoritesSorted = State<ArrayList<BookCell>>(ArrayList<BookCell>())
     public let favoritesLoading = State<Bool>(false)
     public let favoritesError = State<String>("")
     /** 下一页页码；0 表示没有更多（或未登录）。 */
     public let favoritesNextPage = State<Int64>(0)
     private var favoritesLoaded: Bool = false
+    /** 验收用：断网时假装客户端已就绪（只由 debug 探针设置，见 markClientReadyForTest）。 */
+    private var fakeClientReady: Bool = false
     /** 验收开关：书单第一次加载成功后自动打开第一份。 */
     private var autoOpenFirstBooklist: Bool = false
 
@@ -3324,7 +3331,8 @@ public class AppState {
 
     /** 客户端是否已就绪（网络 bootstrap 在后台跑，窗口先出来）。 */
     public func isClientReady(): Bool {
-        client.isSome()
+        // fakeClientReady 只由 debug 探针置真：断网时截图收藏页需要绕过"没客户端就骨架"
+        client.isSome() || fakeClientReady
     }
 
     /** 构建期懒加载：第一次进入「书单」页签时拉一次列表。 */
@@ -4349,6 +4357,7 @@ public class AppState {
                             favorites.value.add(cell)
                         }
                     }
+                    rebuildFavoritesSorted()
                     favoritesNextPage.value = if (page.pagination.hasMore()) {
                         page.pagination.nextPage()
                     } else {
@@ -5198,6 +5207,7 @@ public class AppState {
     @When[debug]
     public func seedFavoritesForTest(): Unit {
         loggedIn.value = true
+        fakeClientReady = true
         favoritesLoaded = true
         favoritesLoading.value = false
         favoritesError.value = ""
@@ -5210,6 +5220,7 @@ public class AppState {
             index += 1
         }
         favorites.value = seeded
+        rebuildFavoritesSorted()
         writeDebugLog("favorites seeded: ${seeded.size}")
     }
 
@@ -5515,6 +5526,34 @@ public class AppState {
     /** 下载页展示列表：按当前排序 + 筛选生成快照。 */
     public func visibleDownloads(): ArrayList<DownloadItem> {
         downloadViewItems(downloadItems.value, downloadSort.value, downloadFilter.value)
+    }
+
+    /* -------------------------------------------------- 收藏排序 */
+
+    /** 切换收藏排序：最近收藏 → 按书名 → 按作者。 */
+    public func cycleFavoritesSort(): Unit {
+        favoritesSort.value = (favoritesSort.value + 1) % Int64(FAVORITES_SORT_LABELS.size)
+        rebuildFavoritesSorted()
+        writeDebugLog("favorites sort -> ${favoritesSortLabel()}")
+    }
+
+    public func favoritesSortLabel(): String {
+        let index = favoritesSort.value
+        if (index >= 0 && index < Int64(FAVORITES_SORT_LABELS.size)) {
+            FAVORITES_SORT_LABELS[index]
+        } else {
+            FAVORITES_SORT_LABELS[0]
+        }
+    }
+
+    /** 收藏页展示列表（排序快照）。 */
+    public func visibleFavorites(): ArrayList<BookCell> {
+        favoritesSorted.value
+    }
+
+    /** 重算排序快照（收藏数据变化 / 切换排序时调用）。 */
+    private func rebuildFavoritesSorted(): Unit {
+        favoritesSorted.value = sortedFavorites(favorites.value, favoritesSort.value)
     }
 
     /* -------------------------------------------------- 最近阅读 */

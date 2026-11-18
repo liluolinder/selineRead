@@ -541,3 +541,54 @@ func shortcutEntriesAreNonEmpty(): Unit {
         @Expect(row.action.isEmpty(), false)
     }
 }
+
+/* -------------------------------------------------- 收藏排序 */
+
+private func favCell(title: String, author: String): BookCell {
+    BookCell(1, "h", title, author, "", "")
+}
+
+@Test
+func sortedFavoritesKeepsRecentOrderByDefault(): Unit {
+    let items = ArrayList<BookCell>()
+    items.add(favCell("C", "作者甲"))
+    items.add(favCell("A", "作者乙"))
+    let sorted = sortedFavorites(items, 0)
+    // 默认保持接口顺序（最近收藏在前），不重排
+    @Expect(sorted[0].title, "C")
+    @Expect(sorted[1].title, "A")
+    // 也不该改动原列表
+    @Expect(items[0].title, "C")
+}
+
+@Test
+func sortedFavoritesByTitleAndAuthor(): Unit {
+    let items = ArrayList<BookCell>()
+    items.add(favCell("b-book", "张三"))
+    items.add(favCell("A-book", "李四"))
+    items.add(favCell("c-book", "张三"))
+    let byTitle = sortedFavorites(items, 1)
+    @Expect(byTitle[0].title, "A-book")
+    @Expect(byTitle[1].title, "b-book")
+    @Expect(byTitle[2].title, "c-book")
+    let byAuthor = sortedFavorites(items, 2)
+    // 作者升序；同作者按书名
+    @Expect(byAuthor[0].title, "b-book")
+    @Expect(byAuthor[1].title, "c-book")
+    @Expect(byAuthor[2].title, "A-book")
+}
+
+@Test
+func favoritesSortCyclesAndRebuilds(): Unit {
+    let state = AppState(persist: false)
+    state.favorites.value.add(favCell("zzz", "作者"))
+    state.favorites.value.add(favCell("aaa", "作者"))
+    @Expect(state.favoritesSortLabel(), "最近收藏")
+    state.cycleFavoritesSort()
+    @Expect(state.favoritesSortLabel(), "按书名")
+    @Expect(state.visibleFavorites()[0].title, "aaa")
+    state.cycleFavoritesSort()
+    @Expect(state.favoritesSortLabel(), "按作者")
+    state.cycleFavoritesSort()
+    @Expect(state.favoritesSortLabel(), "最近收藏")
+}
