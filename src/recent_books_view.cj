@@ -57,6 +57,13 @@ class RecentBookCard <: Widget {
     private let id: String
     private var frame = Rect.zero()
 
+    /** 「从最近阅读移除」按钮的命中区（封面右上角，跟收藏页的星钮同一位置习惯）。 */
+    private func removeRect(): Rect {
+        let size: Float32 = 22.0
+        Rect(frame.right() - RECENT_CARD_PAD - size - 2.0, frame.y + RECENT_CARD_PAD + 2.0,
+            size, size)
+    }
+
     init(state: AppState, cell: BookCell) {
         this.state = state
         this.cell = cell
@@ -83,6 +90,15 @@ class RecentBookCard <: Widget {
         let cover = Rect(frame.x + RECENT_CARD_PAD, frame.y + RECENT_CARD_PAD, coverW,
             coverW / BOOK_COVER_ASPECT)
         drawBookCover(ctx, state, cell.cover, cover, RECENT_CARD_RADIUS - RECENT_CARD_PAD)
+        // 右上角 ✕：从最近阅读里移除（历史不需要二次确认，误删再打开一次就有）
+        let remove = removeRect()
+        let removeHovered = ctx.isHovered("recent-remove:${cell.id}")
+        paintSurface(ctx.renderer, remove,
+            if (removeHovered) { palette.danger } else { Color.rgba(0, 0, 0, 110) },
+            remove.w * 0.5)
+        drawGlyph(ctx.renderer, "close",
+            centeredSquare(remove.centerX(), remove.centerY(), 11.0), Color.rgba(255, 255, 255, 235),
+            1.0)
         // 滚动中的帧只画封面：文字 shaping 是滚动帧的大头（同首页卡片）
         if (state.isFastScrolling()) {
             return
@@ -103,6 +119,13 @@ class RecentBookCard <: Widget {
 
     public func handle(ctx: UiContext, event: UiEvent): Bool {
         claimHoverIfInside(ctx, event, frame, id, CursorShape.Interactive)
+        claimHoverIfInside(ctx, event, removeRect(), "recent-remove:${cell.id}",
+            CursorShape.Interactive)
+        // ✕ 必须先判：它落在卡片里，顺序反了就永远点不到
+        if (handlePointerClick(ctx, event, removeRect(), "recent-remove:${cell.id}",
+            {=> state.removeRecentBook(cell.id)}, ink: false)) {
+            return true
+        }
         handlePointerClick(ctx, event, frame, id, {=> state.openBook(cell)}, ink: false)
     }
 }

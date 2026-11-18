@@ -756,3 +756,28 @@ func bookWebUrlBuiltFromIdAndHash(): Unit {
     @Expect(state.bookWebUrl(BookCell(0, "h", "书", "作者", "", "")), "")
     @Expect(state.bookWebUrl(BookCell(9, "", "书", "作者", "", "")), "")
 }
+
+/* -------------------------------------------------- 最近阅读单条移除 */
+
+@Test
+func removeRecentRecordDropsOnlyTarget(): Unit {
+    let entries = ArrayList<RecentRecord>()
+    entries.add(makeRecent(1, "A"))
+    entries.add(makeRecent(2, "B"))
+    entries.add(makeRecent(3, "C"))
+    @Expect(removeRecentRecord(entries, 2), true)
+    @Expect(entries.size, 2)
+    @Expect(entries[0].id, 1)
+    @Expect(entries[1].id, 3)
+    // 不存在 / 已移除：返回 false，列表不动
+    @Expect(removeRecentRecord(entries, 2), false)
+    @Expect(entries.size, 2)
+}
+
+@Test
+func removeRecentBookOnEmptyStateIsSafe(): Unit {
+    let state = AppState(persist: false)
+    // 没有记录时移除：不崩、列表仍空
+    state.removeRecentBook(12345)
+    @Expect(state.recentBooks.value.size, 0)
+}

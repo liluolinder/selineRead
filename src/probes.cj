@@ -378,6 +378,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_RECENTS_SEED") ?? "") == "1") {
         state.seedRecentBooksForTest()
     }
+    if ((getVariable("SELINE_READ_RECENTS_REMOVE") ?? "") == "1") {
+        // 验收：种入后移除第一条，验证"列表缩短 + 计数变化"（截图/日志可查）
+        state.seedRecentBooksForTest()
+        state.removeRecentBook(9000)
+    }
     if ((getVariable("SELINE_READ_DELETABLE_DOWNLOAD") ?? "") == "1") {
         state.seedDeletableDownloadForTest()
     }

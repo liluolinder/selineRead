@@ -103,6 +103,19 @@ func pushRecentRecord(entries: ArrayList<RecentRecord>, record: RecentRecord,
     true
 }
 
+/** 从最近阅读里移除一本书；返回是否真的删掉了（没找到返回 false）。 */
+func removeRecentRecord(entries: ArrayList<RecentRecord>, id: Int64): Bool {
+    var index: Int64 = 0
+    while (index < Int64(entries.size)) {
+        if (entries[index].id == id) {
+            let _ = entries.remove(at: index)
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
 /** 持久化记录 → 卡片用的 `BookCell`（渲染复用首页卡片那套封面/文字逻辑）。 */
 func recentCells(entries: ArrayList<RecentRecord>): ArrayList<BookCell> {
     let cells = ArrayList<BookCell>()

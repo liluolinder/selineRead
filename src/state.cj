@@ -5970,6 +5970,17 @@ public class AppState {
         writeRecentsFile(recentsJsonPath(), file)
     }
 
+    /** 从「最近阅读」里移除一本书（不影响下载/收藏）。 */
+    public func removeRecentBook(id: Int64): Unit {
+        if (!removeRecentRecord(recentRecords, id)) {
+            return
+        }
+        persistRecents()
+        recentBooks.value = recentCells(recentRecords)
+        showToastNow("已从最近阅读移除", kind: ToastKind.Info)
+        writeDebugLog("recent: removed id=${id} left=${recentRecords.size}")
+    }
+
     /** 清空最近阅读（同时清掉落盘记录）。 */
     public func clearRecentBooks(): Unit {
         if (recentRecords.isEmpty()) {
