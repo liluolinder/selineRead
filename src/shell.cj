@@ -159,6 +159,32 @@ class GlobalShortcuts <: Widget {
     }
 }
 
+/**
+ * 全局「正在下载」胶囊：不在下载页时贴在右下角（手机上贴在页签胶囊上方）。
+ *
+ * 之前开了下载就得留在下载页才能看到进度；切去浏览别的书就完全"失联"了。
+ */
+func activeDownloadsPill(state: AppState): Unit {
+    let text = state.activeDownloadsText()
+    if (text.isEmpty()) {
+        return
+    }
+    VStack(spacing: vp(0.0)) {
+        Spacer()
+        HStack(spacing: vp(0.0)) {
+            Spacer()
+            SelineButton(text, {=> state.tabSelectFromRail(TAB_DOWNLOADS)},
+                glyph: "download", kind: SelineButtonKind.Primary, compact: true)
+        }.hug().fillWidth().padding(0.0, 0.0, 20.0, 0.0)
+        if (isMobileLayout()) {
+            // 手机底部有悬浮页签胶囊（84 高），提示条放在它上面
+            FixedHeightSpacer(MOBILE_TAB_BAR_SPACE)
+        } else {
+            FixedHeightSpacer(20.0)
+        }
+    }.fillWidth().fillHeight()
+}
+
 /** 整个窗口的树。 */
 func appShell(state: AppState): Unit {
     let palette = selineTheme().palette
@@ -191,6 +217,12 @@ func appShell(state: AppState): Unit {
             // `.flex()` 只声明"吃掉剩余高度"，不污染测量值
             .fillWidth().flex()
     }.fillWidth().fillHeight()
+    }
+
+    // 全局下载进度胶囊（不在下载页时提示"还有下载在跑"）
+    if (state.tab.value != TAB_DOWNLOADS && state.detailOpen.value == false &&
+        !state.activeDownloadsText().isEmpty()) {
+        activeDownloadsPill(state)
     }
 
     // 以下浮层桌面/手机共用（都按视口定位，与外壳无关）

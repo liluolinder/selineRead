@@ -106,3 +106,46 @@ public func formatBytes(bytes: Int64): String {
     let hundredths = bytes * 100 / (1024 * 1024 * 1024)
     "${hundredths / 100}.${hundredths % 100} GB"
 }
+
+/** 正在下载的条目数（等待中 + 下载中）。 */
+func activeDownloadCount(items: ArrayList<DownloadItem>): Int64 {
+    var count: Int64 = 0
+    for (item in items) {
+        if (item.status == DL_RUNNING || item.status == DL_PENDING) {
+            count += 1
+        }
+    }
+    count
+}
+
+/**
+ * 全局下载提示文案：`""` = 没有在下载；否则 `"下载中 2 · 45%"`。
+ *
+ * 百分比按"已下载字节 / 总字节"汇总算；总字节还未知（刚入队）时只显示数量。
+ */
+func activeDownloadSummary(items: ArrayList<DownloadItem>): String {
+    var count: Int64 = 0
+    var done: Int64 = 0
+    var total: Int64 = 0
+    for (item in items) {
+        if (item.status != DL_RUNNING && item.status != DL_PENDING) {
+            continue
+        }
+        count += 1
+        done += max(0, item.downloadedBytes)
+        total += max(0, item.totalBytes)
+    }
+    if (count == 0) {
+        return ""
+    }
+    if (total <= 0) {
+        return "下载中 ${count}"
+    }
+    var percent: Int64 = (done * 100) / total
+    if (percent < 0) {
+        percent = 0
+    } else if (percent > 100) {
+        percent = 100
+    }
+    "下载中 ${count} · ${percent}%"
+}

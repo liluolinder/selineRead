@@ -1288,3 +1288,30 @@ func searchTotalShownAfterSearch(): Unit {
     // 搜索页头部文案由 UI 拼装，这里只验证状态与格式化函数的组合结果
     @Expect(formatCount(state.searchTotal.value), "12,345")
 }
+
+/* -------------------------------------------------- 全局下载进度 */
+
+@Test
+func activeDownloadSummaryCounts(): Unit {
+    let items = ArrayList<DownloadItem>()
+    @Expect(activeDownloadSummary(items), "")
+    let running = DownloadItem("t1", "A")
+    running.status = DL_RUNNING
+    running.totalBytes = 1_000_000
+    running.downloadedBytes = 450_000
+    items.add(running)
+    @Expect(activeDownloadCount(items), 1)
+    @Expect(activeDownloadSummary(items), "下载中 1 · 45%")
+    let pending = DownloadItem("t2", "B")
+    pending.status = DL_PENDING
+    items.add(pending)
+    @Expect(activeDownloadCount(items), 2)
+    @Expect(activeDownloadSummary(items), "下载中 2 · 45%")
+    let doneItem = DownloadItem("t3", "C")
+    doneItem.status = DL_COMPLETED
+    items.add(doneItem)
+    @Expect(activeDownloadCount(items), 2)
+    running.status = DL_COMPLETED
+    pending.status = DL_STOPPED
+    @Expect(activeDownloadSummary(items), "")
+}

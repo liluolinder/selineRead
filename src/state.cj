@@ -6087,6 +6087,21 @@ public class AppState {
         }
     }
 
+    /** 全局"正在下载"提示（空串 = 没在下载）。 */
+    public func activeDownloadsText(): String {
+        activeDownloadSummary(downloadItems.value)
+    }
+
+    /** 验收用：种入一条"下载中"的假任务（45%），用于截全局进度胶囊。 */
+    @When[debug]
+    public func seedActiveDownloadForTest(): Unit {
+        let item = testDownloadItem("9100-1", "三体全集（下载中）", DL_RUNNING, 450_000)
+        item.totalBytes = 1_000_000
+        downloadItems.value = ArrayList<DownloadItem>([item])
+        downloadsTick.value += 1
+        writeDebugLog("active download seeded: ${activeDownloadsText()}")
+    }
+
     /** 验收用：种入三条不同状态的下载记录。 */
     @When[debug]
     public func seedDownloadHistoryForTest(extraCount!: Int64 = 3): Unit {

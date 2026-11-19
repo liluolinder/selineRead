@@ -81,6 +81,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 搜索筛选支持**出版年份范围**（接口的 `yearFrom`/`yearTo`，之前一直没用上） | 完成 |
 | 界面缩放快捷键：`Ctrl+=` / `Ctrl+-` 放大缩小、`Ctrl+0` 恢复 100% | 完成 |
 | 搜索结果显示**总数**（千分位；桌面"共 499 条 · 已加载 20 本"，手机只显示总数） | 完成 |
+| 全局「下载中 N · P%」悬浮胶囊（不在下载页也能看进度，点击直达下载页） | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
@@ -317,6 +318,22 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 全局下载进度胶囊
+
+以前开了下载就得留在「下载」页才能看到进度；切去浏览别的书就完全"失联"了。
+
+- 只要有 `等待中` / `下载中` 的任务，且在**非下载页**（也不在详情页），
+  右下角（手机在页签胶囊上方）出现 `下载中 2 · 45%` 的胶囊；
+- 百分比按"已下载字节 / 总字节"汇总；总字节还没拿到（刚入队）时只显示数量；
+- 点胶囊直接跳到「下载」页；全部结束/停止后自动消失；
+- 纯逻辑在 `downloads.cj` 的 `activeDownloadCount()` / `activeDownloadSummary()`（可单测），
+  UI 在 `shell.cj` 的 `activeDownloadsPill()`。
+
+实测（探针 `SELINE_READ_ACTIVE_DOWNLOAD=1` 种一条 45% 的假任务，避免真的消耗下载额度）：
+桌面 1280 截图右下角显示 `下载中 1 · 45%`；手机 390 截图显示在页签胶囊上方。
+单测 `activeDownloadSummaryCounts`（空 / 单条 45% / 等待中并入计数 / 已完成不算 / 全结束为空）
+→ `cjpm test` **82/82**。
+
 ## 搜索结果总数
 
 搜索页顶部以前只有「已加载 20 本」——用户不知道一共能搜到多少，也不知道还有没有下一页。
@@ -451,6 +468,7 @@ $env:SELINE_READ_HOME_SEARCH="三体"          # 先切热门页再搜书（避�
 $env:SELINE_READ_SEARCH_AUTHOR="某作者"       # 点作者名搜书（和详情页作者链接同一路径）
 $env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记录」（服务端历史）
 $env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」弹窗（截图用，不保存）
+$env:SELINE_READ_ACTIVE_DOWNLOAD="1"         # 种一条 45% 的假下载，截全局进度胶囊
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`
