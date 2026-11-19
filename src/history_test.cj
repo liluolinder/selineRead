@@ -1119,3 +1119,26 @@ func cycleSortUpdatesStateAndStaysInRange(): Unit {
     }
     @Expect(state.downloadSort.value, 0)
 }
+
+/* -------------------------------------------------- 点作者名搜索 */
+
+@Test
+func searchByAuthorSetsKeywordAndClosesDetail(): Unit {
+    let state = AppState(persist: false)
+    state.openBook(BookCell(777, "h777", "某书", "某作者", "", ""))
+    @Expect(state.detailOpen.value, true)
+    state.searchByAuthor("  三体作者  ")
+    // 去掉首尾空格后作为搜索词；搜索结果在热门页签，详情关闭
+    @Expect(state.searchText.value, "三体作者")
+    @Expect(state.detailOpen.value, false)
+    @Expect(state.tab.value, TAB_HOME)
+}
+
+@Test
+func searchByAuthorWithEmptyNameIsNoOp(): Unit {
+    let state = AppState(persist: false)
+    state.searchText.value = "原有关键词"
+    state.searchByAuthor("   ")
+    // 空作者：不搜索、不清空用户当前输入
+    @Expect(state.searchText.value, "原有关键词")
+}

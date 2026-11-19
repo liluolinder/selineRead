@@ -10,6 +10,107 @@ import std.collection.{ArrayList, HashMap}
 import chui.*
 import seline_ui.*
 
+/**
+ * 可点击的作者名：点一下搜这位作者的书。
+ *
+ * 为什么自绘而不是"Label + 点击区"：需要 hover 变色 + 下划线提示，而且自绘只在
+ * 自己的文字矩形内吃事件，不会和详情页的滚动/返回手势打架。
+ * 作者为空（部分书没有作者信息）时退化成不可点的灰字「未知作者」。
+ */
+class AuthorLink <: Widget {
+    private let state: AppState
+    private let name: String
+    private let textSize: Float32
+    private let centered: Bool
+    private let widthLimit: Float32
+    private var frame = Rect.zero()
+    private var hovered = false
+
+    init(state: AppState, name: String, textSize: Float32, centered!: Bool = false,
+        widthLimit!: Float32 = 0.0) {
+        this.state = state
+        this.name = name
+        this.textSize = textSize
+        this.centered = centered
+        this.widthLimit = widthLimit
+        emit(this)
+    }
+
+    private func text(): String {
+        if (name.trimAscii().isEmpty()) {
+            "未知作者"
+        } else {
+            name
+        }
+    }
+
+    private func clickable(): Bool {
+        !name.trimAscii().isEmpty()
+    }
+
+    public func measure(ctx: UiContext, available: Size): Size {
+        let theme = selineTheme()
+        let textW = ctx.renderer.textWidth(text(), pointSize: textSize)
+        var width = textW + 2.0
+        if (centered && widthLimit > 0.0) {
+            width = min(widthLimit, max(available.w, widthLimit))
+        } else if (available.w > 0.0 && available.w < Float32.Max) {
+            width = min(max(widthLimit, textW + 2.0), available.w)
+        }
+        Size(width, textSize + 8.0)
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        let theme = selineTheme()
+        let palette = theme.palette
+        let textW = ctx.renderer.textWidth(text(), pointSize: textSize)
+        var x = frame.x
+        if (centered) {
+            x = frame.x + (frame.w - textW) / 2.0
+        }
+        // 可点时悬停变强调色；不可点保持 muted
+        let color = if (clickable() && hovered) { palette.accent } else { palette.textMuted }
+        paintText(ctx.renderer, text(), Rect(x, frame.y, textW + 2.0, frame.h), color,
+            textSize, style: selineFontStyle(), family: theme.fontFamily)
+        if (clickable() && hovered) {
+            // 悬停下划线：暗示"可以点"
+            paintSurface(ctx.renderer,
+                Rect(x, frame.y + frame.h - 2.0, textW, 1.0), palette.accent, 0.0)
+        }
+    }
+
+    public func handle(_: UiContext, event: UiEvent): Bool {
+        match (event) {
+            case UiEvent.MouseMove(x, y) =>
+                hovered = clickable() && frame.contains(x, y)
+                false
+            case UiEvent.MouseDown(MouseButton.Left, x, y) =>
+                clickable() && frame.contains(x, y)
+            case UiEvent.MouseUp(MouseButton.Left, x, y) =>
+                if (clickable() && frame.contains(x, y)) {
+                    state.searchByAuthor(name)
+                    true
+                } else {
+                    false
+                }
+            case _ => false
+        }
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+
+    public func acceptsStretch(_: Axis): Bool {
+        // 居中的手机版铺满卡片宽度；桌面版按文字宽度自适应
+        centered
+    }
+}
+
 /** 详情页顶部两张卡片的总高度。 */
 let DETAIL_TOP_HEIGHT: Float32 = 272.0
 /** 卡片内边距 / 圆角。 */
@@ -86,11 +187,8 @@ func detailTopCards(state: AppState): Unit {
             VStack(spacing: vp(SELINE_SPACE_XS)) {
                 Label(state.detailTitle.value).fontSize(theme.fontHeading).bold()
                     .wrap()
-                Label(if (state.detailAuthor.value.isEmpty()) {
-                    "未知作者"
-                } else {
-                    state.detailAuthor.value
-                }).fontSize(theme.fontBody).muted()
+                // 作者可点：点一下搜这位作者的书（自绘控件，只在文字矩形内吃点击）
+                AuthorLink(state, state.detailAuthor.value, theme.fontBody)
                 Label(state.detailMeta.value).fontSize(theme.fontCaption).muted()
                 Spacer()
             }.flex()
@@ -162,12 +260,8 @@ func mobileDetailHero(state: AppState): Unit {
         // 封面居中，书名/作者/元信息也跟着居中（用户反馈"书名不居中"）
         Label(state.detailTitle.value).fontSize(theme.fontHeading).bold().wrap()
             .textAlign(TextAlign.Center).width(textWidth)
-        Label(if (state.detailAuthor.value.isEmpty()) {
-            "未知作者"
-        } else {
-            state.detailAuthor.value
-        }).fontSize(theme.fontBody).muted().wrap()
-            .textAlign(TextAlign.Center).width(textWidth)
+        AuthorLink(state, state.detailAuthor.value, theme.fontBody, centered: true,
+            widthLimit: textWidth)
         Label(state.detailMeta.value).fontSize(theme.fontCaption).muted().wrap()
             .textAlign(TextAlign.Center).width(textWidth)
     }.crossAxisAlignment(CrossAxisAlignment.Center).padding(DETAIL_CARD_PAD)

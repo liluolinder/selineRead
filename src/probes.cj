@@ -647,6 +647,16 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     let searchFilters = getVariable("SELINE_READ_SEARCH_FILTERS") ?? ""
     if (!searchFilters.isEmpty()) {
         state.seedSearchFiltersForTest(searchFilters)
+    }
+    let searchAuthorEnv = getVariable("SELINE_READ_SEARCH_AUTHOR") ?? ""
+    if (!searchAuthorEnv.isEmpty()) {
+        // Real-network check: same path the clickable author link uses
+        let _ = spawn {=>
+            sleep(4000 * Duration.millisecond)
+            app.postToUi({=> state.searchByAuthor(searchAuthorEnv) })
+        }
+    }
+
     let homeSearchEnv = getVariable("SELINE_READ_HOME_SEARCH") ?? ""
     if (!homeSearchEnv.isEmpty()) {
         // Real-network check: the title-bar search is context aware (booklists tab searches
@@ -663,7 +673,6 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
     }
 
-    }
     if ((getVariable("SELINE_READ_OPEN_SEARCH_FILTER") ?? "") == "1") {
         state.openSearchFilterForTest()
     }

@@ -2890,6 +2890,25 @@ public class AppState {
     }
 
     /* -------------------------------------------------- 搜索 */
+    /**
+     * 点作者名搜这位作者的书（详情页作者是"可点链接"）。
+     *
+     * 先 `setRootTab(TAB_HOME)`：搜索结果展示在热门页签，且切页签会顺带关掉详情页；
+     * 再走 `submitSearch()` 复用已有的排队/竞态/历史记录逻辑。
+     */
+    public func searchByAuthor(name: String): Unit {
+        let value = name.trimAscii()
+        if (value.isEmpty()) {
+            showToastNow("这本书没有作者信息")
+            return
+        }
+        setRootTab(TAB_HOME)
+        searchText.value = value
+        submitSearch()
+        writeDebugLog("search by author: '${value}'")
+    }
+
+
 
     /** 回车提交搜索。 */
     public func submitSearch(): Unit {
