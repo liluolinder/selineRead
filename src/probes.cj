@@ -755,6 +755,24 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 截图用：种一条"下载中"的假任务，验证右下角全局进度胶囊
         state.seedActiveDownloadForTest()
     }
+    let badgeEnv = getVariable("SELINE_READ_ACCOUNT_BADGE") ?? ""
+    if (!badgeEnv.isEmpty()) {
+        // 截图用：强制账号状态徽标（真实账号是普通已验证用户，平时不显示徽标）
+        let _ = spawn {=>
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=>
+                state.setRootTab(TAB_ACCOUNT)
+                if (badgeEnv == "premium") {
+                    state.accountPremium.value = true
+                    state.accountConfirmed.value = true
+                } else if (badgeEnv == "unconfirmed") {
+                    state.accountPremium.value = false
+                    state.accountConfirmed.value = false
+                }
+                writeDebugLog("account badge forced: '${state.accountStatusBadge()}'")
+            })
+        }
+    }
     let downloadsSeedEnv = getVariable("SELINE_READ_DOWNLOADS_SEED") ?? ""
     if (!downloadsSeedEnv.isEmpty() && downloadsSeedEnv != "1") {
         // 验收：种入指定条数（压测下载页很多记录时的帧成本）

@@ -318,6 +318,22 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 账号状态徽标（Premium / 邮箱验证）
+
+`/user/profile` 一直返回 `isPremium` 和 `confirmed`，但应用只用了昵称/配额，这两项没展示 ——
+网站会员和"邮箱没验证导致部分操作受限"用户都看不出来。
+
+- `ProfileOutcome` 增加 `premium` / `confirmed`，写进 `accountPremium` / `accountConfirmed`；
+- 当前账号名字后面显示徽标（纯函数 `accountStatusBadgeFor()` 决定文案）：
+  - `Premium · 已验证`（强调色）/ `Premium · 未验证邮箱` / `未验证邮箱`（危险色）；
+  - 普通已激活账号不显示徽标（本账号就是这种，所以默认界面无变化）；
+  - 未登录/换号后徽标自动消失（`clearAccountScopedData()` 里清）。
+
+验证：单测 `accountStatusBadgeForCases`（4 种组合）+ `clearAccountScopedDataClearsPremium`
+→ `cjpm test` **88/88**；真实账号资料确认是普通已验证用户（无徽标，符合预期）；
+用探针 `SELINE_READ_ACCOUNT_BADGE=premium` 强制截图确认「Premium · 已验证」渲染在名字右侧，
+`=unconfirmed` 时日志确认文案为「未验证邮箱」。
+
 ## 收藏页显示服务端总数
 
 收藏页以前只显示"已加载了几本"，不显示"一共有多少"——收藏多了以后分页加载，
@@ -523,6 +539,7 @@ $env:SELINE_READ_SEARCH_AUTHOR="某作者"       # 点作者名搜书（和详�
 $env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记录」（服务端历史）
 $env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」弹窗（截图用，不保存）
 $env:SELINE_READ_ACTIVE_DOWNLOAD="1"         # 种一条 45% 的假下载，截全局进度胶囊
+$env:SELINE_READ_ACCOUNT_BADGE="premium"     # 强制账号徽标（premium / unconfirmed）截图用
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

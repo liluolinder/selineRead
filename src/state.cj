@@ -541,6 +541,25 @@ func landingBriefsFor(client: ZlibClient,
 }
 
 /**
+ * 账号状态徽标文案（纯函数）。
+ *
+ * Premium 是我们唯一能拿到的"会员/付费"信息；`confirmed=false` 时提示验证邮箱，
+ * 因为未验证账号在网站上很多操作会受限。
+ */
+func accountStatusBadgeFor(premium: Bool, confirmed: Bool): String {
+    if (premium) {
+        if (confirmed) {
+            return "Premium · 已验证"
+        }
+        return "Premium · 未验证邮箱"
+    }
+    if (!confirmed) {
+        return "未验证邮箱"
+    }
+    ""
+}
+
+/**
  * 数字千分位（`12345` → `"12,345"`）。
  *
  * 搜索结果总数动辄上万，直接显示不好读；负数/0 原样返回 "0"。
@@ -625,9 +644,13 @@ class ProfileOutcome {
     let error: String
     /** Kindle 推送邮箱（没设置就是空串；账号资料编辑要预填它）。 */
     let kindleEmail: String
+    /** 是否 Premium（网站会员）。 */
+    let premium: Bool
+    /** 邮箱是否已验证。 */
+    let confirmed: Bool
 
     init(ok: Bool, name: String, uid: String, quota: String, today: Int64, limit: Int64,
-        error: String, kindleEmail: String) {
+        error: String, kindleEmail: String, premium: Bool, confirmed: Bool) {
         this.ok = ok
         this.name = name
         this.uid = uid
@@ -636,6 +659,8 @@ class ProfileOutcome {
         this.limit = limit
         this.error = error
         this.kindleEmail = kindleEmail
+        this.premium = premium
+        this.confirmed = confirmed
     }
 
     static func load(client: ZlibClient): ProfileOutcome {
@@ -647,9 +672,10 @@ class ProfileOutcome {
             }
             ProfileOutcome(true, user.name, "${user.id}",
                 "今日 ${user.downloadsToday}/${user.downloadsLimit}",
-                user.downloadsToday, user.downloadsLimit, "", kindle)
+                user.downloadsToday, user.downloadsLimit, "", kindle,
+                user.isPremium, user.confirmed)
         } catch (failure: ZlibError) {
-            ProfileOutcome(false, "", "", "", 0, 0, failure.detail, "")
+            ProfileOutcome(false, "", "", "", 0, 0, failure.detail, "", false, false)
         }
     }
 }
@@ -1768,6 +1794,9 @@ public class AppState {
     public let accountId = State<String>("")
     /** 账号的 Kindle 推送邮箱（来自 /user/profile；空串 = 没设置）。 */
     public let accountKindleEmail = State<String>("")
+    /** 账号是否 Premium / 邮箱是否已验证（来自 /user/profile）。 */
+    public let accountPremium = State<Bool>(false)
+    public let accountConfirmed = State<Bool>(false)
 
     /** 账号资料编辑弹窗（昵称 + Kindle 邮箱）。 */
     public let profileEditOpen = State<Bool>(false)
@@ -4489,6 +4518,8 @@ public class AppState {
         accountName.value = ""
         accountId.value = ""
         accountKindleEmail.value = ""
+        accountPremium.value = false
+        accountConfirmed.value = false
         quotaKnown.value = false
         quotaToday.value = 0
         quotaLimit.value = 0
@@ -4666,6 +4697,8 @@ public class AppState {
             accountId.value = outcome.uid
         }
         accountKindleEmail.value = outcome.kindleEmail
+        accountPremium.value = outcome.premium
+        accountConfirmed.value = outcome.confirmed
         loginMessage.value = "已登录 · ${outcome.quota}"
         writeDebugLog("profile ok: ${outcome.quota}")
     }
@@ -6116,6 +6149,14 @@ public class AppState {
             sleep(300 * Duration.millisecond)
             postToUi({=> searchHistoryOpen.value = true })
         }
+    }
+
+    /** 账号状态徽标：`""` = 不显示；`Premium` / `Premium · 已验证` / `未验证邮箱`。 */
+    public func accountStatusBadge(): String {
+        if (!loggedIn.value) {
+            return ""
+        }
+        accountStatusBadgeFor(accountPremium.value, accountConfirmed.value)
     }
 
     /** 全局"正在下载"提示（空串 = 没在下载）。 */

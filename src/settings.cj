@@ -396,6 +396,16 @@ func accountRow(state: AppState, entry: AccountEntry): Unit {
                     if (isCurrent) {
                         Label("当前").fontSize(theme.fontCaption)
                             .foregroundColor(palette.accent)
+                        // Premium / 邮箱验证状态（来自 /user/profile；之前完全没展示）
+                        let badge = state.accountStatusBadge()
+                        if (!badge.isEmpty()) {
+                            Label(badge).fontSize(theme.fontCaption)
+                                .foregroundColor(if (state.accountPremium.value) {
+                                    palette.accent
+                                } else {
+                                    palette.danger
+                                })
+                        }
                     }
                 }.hug()
                 Label(if (entry.email.isEmpty()) {

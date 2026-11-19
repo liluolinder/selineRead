@@ -1388,3 +1388,24 @@ func favoritesCountLabelShowsTotal(): Unit {
     // 筛选态
     @Expect(favoritesCountLabel(true, 103, 20, 3), "共 103 本收藏 · 筛选后 3 本")
 }
+
+@Test
+func accountStatusBadgeForCases(): Unit {
+    @Expect(accountStatusBadgeFor(true, true), "Premium · 已验证")
+    @Expect(accountStatusBadgeFor(true, false), "Premium · 未验证邮箱")
+    @Expect(accountStatusBadgeFor(false, false), "未验证邮箱")
+    // 普通账号且已验证：不显示徽标
+    @Expect(accountStatusBadgeFor(false, true), "")
+}
+
+@Test
+func clearAccountScopedDataClearsPremium(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    state.accountPremium.value = true
+    state.accountConfirmed.value = true
+    state.clearAccountScopedData()
+    @Expect(state.accountPremium.value, false)
+    @Expect(state.accountConfirmed.value, false)
+    @Expect(state.accountStatusBadge(), "")
+}
