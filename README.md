@@ -319,6 +319,24 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 再补一批纯函数单测（封面 URL / 下载记录去重 / 错误文案）
+
+站点仍不可达，继续把没被单测引用的纯函数补上（都是用户看得见的行为）：
+
+- `normalizeCoverUrl`：占位图 `cover-not-exists` → 空（走默认封面）、`//cdn/...` 补 `https:`、
+  `/covers/...` 拼站点前缀、绝对地址原样；封面显示错乱最容易出在这；
+- `urlHost`：诊断信息里显示站点主机；没有协议头返回 `?`；
+- `logBytes`：下载日志里的字节数（KB/MB 一位小数）；
+- `shortDownloadError`：去掉"下载失败："前缀、只留第一行、超 40 字符截断加省略号；
+- `favoriteMatchesFilter`：收藏页本地筛选忽略大小写、空筛选全通过；
+- `upsertDownloadRecord`：下载历史**去重**（同 taskId 或同保存路径替换旧记录）+ 条数上限
+  （cap 最小按 1）。
+
+写测试时也确认了一个语义：`upsertDownloadRecord` 只和"新写入的那条"去重，
+不会清理历史里已存在的重复对（正常路径下不会产生），测试按这个语义写。
+
+→ `cjpm test` **108/108**。
+
 ## 补纯函数单测，顺手抓到 formatBytes 的补零 bug
 
 站点这轮仍不可达，改成做**离线可做的事**：审计"顶层纯函数是否被单测引用"，

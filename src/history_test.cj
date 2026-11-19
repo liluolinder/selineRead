@@ -1666,3 +1666,101 @@ func hasSearchKeywordExactMatch(): Unit {
     let empty = ArrayList<String>()
     @Expect(hasSearchKeyword(empty, "三体"), false)
 }
+
+/* -------------------------------------------------- 封面 URL 归一化 */
+
+@Test
+func normalizeCoverUrlCases(): Unit {
+    let site = "https://zh.example"
+    // 空 / 占位图：返回空串（走默认封面）
+    @Expect(normalizeCoverUrl("", site), "")
+    @Expect(normalizeCoverUrl("https://x/cover-not-exists.jpg", site), "")
+    // 协议相对：补 https:
+    @Expect(normalizeCoverUrl("//cdn.example/a.jpg", site), "https://cdn.example/a.jpg")
+    // 站点相对：拼站点前缀
+    @Expect(normalizeCoverUrl("/covers/a.jpg", site), "https://zh.example/covers/a.jpg")
+    // 绝对地址原样返回
+    @Expect(normalizeCoverUrl("https://cdn.example/a.jpg", site), "https://cdn.example/a.jpg")
+}
+
+/* -------------------------------------------------- 主机名 / 日志字节 */
+
+@Test
+func urlHostAndLogBytes(): Unit {
+    @Expect(urlHost("https://zh.example/path?q=1"), "zh.example")
+    @Expect(urlHost("http://a.b"), "a.b")
+    // 没有协议头：返回 "?"（诊断信息里用来提示"地址不合法"）
+    @Expect(urlHost("zh.example"), "?")
+    @Expect(logBytes(0), "0B")
+    @Expect(logBytes(1023), "1023B")
+    @Expect(logBytes(1024), "1KB")
+    @Expect(logBytes(1024 * 1024), "1.0MB")
+    @Expect(logBytes(1024 * 1024 * 3 / 2), "1.5MB")
+}
+
+/* -------------------------------------------------- 下载错误文案精简 */
+
+@Test
+func shortDownloadErrorCases(): Unit {
+    @Expect(shortDownloadError("下载失败：网络连接中断"), "网络连接中断")
+    @Expect(shortDownloadError("下载失败: 网络连接中断"), "网络连接中断")
+    // 只保留第一行
+    @Expect(shortDownloadError("磁盘已满\n第二行细节"), "磁盘已满")
+    // 超过 40 个字符要截断并加省略号
+    var long = ""
+    var i: Int64 = 0
+    while (i < 60) {
+        long += "字"
+        i += 1
+    }
+    let shortened = shortDownloadError(long)
+    @Expect(Int64(shortened.toRuneArray().size), 41)
+    @Expect(shortened.endsWith("…"), true)
+}
+
+/* -------------------------------------------------- 收藏筛选 / 下载记录去重 */
+
+@Test
+func favoriteFilterIsCaseInsensitive(): Unit {
+    let cell = BookCell(1, "h", "The Three-Body Problem", "Cixin Liu", "", "")
+    @Expect(favoriteMatchesFilter(cell, ""), true)
+    @Expect(favoriteMatchesFilter(cell, "   "), true)
+    @Expect(favoriteMatchesFilter(cell, "three-body"), true)
+    @Expect(favoriteMatchesFilter(cell, "CIXIN"), true)
+    @Expect(favoriteMatchesFilter(cell, "不存在"), false)
+}
+
+@Test
+func upsertDownloadRecordDedupesAndCaps(): Unit {
+    let a = DownloadRecord()
+    a.taskId = "a"
+    a.savePath = "C:/d/a.epub"
+    let b = DownloadRecord()
+    b.taskId = "b"
+    b.savePath = "C:/d/b.epub"
+    let existing = ArrayList<DownloadRecord>()
+    existing.add(a)
+    existing.add(b)
+    // 新记录放最前；同 taskId 的旧记录被替换掉
+    let byId = DownloadRecord()
+    byId.taskId = "b"
+    byId.savePath = "C:/d/b2.epub"
+    let merged = upsertDownloadRecord(existing, byId)
+    @Expect(merged.size, 2)
+    @Expect(merged[0].taskId, "b")
+    @Expect(merged[1].taskId, "a")
+    // 同保存路径的旧记录也被替换掉（重试用新 taskId 重下同一文件）
+    let byPath = DownloadRecord()
+    byPath.taskId = "z"
+    byPath.savePath = "C:/d/a.epub"
+    let merged2 = upsertDownloadRecord(existing, byPath)
+    @Expect(merged2.size, 2)
+    @Expect(merged2[0].taskId, "z")
+    // cap 生效
+    let capped = upsertDownloadRecord(existing, byId, cap: 1)
+    @Expect(capped.size, 1)
+    // cap < 1 时按 1 处理（至少留下刚写入的那条）
+    let tiny = upsertDownloadRecord(existing, byId, cap: 0)
+    @Expect(tiny.size, 1)
+    @Expect(tiny[0].taskId, "b")
+}
