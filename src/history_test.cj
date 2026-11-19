@@ -1883,3 +1883,36 @@ func historyPanelKeyboardSearches(): Unit {
     @Expect(state.searchText.value, "三体")
     @Expect(state.searchHistoryOpen.value, false)
 }
+
+@Test
+func historyPanelKeyboardDeleteAndJump(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let state = AppState(persist: false)
+    state.searchHistory.value.add("三体")
+    state.searchHistory.value.add("活着")
+    state.searchHistory.value.add("围城")
+    state.searchHistoryOpen.value = true
+    let panel = SearchHistoryPanel(state, {=> state.searchHistoryOpen.value = false})
+    ctx.viewportWidth = 800.0
+    ctx.viewportHeight = 600.0
+    panel.layout(ctx, Rect(0.0, 0.0, 800.0, 600.0))
+    // End → 最后一项；Home → 第一项
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.End, false))
+    @Expect(state.searchHistoryIndex.value, 2)
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.Home, false))
+    @Expect(state.searchHistoryIndex.value, 0)
+    // Delete 删掉选中项「三体」，面板保持打开、选中项夹回 0
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.Delete, false))
+    @Expect(state.searchHistory.value.size, 2)
+    @Expect(state.searchHistory.value[0], "活着")
+    @Expect(state.searchHistoryOpen.value, true)
+    @Expect(state.searchHistoryIndex.value, 0)
+    // 未选中时 Delete 不删
+    state.searchHistoryIndex.value = -1
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.Delete, false))
+    @Expect(state.searchHistory.value.size, 2)
+    // 空列表：Home/End 保持未选中
+    state.searchHistory.value = ArrayList<String>()
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.End, false))
+    @Expect(state.searchHistoryIndex.value, -1)
+}

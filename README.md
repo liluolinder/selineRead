@@ -324,13 +324,16 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 搜索历史面板之前只能用鼠标：点条目搜索、点 ✕ 删除。习惯键盘的用户每次都要去摸鼠标。
 
 - `↑` / `↓` 在历史项之间移动选中（首尾环绕；从"未选中"按 ↓ 选第一项、按 ↑ 选最后一项）；
+- `Home` / `End` 跳到第一项 / 最后一项；
+- `Delete` 删除当前选中项（等价于点行尾 ✕，面板保持打开可连续删；未选中时不删）；
 - `Enter` 直接搜索当前选中项并关面板；`Esc` 关闭（原来就有）；
 - 选中项用 `accentSoft` 底色高亮，**和鼠标 hover 区分开** —— 否则看不出"按 Enter 会搜哪条"；
 - 删除一条历史后选中项自动夹回有效范围；空历史保持未选中。
 
 验证：单测 `searchHistoryKeyboardSelection`（移动/环绕/空列表/激活）+
-`historyPanelKeyboardSearches`（面板收到 ↓ 后 Enter → searchText 被设置、面板关闭）
-→ `cjpm test` **115/115**；探针 `SELINE_READ_HISTORY_SELECT=1` 种 3 条历史并选中第一项，
+`historyPanelKeyboardSearches`（面板收到 ↓ 后 Enter → searchText 被设置、面板关闭）+
+`historyPanelKeyboardDeleteAndJump`（Home/End/Delete/未选中不删/空列表）
+→ `cjpm test` **116/116**；探针 `SELINE_READ_HISTORY_SELECT=1` 种 3 条历史并选中第一项，
 截图确认「三体」一行有绿色选中底色、其余行普通。
 
 > 同一轮真实站点回归：21 步冒烟巡检全过、无异常；首页/搜索/账号页真实数据正常

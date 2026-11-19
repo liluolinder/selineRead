@@ -183,6 +183,16 @@ class SearchHistoryPanel <: Widget {
             case UiEvent.KeyDown(Key.Enter, _) =>
                 state.activateSearchHistorySelection()
                 true
+            // Delete 删选中项（和点 ✕ 等价，但键盘不用找鼠标）
+            case UiEvent.KeyDown(Key.Delete, _) =>
+                state.removeSelectedSearchHistory()
+                true
+            case UiEvent.KeyDown(Key.Home, _) =>
+                state.jumpSearchHistorySelection(false)
+                true
+            case UiEvent.KeyDown(Key.End, _) =>
+                state.jumpSearchHistorySelection(true)
+                true
             case _ => false
         }
     }

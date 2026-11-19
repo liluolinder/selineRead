@@ -6371,6 +6371,29 @@ public class AppState {
         searchHistoryIndex.value = next
     }
 
+    /** 删除当前键盘选中的历史项（面板里按 Delete；删完选中项夹回有效范围）。 */
+    public func removeSelectedSearchHistory(): Bool {
+        let index = searchHistoryIndex.value
+        let size = Int64(searchHistory.value.size)
+        if (index < 0 || index >= size) {
+            return false
+        }
+        let keyword = searchHistory.value[index]
+        removeSearchKeyword(keyword)
+        // removeSearchKeyword 已经夹过；面板仍然打开（和点 ✕ 删除一致，可连续删）
+        true
+    }
+
+    /** Home/End：跳到历史列表第一项/最后一项。 */
+    public func jumpSearchHistorySelection(toLast: Bool): Unit {
+        let size = Int64(searchHistory.value.size)
+        if (size <= 0) {
+            searchHistoryIndex.value = -1
+            return
+        }
+        searchHistoryIndex.value = if (toLast) { size - 1 } else { 0 }
+    }
+
     /** 回车：把当前选中的历史关键词填进搜索并发起搜索（未选中返回 false）。 */
     public func activateSearchHistorySelection(): Bool {
         let index = searchHistoryIndex.value
