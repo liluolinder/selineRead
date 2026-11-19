@@ -11,8 +11,13 @@ import std.fs.Path
 import chui.*
 import seline_ui.*
 
-/** 下载行内容高度（固定：虚拟化要按它算滚动几何）。 */
-let DOWNLOAD_ROW_H: Float32 = 104.0
+/**
+ * 下载行高度（固定：虚拟化要按它算滚动几何）。
+ *
+ * 内容最高的情况（标题行 + 进度条 + 错误行 + 动作按钮）是 78，所以 88 够用；
+ * 之前定 104 是"先安全再收"，实际看下来行距偏空。
+ */
+let DOWNLOAD_ROW_H: Float32 = 88.0
 
 /** 虚拟化占位：只占高度、不建任何子控件（列表里被裁掉的那些行用它顶位）。 */
 class FixedHeightSpacer <: Widget {
@@ -895,7 +900,7 @@ func downloadsPage(state: AppState): Unit {
                         }
                         var index = first
                         while (index < last) {
-                            downloadRow(state, visible[index])
+                            DownloadRowView(state, visible[index])
                             index += 1
                         }
                         if (last < total) {
@@ -985,98 +990,6 @@ func downloadToolbar(state: AppState): Unit {
     }.hug().fillWidth().padding(2.0, 0.0, 2.0, 0.0)
 }
 
-/** 一条下载记录：标题 + 进度条 + 状态/速度 + 停止。 */
-func downloadRow(state: AppState, item: DownloadItem): Unit {
-    let theme = selineTheme()
-    let palette = theme.palette
-    HStack(spacing: vp(SELINE_SPACE_MD)) {
-        // 左侧书本封面缩略图（2:3）：没有封面 URL 时 drawBookCover 会画默认封面
-        DownloadCoverThumb(state, item.cover, 44.0)
-        VStack(spacing: vp(4.0)) {
-            HStack(spacing: vp(SELINE_SPACE_SM)) {
-                Label(item.title).fontSize(theme.fontBody).bold()
-                Label(item.status).fontSize(theme.fontCaption)
-                    .foregroundColor(if (item.status == DL_FAILED) {
-                        palette.danger
-                    } else {
-                        palette.textMuted
-                    })
-                Spacer()
-                Label(item.progressText()).fontSize(theme.fontCaption).muted()
-            }.hug().fillWidth()
-            DownloadProgressBar(percent: item.percent(), height: 6.0)
-            if (!item.error.isEmpty()) {
-                // 只占一行：错误文本换行会把固定行高撑破（虚拟化要求行高稳定）
-                Label(item.error).fontSize(theme.fontCaption)
-                    .foregroundColor(palette.danger).wrap().maxLines(1)
-            }
-            // 已结束的任务给文件操作：打开（看内容）/ 文件夹（定位）/ 重新下载
-            if (!item.active()) {
-                HStack(spacing: vp(SELINE_SPACE_XS)) {
-                    if (item.status == DL_COMPLETED) {
-                        SelineButton("打开", {=> state.openDownloadedFile(item.taskId)},
-                            glyph: "doc", kind: SelineButtonKind.Ghost, compact: true)
-                    } else {
-                        SelineButton("重新下载", {=> state.retryDownload(item.taskId)},
-                            glyph: "refresh", kind: SelineButtonKind.Ghost, compact: true)
-                    }
-                    SelineButton("文件夹", {=> state.revealDownloadedFile(item.taskId)},
-                        glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
-                    // 删除文件不可恢复：走确认弹窗（askDeleteDownloadedFile → 弹窗 → 确认）
-                    SelineButton("删除", {=> state.askDeleteDownloadedFile(item.taskId)},
-                        glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
-                }.hug()
-            }
-        }.flex()
-        if (item.active()) {
-            SelineButton("停止", {=> state.stopDownload(item.taskId)}, glyph: "close",
-                kind: SelineButtonKind.Ghost, compact: true)
-        }
-    }.hug().fillWidth()
-        .padding(12.0)
-        .background(palette.surfaceRaised, vp(10.0))
-        // 固定行高：虚拟化按 行高 + 行距 算滚动几何，行高必须稳定
-        .height(DOWNLOAD_ROW_H)
-}
-
-/** 下载行左侧的小封面（2:3，与书籍卡片同一套封面管线）。 */
-class DownloadCoverThumb <: Widget {
-    private let state: AppState
-    private let url: String
-    private let thumbWidth: Float32
-    private var frame = Rect.zero()
-
-    init(state: AppState, url: String, width: Float32) {
-        this.state = state
-        this.url = url
-        this.thumbWidth = width
-        emit(this)
-    }
-
-    public func measure(_: UiContext, _: Size): Size {
-        Size(thumbWidth, thumbWidth / BOOK_COVER_ASPECT)
-    }
-
-    public func layout(_: UiContext, rect: Rect): Unit {
-        frame = rect
-    }
-
-    public func draw(ctx: UiContext): Unit {
-        drawBookCover(ctx, state, url, frame, 6.0)
-    }
-
-    public func handle(_: UiContext, _: UiEvent): Bool {
-        false
-    }
-
-    public func isFlexible(): Bool {
-        false
-    }
-
-    public func acceptsStretch(_: Axis): Bool {
-        false
-    }
-}
 
 /** 细进度条。 */
 class DownloadProgressBar <: Widget {
