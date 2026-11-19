@@ -79,6 +79,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 账号页「网站下载记录」（服务端历史，含其它设备，可分页） | 完成 |
 | 账号页「编辑资料」：改昵称 / Kindle 推送邮箱 | 完成 |
 | 搜索筛选支持**出版年份范围**（接口的 `yearFrom`/`yearTo`，之前一直没用上） | 完成 |
+| 界面缩放快捷键：`Ctrl+=` / `Ctrl+-` 放大缩小、`Ctrl+0` 恢复 100% | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
@@ -170,6 +171,31 @@ submitSearch: '三体' order='' lang='chinese' ext='epub' yearFrom=2008 yearTo=2
 单测 +3：`parseSearchYearRejectsInvalid`（长度/非数字/越界）、
 `normalizeSearchYearsSwapsReversedRange`（填反交换、单端、非法）、
 `searchYearFilterSummaryIncludesRange`（摘要文案）。
+
+## 界面缩放快捷键
+
+设置页早就有「界面缩放」三档（100% / 125% / 150%），但改一次要进设置点两下。
+现在支持随时用键盘切：
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Ctrl + =`（或小键盘 `+`） | 放大一档（到 150% 停住） |
+| `Ctrl + -`（或小键盘 `-`） | 缩小一档（到 100% 停住） |
+| `Ctrl + 0` | 恢复 100% |
+
+- 走 `zoomInUi()` / `zoomOutUi()` / `resetUiZoom()` → 复用 `setUiScaleIndex()`：
+  夹到 `[0, 2]` 档、立即 `setScaling` 生效（不用重启）、落盘、toast 显示当前百分比；
+- 按键在 `GlobalShortcuts.handle()`：`=`/`-` 在 sdl 里是 `RawScancode`
+  （`SDL_SCANCODE_EQUALS=46`、`MINUS=45`、小键盘 `KP_PLUS=87`/`KP_MINUS=86`），
+  `0` 是 `Key.Digit(48)`（`Ctrl+1..6` 仍是切页签）；焦点在输入框里时 `Ctrl` 组合照样生效；
+- 快捷键帮助面板（`Ctrl+K`）与 `shortcut_help.cj` 列表已同步。
+
+验证：
+- 单测 `zoomShortcutsClampAtBounds`（下界不越界 / 两档放大 / 上界停住 / 归零）→ `cjpm test` **79/79**；
+- 探针 `SELINE_READ_UI_SCALE=1.25` 实测：日志 `ui scale -> 1.250000`，
+  截图确认界面整体放大且快捷键面板出现两条新说明。
+- **限制**：chui 没有合成键盘事件的公开 API，所以"真按键 → 快捷键"这一段没法用探针端到端跑，
+  只验证了状态方法/夹取与缩放效果；按键分支代码很短，已按 scancode 常量写好注释。
 
 ## 账号页「编辑资料」（昵称 / Kindle 邮箱）
 
@@ -399,6 +425,7 @@ $env:SELINE_READ_HOME_SEARCH="三体"          # 先切热门页再搜书（避�
 $env:SELINE_READ_SEARCH_AUTHOR="某作者"       # 点作者名搜书（和详情页作者链接同一路径）
 $env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记录」（服务端历史）
 $env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」弹窗（截图用，不保存）
+$env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`
 > 这类探针会**写用户 config/账号文件**，验收后要还原（本轮就踩到：筛选被留在 config 里，

@@ -1251,6 +1251,21 @@ public class AppState {
         showToastNow("界面缩放 ${Int64(value * 100.0)}%（已立即生效）", kind: ToastKind.Info)
         writeDebugLog("ui scale -> ${value}")
     }
+
+    /** Ctrl+= / Ctrl+小键盘+：放大界面（到最大档就停在 150%） */
+    public func zoomInUi(): Unit {
+        setUiScaleIndex(uiScaleIndex() + 1)
+    }
+
+    /** Ctrl+- / Ctrl+小键盘-：缩小界面（到最小档就停在 100%） */
+    public func zoomOutUi(): Unit {
+        setUiScaleIndex(uiScaleIndex() - 1)
+    }
+
+    /** Ctrl+0：界面缩放恢复 100% */
+    public func resetUiZoom(): Unit {
+        setUiScaleIndex(0)
+    }
     /* -------------------------------------------------- 收藏批量取消 */
 
     /** 进入多选模式（清掉上次残留的选中）。 */

@@ -49,6 +49,7 @@ let SEARCH_FOCUS_ID: String = "read-search-field"
  * 全局快捷键（桌面）：
  *
  * - `Ctrl+F` 聚焦搜索框；`Ctrl+R` 刷新当前列表；`Ctrl+1..6` 切换一级页签；
+ * - `Ctrl+=` / `Ctrl+-` 放大/缩小界面；`Ctrl+0` 恢复 100%；
  * - `Esc` 按层级关闭（筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索）。
  *
  * 它是 ZStack 的最后一个子节点：chui 后画的先派发键盘事件，所以能比内容区先看到按键；
@@ -97,10 +98,33 @@ class GlobalShortcuts <: Widget {
                         if (!ctx.keyModifiers().command) {
                             return false
                         }
+                        // Ctrl+0：界面缩放恢复 100%（Ctrl+1..6 是切页签）
+                        if (code == 48) {
+                            state.resetUiZoom()
+                            writeDebugLog("shortcut: ctrl+0 reset zoom")
+                            return true
+                        }
                         let index = Int64(code) - 49
                         if (index >= 0 && index <= 5) {
                             state.tabSelectFromRail(index)
                             writeDebugLog("shortcut: ctrl+${index + 1} -> tab ${index}")
+                            return true
+                        }
+                        return false
+                    case Key.RawScancode(code) =>
+                        // '=' / '-' 和小键盘 +/- 在 sdl 里是 RawScancode
+                        // （SDL_SCANCODE_EQUALS=46、MINUS=45、KP_PLUS=87、KP_MINUS=86）
+                        if (!ctx.keyModifiers().command) {
+                            return false
+                        }
+                        if (code == 46 || code == 87) {
+                            state.zoomInUi()
+                            writeDebugLog("shortcut: ctrl+= zoom in")
+                            return true
+                        }
+                        if (code == 45 || code == 86) {
+                            state.zoomOutUi()
+                            writeDebugLog("shortcut: ctrl+- zoom out")
                             return true
                         }
                         return false

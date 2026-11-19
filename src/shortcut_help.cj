@@ -28,6 +28,8 @@ func shortcutEntries(): ArrayList<ShortcutEntry> {
     rows.add(ShortcutEntry("Ctrl + K", "打开/关闭这个快捷键面板"))
     rows.add(ShortcutEntry("Ctrl + R", "重新加载当前页面"))
     rows.add(ShortcutEntry("Ctrl + 1 … 6", "切换到第 1~6 个页签"))
+    rows.add(ShortcutEntry("Ctrl + = / Ctrl + -", "放大 / 缩小界面（100% → 150%）"))
+    rows.add(ShortcutEntry("Ctrl + 0", "界面缩放恢复 100%"))
     rows.add(ShortcutEntry("Esc", "逐层关闭浮层，或从详情/搜索返回"))
     rows.add(ShortcutEntry("鼠标侧键 / 返回键", "二级页面返回"))
     rows.add(ShortcutEntry("双击标题栏", "最大化 / 还原"))

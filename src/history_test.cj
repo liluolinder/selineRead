@@ -1245,3 +1245,23 @@ func searchYearFilterSummaryIncludesRange(): Unit {
     let summary = state.searchFilterSummary()
     @Expect(summary.contains("2020–2023"), true)
 }
+
+/* -------------------------------------------------- UI 缩放快捷键 */
+
+@Test
+func zoomShortcutsClampAtBounds(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.uiScaleIndex(), 0)
+    // 已经是 100%，再缩小还是 100%
+    state.zoomOutUi()
+    @Expect(state.uiScaleIndex(), 0)
+    state.zoomInUi()
+    @Expect(state.uiScaleIndex(), 1)
+    state.zoomInUi()
+    @Expect(state.uiScaleIndex(), 2)
+    // 最大档再放大不越界
+    state.zoomInUi()
+    @Expect(state.uiScaleIndex(), 2)
+    state.resetUiZoom()
+    @Expect(state.uiScaleIndex(), 0)
+}
