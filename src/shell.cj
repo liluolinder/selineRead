@@ -171,11 +171,13 @@ func activeDownloadsPill(state: AppState): Unit {
     }
     VStack(spacing: vp(0.0)) {
         Spacer()
+        // 放左下角：右下角是「回到顶部」按钮（滚过一屏时出现）和下载页的
+        // "打开文件夹" FAB，胶囊放右下会和它们叠在一起（截图撞过）
         HStack(spacing: vp(0.0)) {
-            Spacer()
             SelineButton(text, {=> state.tabSelectFromRail(TAB_DOWNLOADS)},
                 glyph: "download", kind: SelineButtonKind.Primary, compact: true)
-        }.hug().fillWidth().padding(0.0, 0.0, 20.0, 0.0)
+            Spacer()
+        }.hug().fillWidth().padding(20.0, 0.0, 0.0, 0.0)
         if (isMobileLayout()) {
             // 手机底部有悬浮页签胶囊（84 高），提示条放在它上面
             FixedHeightSpacer(MOBILE_TAB_BAR_SPACE)
