@@ -1439,3 +1439,41 @@ func clearRecordsConfirmFlow(): Unit {
     @Expect(state.downloadItems.value.size, 1)
     @Expect(state.downloadItems.value[0].taskId, "t2")
 }
+
+@Test
+func removeAccountConfirmFlow(): Unit {
+    let state = AppState(persist: false)
+    state.accounts.value = ArrayList<AccountEntry>()
+    state.accounts.value.add(AccountEntry("a@b.c", "liluo", "43928338", "key1", "zh", true))
+    state.accounts.value.add(AccountEntry("", "second", "111", "key2", "zh", false))
+    // ask first: nothing removed yet
+    state.askRemoveAccount("111")
+    @Expect(state.pendingRemoveAccountId.value, "111")
+    @Expect(state.pendingRemoveAccountLabel(), "second")
+    @Expect(state.accounts.value.size, 2)
+    // cancel keeps everything
+    state.cancelRemoveAccount()
+    @Expect(state.pendingRemoveAccountId.value, "")
+    @Expect(state.accounts.value.size, 2)
+    // confirm removes it (not the current account -> no logout/network)
+    state.askRemoveAccount("111")
+    state.confirmRemoveAccount()
+    @Expect(state.accounts.value.size, 1)
+    @Expect(state.pendingRemoveAccountId.value, "")
+    @Expect(state.pendingRemoveAccountLabel(), "")
+}
+
+@Test
+func badgeHiddenUntilProfileLoaded(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    // 资料还没拉到时 confirmed 默认 false，但不能显示"未验证邮箱"
+    @Expect(state.accountStatusBadge(), "")
+    state.accountProfileKnown.value = true
+    @Expect(state.accountStatusBadge(), "未验证邮箱")
+    state.accountConfirmed.value = true
+    @Expect(state.accountStatusBadge(), "")
+    // 退出后一律不显示
+    state.clearAccountScopedData()
+    @Expect(state.accountStatusBadge(), "")
+}

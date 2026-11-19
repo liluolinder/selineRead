@@ -245,6 +245,9 @@ func appShell(state: AppState): Unit {
     if (state.clearRecordsConfirmOpen.value) {
         clearRecordsDialog(state)
     }
+    if (!state.pendingRemoveAccountId.value.isEmpty()) {
+        removeAccountDialog(state)
+    }
     // 底部右侧 toast：所有"横幅式"报错都走这里（几何由 seline_ui 统一处理：
     // 手机上会收窄到视口内、并抬到底部胶囊上方）
     SelineToastOverlay(state.toastText.value, state.toastSpring,

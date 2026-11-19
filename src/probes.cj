@@ -755,6 +755,18 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 截图用：种一条"下载中"的假任务，验证右下角全局进度胶囊
         state.seedActiveDownloadForTest()
     }
+    if ((getVariable("SELINE_READ_REMOVE_ACCOUNT") ?? "") == "1") {
+        // screenshot only: open the delete-account confirmation (never confirm it)
+        let _ = spawn {=>
+            sleep(2000 * Duration.millisecond)
+            app.postToUi({=>
+                state.setRootTab(TAB_ACCOUNT)
+                if (!state.accounts.value.isEmpty()) {
+                    state.askRemoveAccount(state.accounts.value[0].userId)
+                }
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_CLEAR_RECORDS") ?? "") == "1") {
         // 截图用：种入下载记录并打开「清空记录」确认框
         state.seedDownloadHistoryForTest(extraCount: 6)

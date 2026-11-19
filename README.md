@@ -318,6 +318,23 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 删除账号二次确认（顺手修了徽标误报）
+
+账号卡片上的「删除」以前是**点一下就删**——删掉的是本机保存的凭证（含密码），
+如果删的是当前账号还会直接退出登录，属于不可撤销操作，和"删除下载文件"一样该确认。
+
+- 点「删除」先弹确认框：显示账号名 + "会从本机移除保存的账号信息；如果它正在登录，
+  会同时退出登录。以后要再用需要重新输入密码登录。"，按钮「取消 / 删除账号（危险色）」；
+- Esc / 点遮罩 / 取消都能关；只有确认才真的调用 `removeAccount()`。
+
+**顺带修了上一轮徽标的误报**：资料还没拉到时 `confirmed` 默认是 `false`，
+截图里普通账号被显示成「未验证邮箱」。现在加 `accountProfileKnown`，
+只有 `/user/profile` 成功返回后才显示徽标（截图复验：未拉到时无徽标）。
+
+验证：单测 `removeAccountConfirmFlow`（先弹确认 → 取消不变 → 确认才删）+
+`badgeHiddenUntilProfileLoaded` → `cjpm test` **91/91**；
+探针 `SELINE_READ_REMOVE_ACCOUNT=1` 截图确认确认框文案与按钮。
+
 ## 「清空下载记录」改名 + 二次确认
 
 下载页原来的「清空已结束」按钮语义含糊：用户不知道它是**只清列表**还是**连文件一起删**。
@@ -554,6 +571,7 @@ $env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」�
 $env:SELINE_READ_ACTIVE_DOWNLOAD="1"         # 种一条 45% 的假下载，截全局进度胶囊
 $env:SELINE_READ_ACCOUNT_BADGE="premium"     # 强制账号徽标（premium / unconfirmed）截图用
 $env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清空记录」确认框
+$env:SELINE_READ_REMOVE_ACCOUNT="1"          # 账号页弹「删除账号」确认框（截图用，不会真删）
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

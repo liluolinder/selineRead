@@ -1799,6 +1799,8 @@ public class AppState {
     /** 账号是否 Premium / 邮箱是否已验证（来自 /user/profile）。 */
     public let accountPremium = State<Bool>(false)
     public let accountConfirmed = State<Bool>(false)
+    /** 资料是否已成功拉取过（没拉到时不能让 confirmed=false 看起来像"未验证邮箱"）。 */
+    public let accountProfileKnown = State<Bool>(false)
 
     /** 账号资料编辑弹窗（昵称 + Kindle 邮箱）。 */
     public let profileEditOpen = State<Bool>(false)
@@ -1992,6 +1994,41 @@ public class AppState {
     }
 
     /** 从列表删除账号；删的是当前账号就退出登录。 */
+    /** Pending account id waiting for delete confirmation ("" = nothing). */
+    public let pendingRemoveAccountId = State<String>("")
+
+    /** Ask before deleting an account: it removes the locally saved credential. */
+    public func askRemoveAccount(userId: String): Unit {
+        if (userId.isEmpty()) {
+            return
+        }
+        pendingRemoveAccountId.value = userId
+    }
+
+    public func cancelRemoveAccount(): Unit {
+        pendingRemoveAccountId.value = ""
+    }
+
+    /** Confirmed: actually remove the account (logs out if it is the current one). */
+    public func confirmRemoveAccount(): Unit {
+        let userId = pendingRemoveAccountId.value
+        pendingRemoveAccountId.value = ""
+        if (userId.isEmpty()) {
+            return
+        }
+        removeAccount(userId)
+    }
+
+    /** Label of the account waiting for delete confirmation ("" if none). */
+    public func pendingRemoveAccountLabel(): String {
+        for (entry in accounts.value) {
+            if (entry.userId == pendingRemoveAccountId.value) {
+                return entry.label()
+            }
+        }
+        ""
+    }
+
     public func removeAccount(userId: String): Unit {
         let kept = ArrayList<AccountEntry>()
         var wasDefault = false
@@ -4522,6 +4559,7 @@ public class AppState {
         accountKindleEmail.value = ""
         accountPremium.value = false
         accountConfirmed.value = false
+        accountProfileKnown.value = false
         quotaKnown.value = false
         quotaToday.value = 0
         quotaLimit.value = 0
@@ -4701,6 +4739,7 @@ public class AppState {
         accountKindleEmail.value = outcome.kindleEmail
         accountPremium.value = outcome.premium
         accountConfirmed.value = outcome.confirmed
+        accountProfileKnown.value = true
         loginMessage.value = "已登录 · ${outcome.quota}"
         writeDebugLog("profile ok: ${outcome.quota}")
     }
@@ -6182,7 +6221,7 @@ public class AppState {
 
     /** 账号状态徽标：`""` = 不显示；`Premium` / `Premium · 已验证` / `未验证邮箱`。 */
     public func accountStatusBadge(): String {
-        if (!loggedIn.value) {
+        if (!loggedIn.value || !accountProfileKnown.value) {
             return ""
         }
         accountStatusBadgeFor(accountPremium.value, accountConfirmed.value)
@@ -7255,6 +7294,10 @@ public class AppState {
     public func handleEscapeShortcut(): Bool {
         if (shortcutHelpOpen.value) {
             closeShortcutHelp()
+            return true
+        }
+        if (!pendingRemoveAccountId.value.isEmpty()) {
+            cancelRemoveAccount()
             return true
         }
         if (clearRecordsConfirmOpen.value) {
