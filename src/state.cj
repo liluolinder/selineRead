@@ -1929,16 +1929,12 @@ public class AppState {
             loginMessage.value = "切换账号失败：${friendlyErrorMessage(failure)}"
             return
         }
+        // 换号后所有"按账号"的数据都要重来（含网站下载记录、Kindle 邮箱、弹窗）；
+        // 必须先清再写，否则会把刚设好的 loggedIn/昵称也清掉
+        clearAccountScopedData()
         loggedIn.value = true
         accountId.value = entry.userId
         accountName.value = entry.label()
-        // 换号后所有"按账号"的数据都要重来
-        favoritesGeneration += 1
-        favoritesLoaded = false
-        favorites.value = ArrayList<BookCell>()
-        favoritesSorted.value = ArrayList<BookCell>()
-        favoritesNextPage.value = 0
-        invalidateServerDownloads()
         favoritesError.value = ""
         detailGeneration += 1
         detailOpen.value = false
@@ -4461,21 +4457,39 @@ public class AppState {
     }
 
     /** 退出登录：删凭证、换回游客客户端。 */
-    public func logout(): Unit {
-        // 只退出当前会话；已保存的账号仍留在列表里（下次可切换回来）
+    /**
+     * 清掉"按账号"的所有数据（退出登录 / 换号时调用）。
+     *
+     * 抽出来是为了不漏项：第 60 轮的「网站下载记录」就漏了在 logout 里清，
+     * 退出后账号页还会显示上一个账号的下载历史；弹窗也得关（里面预填着旧账号的昵称）。
+     */
+    public func clearAccountScopedData(): Unit {
         loggedIn.value = false
         favoritesGeneration += 1
         profileGeneration += 1
         favoritesLoaded = false
         favorites.value = ArrayList<BookCell>()
+        favoritesSorted.value = ArrayList<BookCell>()
         favoritesNextPage.value = 0
         favoritesError.value = ""
+        invalidateServerDownloads()
         accountName.value = ""
         accountId.value = ""
+        accountKindleEmail.value = ""
         quotaKnown.value = false
         quotaToday.value = 0
         quotaLimit.value = 0
         quotaLoading.value = false
+        // 这些弹窗里预填的是旧账号数据，必须关掉
+        profileEditOpen.value = false
+        profileEditBusy.value = false
+        profileEditMessage.value = ""
+        accountNoteOpen.value = false
+    }
+
+    public func logout(): Unit {
+        // 只退出当前会话；已保存的账号仍留在列表里（下次可切换回来）
+        clearAccountScopedData()
         loginMessage.value = "已退出登录"
         let site = match (this.client) {
             case Some(box) => box.value.currentSiteUrl()

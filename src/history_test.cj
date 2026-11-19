@@ -1330,3 +1330,38 @@ func yearFilterCountsAsActiveFilter(): Unit {
     @Expect(state.searchYearToText.value, "")
     @Expect(state.searchFilterSummary().contains("年"), false)
 }
+
+/* -------------------------------------------------- 账号维度数据清理 */
+
+@Test
+func clearAccountScopedDataClearsEverything(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    state.accountName.value = "liluo"
+    state.accountId.value = "43928338"
+    state.accountKindleEmail.value = "kindle@example.com"
+    state.quotaKnown.value = true
+    state.quotaToday.value = 3
+    state.quotaLimit.value = 10
+    state.favorites.value.add(BookCell(1, "h", "t", "a", "", ""))
+    state.favoritesNextPage.value = 2
+    state.serverDownloads.value.add(BookCell(2, "h2", "t2", "a", "", ""))
+    state.serverDownloadsNextPage.value = 3
+    state.profileEditOpen.value = true
+    state.accountNoteOpen.value = true
+    state.clearAccountScopedData()
+    @Expect(state.loggedIn.value, false)
+    @Expect(state.accountName.value, "")
+    @Expect(state.accountId.value, "")
+    @Expect(state.accountKindleEmail.value, "")
+    @Expect(state.quotaKnown.value, false)
+    @Expect(state.quotaToday.value, 0)
+    @Expect(state.favorites.value.isEmpty(), true)
+    @Expect(state.favoritesNextPage.value, 0)
+    // 网站下载记录也必须清（第 60 轮漏过这一项）
+    @Expect(state.serverDownloads.value.isEmpty(), true)
+    @Expect(state.serverDownloadsNextPage.value, 0)
+    // 预填旧账号数据的弹窗要关掉
+    @Expect(state.profileEditOpen.value, false)
+    @Expect(state.accountNoteOpen.value, false)
+}
