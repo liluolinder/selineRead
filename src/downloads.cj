@@ -100,11 +100,25 @@ public func formatBytes(bytes: Int64): String {
         return "${bytes / 1024} KB"
     }
     if (bytes < 1024 * 1024 * 1024) {
-        let hundredths = bytes * 100 / (1024 * 1024)
-        return "${hundredths / 100}.${hundredths % 100} MB"
+        return "${twoDecimals(bytes, 1024 * 1024)} MB"
     }
-    let hundredths = bytes * 100 / (1024 * 1024 * 1024)
-    "${hundredths / 100}.${hundredths % 100} GB"
+    "${twoDecimals(bytes, 1024 * 1024 * 1024)} GB"
+}
+
+/**
+ * `bytes / unit` 保留两位小数，**小数部分补零**。
+ *
+ * 之前直接拼 `${hundredths % 100}`：1.05 MB 会显示成 "1.5 MB"、1.00 MB 显示成 "1.0 MB"
+ * （小数部分没补零会把 05 变成 5），写单测时才发现。
+ */
+private func twoDecimals(bytes: Int64, unit: Int64): String {
+    let hundredths = bytes * 100 / unit
+    let whole = hundredths / 100
+    let frac = hundredths % 100
+    if (frac < 10) {
+        return "${whole}.0${frac}"
+    }
+    "${whole}.${frac}"
 }
 
 /** 正在下载的条目数（等待中 + 下载中）。 */

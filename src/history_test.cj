@@ -1591,3 +1591,78 @@ func kindleMenuItemOnlyWhenBound(): Unit {
     }
     @Expect(labels.contains("发送到 Kindle"), true)
 }
+
+/* -------------------------------------------------- 站点地址归一化 */
+
+@Test
+func siteUrlNormalizationCases(): Unit {
+    // 没写协议：补 https://
+    @Expect(normalizeSiteUrl("zh.z-lib.gs"), "https://zh.z-lib.gs")
+    // 多余空白 / 末尾斜杠
+    @Expect(normalizeSiteUrl("  http://b.com/  "), "http://b.com")
+    @Expect(normalizeSiteUrl("https://a.com//"), "https://a.com")
+    // 误填了 eapi 路径：去掉
+    @Expect(normalizeSiteUrl("https://a.com/eapi"), "https://a.com")
+    // 空串原样返回
+    @Expect(normalizeSiteUrl(""), "")
+    @Expect(normalizeSiteUrl("   "), "")
+}
+
+@Test
+func displayAndOfficialSiteHelpers(): Unit {
+    // 展示统一带尾部斜杠
+    @Expect(displaySiteUrl("zh.z-lib.gs"), "https://zh.z-lib.gs/")
+    @Expect(displaySiteUrl(""), "")
+    // 官方地址（带不带斜杠都算）
+    @Expect(isOfficialSiteUrl(OFFICIAL_SITES[0]), true)
+    @Expect(isOfficialSiteUrl(OFFICIAL_SITES[0] + "/"), true)
+    @Expect(isOfficialSiteUrl("https://example.invalid"), false)
+    @Expect(isOfficialSiteUrl(""), false)
+}
+
+/* -------------------------------------------------- HTML 片段转纯文本 */
+
+@Test
+func plainTextStripsTagsAndEntities(): Unit {
+    @Expect(plainText("<p>Hello <b>world</b></p>"), "Hello world")
+    @Expect(plainText("A &amp; B"), "A & B")
+    @Expect(plainText("&lt;tag&gt;"), "<tag>")
+    @Expect(plainText("&quot;q&quot;"), "\"q\"")
+    @Expect(plainText("it&#39;s"), "it's")
+    @Expect(plainText("a&nbsp;b"), "a b")
+    // 未知实体原样保留（不要悄悄吞掉）
+    @Expect(plainText("x &weird; y"), "x &weird; y")
+    // 未闭合实体：原样输出
+    @Expect(plainText("x &amp"), "x &amp")
+    // 纯文本不受影响
+    @Expect(plainText("普通中文"), "普通中文")
+}
+
+/* -------------------------------------------------- 字节格式化 */
+
+@Test
+func formatBytesCases(): Unit {
+    @Expect(formatBytes(0), "0 B")
+    @Expect(formatBytes(1023), "1023 B")
+    @Expect(formatBytes(1024), "1 KB")
+    @Expect(formatBytes(1024 * 1024), "1.00 MB")
+    @Expect(formatBytes(1024 * 1024 * 3 / 2), "1.50 MB")
+    @Expect(formatBytes(1024 * 1024 * 1024), "1.00 GB")
+    // 小数部分以 0 开头：必须补零（曾显示成 1.5 MB）
+    @Expect(formatBytes(1_101_005), "1.05 MB")
+}
+
+/* -------------------------------------------------- 搜索历史包含判断 */
+
+@Test
+func hasSearchKeywordExactMatch(): Unit {
+    let history = ArrayList<String>()
+    history.add("三体")
+    history.add("活着")
+    @Expect(hasSearchKeyword(history, "三体"), true)
+    // 只认完全相等（不做前缀/包含匹配）
+    @Expect(hasSearchKeyword(history, "三"), false)
+    @Expect(hasSearchKeyword(history, ""), false)
+    let empty = ArrayList<String>()
+    @Expect(hasSearchKeyword(empty, "三体"), false)
+}

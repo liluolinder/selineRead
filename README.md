@@ -319,6 +319,26 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 补纯函数单测，顺手抓到 formatBytes 的补零 bug
+
+站点这轮仍不可达，改成做**离线可做的事**：审计"顶层纯函数是否被单测引用"，
+给没覆盖的工具函数补测试（站点地址归一化 / HTML 片段转纯文本 / 字节格式化 / 搜索历史判断）。
+写测试过程中抓到一个真 bug：
+
+- `formatBytes()` 拼小数部分时没补零：`1.05 MB` 会显示成 **"1.5 MB"**、
+  `1.00 MB` 显示成 "1.0 MB"（`hundredths % 100` = 5 时直接拼 "5"）；
+- 现在抽 `twoDecimals()` 统一补零：`1.00 MB` / `1.05 MB` / `1.50 MB` / `1.00 GB`；
+- 下载页的大小、下载日志、封面缓存大小都用这个函数，显示统一了。
+
+新增测试：
+- `siteUrlNormalizationCases`（补协议 / 去尾斜杠 / 去误填的 `/eapi` / 空串）
+- `displayAndOfficialSiteHelpers`（展示用尾斜杠、官方地址识别）
+- `plainTextStripsTagsAndEntities`（去标签、解常见实体、未知实体原样保留、未闭合实体）
+- `formatBytesCases`（B/KB/MB/GB + 补零用例）
+- `hasSearchKeywordExactMatch`（只认完全相等）
+
+→ `cjpm test` **103/103**。
+
 ## 下载进度胶囊改到左下角（和「回到顶部」不再叠）
 
 右下角原本有三个会同时出现的东西：「下载中 N%」胶囊、「回到顶部」按钮（滚过一屏才出现）、
