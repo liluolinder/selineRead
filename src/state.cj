@@ -1012,6 +1012,99 @@ public class AppState {
         [configFilePath(), accountsJsonPath(), downloadsJsonPath()]
     }
 
+    /* -------------------------------------------------- 网站下载记录 */
+
+    /** 进入账号页时懒加载一次（失败不清空已有列表）。 */
+    public func ensureServerDownloadsLoaded(): Unit {
+        if (serverDownloadsLoaded || serverDownloadsLoading.value ||
+            !serverDownloadsError.value.isEmpty() || !loggedIn.value) {
+            return
+        }
+        loadServerDownloads()
+    }
+
+    /** 拉服务端下载记录（reset=false 表示"加载更多"）。 */
+    public func loadServerDownloads(reset!: Bool = true): Unit {
+        if (!loggedIn.value) {
+            serverDownloadsError.value = "登录后查看网站下载记录"
+            return
+        }
+        let clientBox = match (this.client) {
+            case Some(value) => value
+            case None => return
+        }
+        let target = if (reset) { 1 } else { serverDownloadsNextPage.value }
+        if (target <= 0) {
+            return
+        }
+        serverDownloadsGeneration += 1
+        let generation = serverDownloadsGeneration
+        serverDownloadsLoading.value = true
+        if (reset) {
+            serverDownloadsError.value = ""
+        }
+        let _ = spawn {=>
+            try {
+                let page = UserApi.downloaded(clientBox.value, page: target, limit: 24)
+                let cells = cellsFromBooks(page.books, clientBox.value.currentSiteUrl())
+                let hasMore = page.pagination.hasMore()
+                let total = page.pagination.totalItems
+                postToUi({=>
+                    if (generation != serverDownloadsGeneration) {
+                        writeDebugLog("drop stale server downloads: gen=${generation}")
+                        return
+                    }
+                    if (reset) {
+                        serverDownloads.value = cells
+                    } else {
+                        serverDownloads.value = mergeBookCells(serverDownloads.value, cells)
+                    }
+                    serverDownloadsNextPage.value = if (hasMore) { target + 1 } else { 0 }
+                    serverDownloadsLoaded = true
+                    serverDownloadsLoading.value = false
+                    // 该接口不带封面时画的是占位图：记一下空封面数量，排查"为什么全是默认图"
+                    var emptyCovers: Int64 = 0
+                    for (cell in cells) {
+                        if (cell.cover.isEmpty()) {
+                            emptyCovers += 1
+                        }
+                    }
+                    let sampleCover = if (cells.isEmpty()) { "" } else { cells[0].cover }
+                    writeDebugLog("server downloads: page=${target} count=${cells.size} " +
+                        "total=${total} next=${serverDownloadsNextPage.value} " +
+                        "emptyCovers=${emptyCovers} sampleCover='${sampleCover}'")
+                })
+            } catch (failure: ZlibError) {
+                postToUi({=>
+                    if (generation != serverDownloadsGeneration) {
+                        return
+                    }
+                    serverDownloadsLoading.value = false
+                    serverDownloadsError.value = "加载网站下载记录失败：${friendlyErrorMessage(failure)}"
+                    writeDebugLog("server downloads failed: ${failure.detail}")
+                })
+            }
+        }
+    }
+
+    /** 加载更多（页底 LoadMoreNotice 触发）。 */
+    public func showMoreServerDownloads(): Unit {
+        if (serverDownloadsNextPage.value > 0 && !serverDownloadsLoading.value) {
+            loadServerDownloads(reset: false)
+        }
+    }
+
+    /** 换号/登出：清掉账号维度的记录。 */
+    private func invalidateServerDownloads(): Unit {
+        serverDownloadsGeneration += 1
+        serverDownloadsLoaded = false
+        serverDownloadsNextPage.value = 0
+        serverDownloadsError.value = ""
+        serverDownloads.value = ArrayList<BookCell>()
+        serverDownloadsLoading.value = false
+    }
+
+    /* -------------------------------------------------- 账号备注 */
     /* -------------------------------------------------- 账号备注 */
 
     /** 打开某账号的备注编辑框（预填已有备注）。 */
@@ -1787,6 +1880,7 @@ public class AppState {
         favorites.value = ArrayList<BookCell>()
         favoritesSorted.value = ArrayList<BookCell>()
         favoritesNextPage.value = 0
+        invalidateServerDownloads()
         favoritesError.value = ""
         detailGeneration += 1
         detailOpen.value = false
@@ -1861,6 +1955,17 @@ public class AppState {
     /** 下一页页码；0 表示没有更多。 */
     public let booklistsNextPage = State<Int64>(0)
     /** 是否看「我的书单」（需要登录）。 */
+    /* -------------------------------------------------- 网站下载记录 */
+
+    /** 服务端下载记录（`/user/book/downloaded`）：账号维度，含其它设备。 */
+    public let serverDownloads = State<ArrayList<BookCell>>(ArrayList<BookCell>())
+    public let serverDownloadsLoading = State<Bool>(false)
+    public let serverDownloadsError = State<String>("")
+    /** 下一页页码（0 = 没有更多）。 */
+    public let serverDownloadsNextPage = State<Int64>(0)
+    private var serverDownloadsLoaded: Bool = false
+    private var serverDownloadsGeneration: Int64 = 0
+
     public let booklistsMine = State<Bool>(false)
     /** 书单排序：`popular`（热门）/ `newest`（最新）—— papi 支持，原样透传。 */
     public let booklistOrder = State<String>("popular")
@@ -4243,6 +4348,7 @@ public class AppState {
         loggedIn.value = true
         favoritesGeneration += 1
         favoritesLoaded = false
+        invalidateServerDownloads()
         favorites.value = ArrayList<BookCell>()
         favoritesNextPage.value = 0
         writeDebugLog("login ok: uid=${outcome.uid} name=${outcome.name}")

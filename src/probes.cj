@@ -687,6 +687,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_SMOKE_TOUR") ?? "") == "1") {
         state.runSmokeTourForTest()
     }
+    if ((getVariable("SELINE_READ_SERVER_DOWNLOADS") ?? "") == "1") {
+        // Real-network check: server-side download history on the account page
+        let _ = spawn {=>
+            sleep(3500 * Duration.millisecond)
+            app.postToUi({=>
+                state.setRootTab(TAB_ACCOUNT)
+                state.loadServerDownloads()
+            })
+        }
+    }
+
     let forceTabEnv = getVariable("SELINE_READ_FORCE_TAB") ?? ""
     if (!forceTabEnv.isEmpty()) {
         // 截图用：--tab=0 和"没指定"在命令行里分不开（会恢复上次页签），

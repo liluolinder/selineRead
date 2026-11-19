@@ -348,6 +348,10 @@ func accountPage(state: AppState): Unit {
                         accountRow(state, entry)
                     }
                 }.hug().fillWidth()
+                // 网站下载记录（服务端，账号维度；本地「下载」页只记本应用发起的下载）
+                if (state.loggedIn.value) {
+                    serverDownloadsSection(state)
+                }
             }.hug().fillWidth().padding(PAGE_PAD, 8.0, PAGE_PAD, 32.0)
         }
     }.fillWidth().fillHeight()

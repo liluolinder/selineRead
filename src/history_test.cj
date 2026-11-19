@@ -1142,3 +1142,33 @@ func searchByAuthorWithEmptyNameIsNoOp(): Unit {
     // 空作者：不搜索、不清空用户当前输入
     @Expect(state.searchText.value, "原有关键词")
 }
+
+/* -------------------------------------------------- 网站下载记录合并 */
+
+@Test
+func mergeBookCellsDedupesById(): Unit {
+    let existing = ArrayList<BookCell>()
+    existing.add(BookCell(1, "h1", "A", "作者", "", ""))
+    existing.add(BookCell(2, "h2", "B", "作者", "", ""))
+    let incoming = ArrayList<BookCell>()
+    // 服务端分页错位时第 2 本可能重复出现
+    incoming.add(BookCell(2, "h2", "B", "作者", "", ""))
+    incoming.add(BookCell(3, "h3", "C", "作者", "", ""))
+    let merged = mergeBookCells(existing, incoming)
+    @Expect(merged.size, 3)
+    @Expect(merged[0].id, 1)
+    @Expect(merged[1].id, 2)
+    @Expect(merged[2].id, 3)
+}
+
+@Test
+func mergeBookCellsKeepsFirstOccurrence(): Unit {
+    let existing = ArrayList<BookCell>()
+    existing.add(BookCell(7, "old", "旧标题", "作者", "", ""))
+    let incoming = ArrayList<BookCell>()
+    incoming.add(BookCell(7, "new", "新标题", "作者", "", ""))
+    let merged = mergeBookCells(existing, incoming)
+    @Expect(merged.size, 1)
+    // 已有条目优先：不因为"新一页提到同一本书"就替换已渲染的卡
+    @Expect(merged[0].title, "旧标题")
+}

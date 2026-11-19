@@ -76,6 +76,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 界面缩放 100% / 125% / 150%（立即生效 + 落盘，重启保持） | 完成 |
 | 长列表「回到顶部」浮动按钮（滚过约一屏才出现，二级页也可用） | 完成 |
 | 详情页作者名可点：点一下搜这位作者的书 | 完成 |
+| 账号页「网站下载记录」（服务端历史，含其它设备，可分页） | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
@@ -142,6 +143,33 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 侧栏（无「分区」分组）：**热门 / 收藏 / 书单 / 下载**，设置固定在底部。
 搜索不再是独立页签：标题栏回车后结果显示在「热门」页签内，点「热门」图标或「回到热门」退出搜索。
+
+## 账号页「网站下载记录」
+
+本地「下载」页只记**本应用发起**的下载，换机器/重装就没了；Z-Library 服务端其实记着
+这个账号在**任意设备**上的下载历史（`GET /eapi/user/book/downloaded`），之前完全没用上。
+
+- 账号页账号卡片下面新增区块「网站下载记录」：
+  - 首次进入懒加载 24 本，滚到底自动加载下一页（`LoadMoreNotice`），顶部显示已加载数量；
+  - 「刷新」按钮重新拉取（`reset`）；
+  - 点击卡片进详情页（和收藏页同一套 `bookGrid`）；
+  - 换号/登出会清空（`invalidateServerDownloads()`，跟收藏的 `favoritesLoaded` 一起重置）；
+  - 分页合并用 `mergeBookCells()` 按 id 去重：服务端分页在"边下边看"时可能重复给出同一本，
+    直接 append 会出现两张一样的卡（单测覆盖）。
+- 说明文案写明"含其它设备；本机「下载」页只记本应用发起的下载"，避免和本地记录混淆。
+
+实测（`SELINE_READ_SERVER_DOWNLOADS=1`，真实账号）：
+
+```
+server downloads: page=1 count=24 total=103 next=2 emptyCovers=0 sampleCover='https://...jpg'
+```
+
+即该账号网站上有 **103 条**下载记录，首屏 24 本；截图确认标题/作者/封面位都正常渲染。
+
+**已知上游问题**：该接口返回的封面 URL 路径是坏的（形如 `.../collections//<hash>.jpg`，
+双斜杠；把各种可能路径都试过仍然 404），所以这批卡片显示**占位封面**。这是接口数据问题，
+不是渲染问题（`emptyCovers=0` 说明 URL 非空、只是取不到图）。日志里保留了 `emptyCovers` 与
+`sampleCover` 便于以后接口修好后快速确认。
 
 ## 详情页作者可点 → 搜这位作者
 
@@ -315,6 +343,7 @@ $env:SELINE_READ_BOOKLIST_MORE_MS="6000"     # 打开书单后 6s 触发「加�
 $env:SELINE_READ_BOOKLISTS_MINE="1"          # 切到「我的书单」（需登录态）
 $env:SELINE_READ_HOME_SEARCH="三体"          # 先切热门页再搜书（避免书单页签分流到书单搜索）
 $env:SELINE_READ_SEARCH_AUTHOR="某作者"       # 点作者名搜书（和详情页作者链接同一路径）
+$env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记录」（服务端历史）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`
 > 这类探针会**写用户 config/账号文件**，验收后要还原（本轮就踩到：筛选被留在 config 里，
