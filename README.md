@@ -318,6 +318,26 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 收藏页显示服务端总数
+
+收藏页以前只显示"已加载了几本"，不显示"一共有多少"——收藏多了以后分页加载，
+用户看不出还有多少没加载。
+
+- `UserApi.saved` 的分页里本来就有 `totalItems`，之前只打了日志；现在存进 `favoritesTotal`；
+- 文案抽成纯函数 `favoritesCountLabel(filtering, total, loaded, filtered)`：
+  - 全加载完 → `12 本收藏`；只加载了一页 → `共 103 本收藏（已加载 20）`；
+  - 筛选态 → `共 103 本收藏 · 筛选后 3 本`；接口没给总数 → 退回已加载数；
+- 顺带：下载完成后把「网站下载记录」标记为过期（`markServerDownloadsStale()`），
+  下次进账号页静默重拉——不直接清空，避免正在看列表时闪一下空态。
+
+验证：单测 `favoritesCountLabelShowsTotal`（4 种文案）+ `clearAccountScopedDataClearsFavoritesTotal`
+→ `cjpm test` **86/86**；真实账号（1 本收藏、total=1）截图确认工具条显示「1 本收藏」。
+「共 N 本（已加载 M）」那种文案账号数据不够（只有 1 本收藏），靠单测覆盖。
+
+> 这轮中途站点又挂了：收藏页停在骨架（`favorites loaded` 一直没出现），
+> 说明是网络问题不是代码问题；站点恢复后同一命令立刻正常加载。
+> 应用侧有 20s bootstrap watchdog，超时会切到"站点连接失败"卡片（不会永远转圈）。
+
 ## 退出登录/换号时的账号数据清理
 
 第 60 轮加的「网站下载记录」漏了在 `logout()` 里清 —— 退出登录后账号页还会显示

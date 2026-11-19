@@ -1365,3 +1365,26 @@ func clearAccountScopedDataClearsEverything(): Unit {
     @Expect(state.profileEditOpen.value, false)
     @Expect(state.accountNoteOpen.value, false)
 }
+
+@Test
+func clearAccountScopedDataClearsFavoritesTotal(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    state.favoritesTotal.value = 37
+    state.favorites.value.add(BookCell(1, "h", "t", "a", "", ""))
+    state.clearAccountScopedData()
+    @Expect(state.favoritesTotal.value, 0)
+    @Expect(state.favorites.value.isEmpty(), true)
+}
+
+@Test
+func favoritesCountLabelShowsTotal(): Unit {
+    // 只加载了一页但知道总数：要把总数和已加载都显示出来
+    @Expect(favoritesCountLabel(false, 103, 20, 20), "共 103 本收藏（已加载 20）")
+    // 全部加载完：只显示总数
+    @Expect(favoritesCountLabel(false, 12, 12, 12), "12 本收藏")
+    // 不知道总数（接口没给）：退回已加载数
+    @Expect(favoritesCountLabel(false, 0, 7, 7), "7 本收藏")
+    // 筛选态
+    @Expect(favoritesCountLabel(true, 103, 20, 3), "共 103 本收藏 · 筛选后 3 本")
+}

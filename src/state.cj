@@ -1122,6 +1122,16 @@ public class AppState {
         }
     }
 
+    /**
+     * 仅标记"网站下载记录"过期（保留当前列表，下次进账号页静默重拉）。
+     *
+     * 下载完成时调用：服务端记录多了一条，但用户可能正在看这个列表，
+     * 直接清空会闪一下空态。
+     */
+    private func markServerDownloadsStale(): Unit {
+        serverDownloadsLoaded = false
+    }
+
     /** 换号/登出：清掉账号维度的记录。 */
     private func invalidateServerDownloads(): Unit {
         serverDownloadsGeneration += 1
@@ -2119,6 +2129,8 @@ public class AppState {
     public let favoritesError = State<String>("")
     /** 下一页页码；0 表示没有更多（或未登录）。 */
     public let favoritesNextPage = State<Int64>(0)
+    /** 服务端返回的收藏总数（0 = 未知）。 */
+    public let favoritesTotal = State<Int64>(0)
     private var favoritesLoaded: Bool = false
     /** 验收用：断网时假装客户端已就绪（只由 debug 探针设置，见 markClientReadyForTest）。 */
     private var fakeClientReady: Bool = false
@@ -4471,6 +4483,7 @@ public class AppState {
         favorites.value = ArrayList<BookCell>()
         favoritesSorted.value = ArrayList<BookCell>()
         favoritesNextPage.value = 0
+        favoritesTotal.value = 0
         favoritesError.value = ""
         invalidateServerDownloads()
         accountName.value = ""
@@ -5302,12 +5315,14 @@ public class AppState {
                 let cells = cellsFromBooks(page.books, clientBox.value.currentSiteUrl())
                 writeDebugLog("favorites loaded: page=${target} count=${cells.size} " +
                     "current=${page.pagination.current} total=${page.pagination.totalItems}")
+                let totalItems = page.pagination.totalItems
                 postToUi({=>
                     // 期间登出/换号/重载了：这批结果已过期
                     if (generation != favoritesGeneration) {
                         writeDebugLog("drop stale favorites: gen=${generation}")
                         return
                     }
+                    favoritesTotal.value = totalItems
                     if (reset) {
                         favorites.value = cells
                 enqueueBookWarmTexts(cells)
@@ -5733,6 +5748,8 @@ public class AppState {
                         item.speedText = ""
                         item.status = DL_COMPLETED
                         downloadsTick.value += 1
+                        // 服务端下载记录也多了一条：标记过期，下次进账号页自动重拉
+                        markServerDownloadsStale()
                         let elapsedMs = Int64((MonoTime.now() - startedAt).toMilliseconds())
                         let avg = if (elapsedMs > 0) {
                             item.totalBytes * 1000 / elapsedMs

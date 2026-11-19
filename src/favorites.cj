@@ -80,6 +80,23 @@ func favoritesPage(state: AppState): Unit {
 }
 
 
+/**
+ * 收藏页计数文案（纯函数，便于单测）。
+ *
+ * 服务端总数 > 0 时显示"共 N 本收藏（已加载 M）"——只显示已加载数会让人以为收藏不全；
+ * 筛选态显示"共 N 本收藏 · 筛选后 K 本"。
+ */
+func favoritesCountLabel(filtering: Bool, total: Int64, loaded: Int64, filtered: Int64): String {
+    let known = if (total > 0) { total } else { loaded }
+    if (filtering) {
+        return "共 ${formatCount(known)} 本收藏 · 筛选后 ${filtered} 本"
+    }
+    if (total > 0 && loaded < total) {
+        return "共 ${formatCount(total)} 本收藏（已加载 ${loaded}）"
+    }
+    "${formatCount(known)} 本收藏"
+}
+
 /** 收藏页工具条：数量 + 本地筛选 + 排序（点一下换一种）。 */
 func favoritesToolbar(state: AppState): Unit {
     let theme = selineTheme()
@@ -120,11 +137,8 @@ func favoritesToolbar(state: AppState): Unit {
             return
         }
         HStack(spacing: vp(SELINE_SPACE_SM)) {
-            let count = if (filtering) {
-                "${state.favorites.value.size} 本收藏 · 筛选后 ${state.visibleFavorites().size} 本"
-            } else {
-                "${state.favorites.value.size} 本收藏"
-            }
+            let count = favoritesCountLabel(filtering, state.favoritesTotal.value,
+                Int64(state.favorites.value.size), Int64(state.visibleFavorites().size))
             Label(count).fontSize(theme.fontCaption).muted()
             Spacer()
             if (!state.favorites.value.isEmpty()) {
