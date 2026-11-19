@@ -1510,3 +1510,19 @@ func noteDownloadUsedQuotaClamps(): Unit {
     state.noteDownloadUsedQuota()
     @Expect(state.quotaToday.value, 2)
 }
+
+@Test
+func clearAccountScopedDataClearsBooklists(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    state.booklists.value.add(BooklistCell(1, "mine list", "owner", "desc", 3, 10, 2,
+        ArrayList<String>()))
+    state.booklistsNextPage.value = 2
+    state.booklistOpen.value = true
+    state.booklistBooks.value.add(BookCell(9, "h", "t", "a", "", ""))
+    state.clearAccountScopedData()
+    // "我的书单"是账号维度：换号/退出后不能还留着上一个账号的书单
+    @Expect(state.booklists.value.isEmpty(), true)
+    @Expect(state.booklistOpen.value, false)
+    @Expect(state.booklistBooks.value.isEmpty(), true)
+}

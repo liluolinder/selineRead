@@ -4511,12 +4511,9 @@ public class AppState {
             writeDebugLog("login failed: ${outcome.message}")
             return
         }
+        // 登录（尤其是"已登录状态下换成另一个号"）要先把旧账号维度的数据清干净
+        clearAccountScopedData()
         loggedIn.value = true
-        favoritesGeneration += 1
-        favoritesLoaded = false
-        invalidateServerDownloads()
-        favorites.value = ArrayList<BookCell>()
-        favoritesNextPage.value = 0
         writeDebugLog("login ok: uid=${outcome.uid} name=${outcome.name}")
         accountName.value = outcome.name
         accountId.value = outcome.uid
@@ -4582,6 +4579,17 @@ public class AppState {
         quotaToday.value = 0
         quotaLimit.value = 0
         quotaLoading.value = false
+        // 书单里「我的书单」是账号维度：换号后必须重拉，书单详情也要关掉
+        booklistsGeneration += 1
+        booklistsLoaded = false
+        booklists.value = ArrayList<BooklistCell>()
+        booklistsNextPage.value = 0
+        booklistsError.value = ""
+        booklistsLoading.value = false
+        booklistOpen.value = false
+        booklistBooks.value = ArrayList<BookCell>()
+        booklistNextPage.value = 0
+        booklistError.value = ""
         // 这些弹窗里预填的是旧账号数据，必须关掉
         profileEditOpen.value = false
         profileEditBusy.value = false

@@ -318,6 +318,19 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 换号/登录时也清「我的书单」
+
+继续清"账号维度的数据没在换号时清干净"的漏项：书单页的「我的书单」是账号维度，
+但 `clearAccountScopedData()` 之前只清收藏/网站下载记录/配额，**书单列表和书单详情没清**。
+换号后还停在「我的书单」，看到的是上一个账号的书单（点进去还能看到它的书）。
+
+- `clearAccountScopedData()` 补上书单：列表/分页/错误/loading、关闭书单详情与其书籍列表；
+- 登录成功路径（`applyLoginOutcome`）也改成调用 `clearAccountScopedData()` ——
+  之前是手写的一小段，只清了收藏和网站下载记录（"已登录状态下换成另一个号"会漏书单）。
+
+验证：单测 `clearAccountScopedDataClearsBooklists`（书单列表/详情/书籍列表都清）
+→ `cjpm test` **94/94**。
+
 ## 下载成功后今日配额同步
 
 账号页的「今日下载 X/10」来自 `/user/profile`，下载成功后**没有**任何刷新：
