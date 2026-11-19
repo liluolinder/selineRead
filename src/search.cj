@@ -94,7 +94,7 @@ func searchFilterBar(state: AppState): Unit {
             }
         }.hug().fillWidth()
         if (state.searchFilterOpen.value) {
-            SelineSegmented(["默认排序", "最新上传", "最热门"], state.searchOrderIndex(),
+            SelineSegmented(["默认排序", "按出版年", "最热门"], state.searchOrderIndex(),
                 {index => state.setSearchOrder(index)}, stretch: true, minSegment: 64.0)
                 .fillWidth()
             SelineSegmented(["全部语言", "中文", "英语", "德语", "法语"],

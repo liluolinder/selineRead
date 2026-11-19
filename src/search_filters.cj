@@ -13,7 +13,12 @@ package seline_read
 
 import std.convert.*
 
-/** 排序取值：空串 = 服务端默认排序。 */
+/**
+ * 排序取值：空串 = 服务端默认排序。
+ *
+ * `year` 是**按出版年份**排序（不是"最近上传"——最近上传是另一个接口 `/book/recently`，
+ * 不可分页、也不能和搜索条件组合，所以这里不放它）。
+ */
 let SEARCH_ORDER_VALUES: Array<String> = ["", "year", "popular"]
 
 /** 语言过滤取值：空串 = 全部语言。 */

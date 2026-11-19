@@ -6934,7 +6934,7 @@ public class AppState {
     /** 筛选摘要（"默认排序 · 全部语言 · 全部格式"）。 */
     public func searchFilterSummary(): String {
         let orderText = match (searchOrder.value) {
-            case "year" => "最新上传"
+            case "year" => "按出版年"
             case "popular" => "最热门"
             case _ => "默认排序"
         }

@@ -1561,3 +1561,14 @@ func canSendToKindleRules(): Unit {
     state.sendCurrentBookToKindle()
     @Expect(state.sendToKindleBusy.value, false)
 }
+
+@Test
+func searchOrderLabelSaysPublishYear(): Unit {
+    let state = AppState(persist: false)
+    // order=year 是按出版年份排序，文案不能写成"最新上传"（用户会误解）
+    state.setSearchOrder(1)
+    @Expect(state.searchOrder.value, "year")
+    let summary = state.searchFilterSummary()
+    @Expect(summary.contains("按出版年"), true)
+    @Expect(summary.contains("最新上传"), false)
+}
