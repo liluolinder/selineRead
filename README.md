@@ -319,6 +319,22 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 补上「双击标题栏最大化」（帮助面板写了、seline_ui 里没实现）
+
+同一条审计线索继续查帮助面板的每一行：`双击标题栏 → 最大化 / 还原` 也是**只写在帮助里**——
+`SelineTitleBarSurface` 只处理拖拽，没有双击逻辑。
+
+- 在 `seline_ui` 的标题栏 surface 里实现：记录上一次按下的时间（`MonoTime`）与位置，
+  距上次 <400ms 且位移 <6px（`isTitleBarDoubleClick()` 纯函数）→ `toggleMaximizeWindow()`，
+  并且不再开始拖拽（否则双击第二下会把窗口拖走）；
+- 坑：这个 SDK 的 `MonoTime` 没有 `toMilliseconds()`，要 `(now - previous).toMilliseconds()`。
+
+验证：`seline_ui` 单测 `titleBarDoubleClickDetection`（同点双击算 / 超时不算 / 位移大不算 /
+没有上次不算）→ **113/113**；`seline_read` 依赖它 release 构建通过、**119/119**、
+桌面截图标题栏外观无变化。
+
+> 真实双击没法自动化合成（没有输入注入 API），逻辑由纯函数单测 + 走既有拖拽命中路径保障。
+
 ## 补上「鼠标侧键 / 返回键」返回（帮助面板早就写了，代码里其实没接）
 
 审计"帮助面板里写的快捷键 vs 代码实现"时发现：`鼠标侧键 / 返回键 → 二级页面返回`
