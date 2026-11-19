@@ -122,7 +122,20 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         if (!openMenuMs.isEmpty()) {
             state.scheduleOpenDownloadMenuForTest(Int64.parse(openMenuMs))
         }
-        if ((getVariable("SELINE_READ_KINDLE_BUTTON") ?? "") == "1") {
+        if ((getVariable("SELINE_READ_KINDLE_MENU") ?? "") == "1") {
+        // screenshot: bind a kindle email, open a detail and open the download menu
+        let _ = spawn {=>
+            sleep(4000 * Duration.millisecond)
+            app.postToUi({=>
+                state.loggedIn.value = true
+                state.accountKindleEmail.value = "kindle@example.com"
+                state.openPopularForTest(0)
+            })
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=> state.openDownloadMenu() })
+        }
+    }
+    if ((getVariable("SELINE_READ_KINDLE_BUTTON") ?? "") == "1") {
         // screenshot: pretend a Kindle email is bound, then open a book detail
         let _ = spawn {=>
             sleep(4000 * Duration.millisecond)

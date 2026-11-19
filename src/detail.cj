@@ -168,8 +168,9 @@ func detailToolRow(state: AppState): Unit {
             } else {
                 SelineButtonKind.Ghost
             }, compact: true)
-        // 发送到 Kindle：只有登录且绑定了 Kindle 邮箱才出现（服务端要求）
-        if (state.canSendToKindle()) {
+        // 发送到 Kindle：只有登录且绑定了 Kindle 邮箱才出现（服务端要求）。
+        // 手机顶栏 360 宽放不下第 4 个按钮（会把「下载」挤出去），入口放下载菜单里。
+        if (state.canSendToKindle() && !isMobileLayout()) {
             SelineButton(if (state.sendToKindleBusy.value) { "发送中…" } else { "Kindle" },
                 {=> state.sendCurrentBookToKindle()}, glyph: "doc",
                 kind: SelineButtonKind.Ghost, compact: true,

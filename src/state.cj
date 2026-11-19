@@ -5633,6 +5633,11 @@ public class AppState {
         items.add(SelineMenuItem("在网页打开", {=> openBookWebPage()}, glyph: "globe"))
         // 复制链接：分享给别人 / 粘到浏览器都常用
         items.add(SelineMenuItem("复制链接", {=> copyDetailLink()}, glyph: "globe"))
+        // 发送到 Kindle：只有绑定过 Kindle 邮箱才出现（手机顶栏也放不下，统一放菜单）
+        if (canSendToKindle()) {
+            items.add(SelineMenuItem("发送到 Kindle", {=> sendCurrentBookToKindle()},
+                glyph: "doc", enabled: !sendToKindleBusy.value))
+        }
         items.toArray()
     }
 

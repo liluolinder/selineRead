@@ -319,6 +319,20 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 手机端：发送到 Kindle 移入下载菜单
+
+上一轮把「Kindle」按钮直接加在详情页工具行，但手机上那一行 360 宽原本就放不下 4 个按钮
+（之前「网页」就是因为这个才挪进下载菜单的）；再加一个会把「下载」挤出去。
+
+- 桌面：工具行保留「Kindle」按钮（空间够，一眼可见）；
+- 手机：工具行不显示 Kindle，改在「下载」菜单里加一项「发送到 Kindle」
+  （菜单里已有「在网页打开」「复制链接」，正好是桌面顶栏放不下的入口集合）；
+- 菜单项同样只在绑定 Kindle 邮箱时出现；发送中禁用。
+
+验证：单测 `kindleMenuItemOnlyWhenBound`（未绑定菜单里没有该项、绑定后出现）
+→ `cjpm test` **98/98**；桌面截图确认「Kindle」按钮仍在（第 80 轮已验证）。
+手机菜单项的视觉核验受限于站点当时不可用（详情页都没打开），只有单测覆盖。
+
 ## 修正排序文案：「最新上传」→「按出版年」
 
 `SearchApi.search` 的 `order=year` 在接口文档里明确是**按出版年份**排序
@@ -664,6 +678,7 @@ $env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清
 $env:SELINE_READ_REMOVE_ACCOUNT="1"          # 账号页弹「删除账号」确认框（截图用，不会真删）
 $env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本的"已收藏"星标
 $env:SELINE_READ_KINDLE_BUTTON="1"            # 假装已绑定 Kindle 邮箱并打开详情（看 Kindle 按钮）
+$env:SELINE_READ_KINDLE_MENU="1"              # 假装绑定邮箱 + 打开详情 + 打开下载菜单
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

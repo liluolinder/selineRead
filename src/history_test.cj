@@ -1572,3 +1572,22 @@ func searchOrderLabelSaysPublishYear(): Unit {
     @Expect(summary.contains("按出版年"), true)
     @Expect(summary.contains("最新上传"), false)
 }
+
+@Test
+func kindleMenuItemOnlyWhenBound(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    // 未绑定：菜单里没有「发送到 Kindle」
+    var labels: ArrayList<String> = ArrayList<String>()
+    for (item in state.downloadMenuItems()) {
+        labels.add(item.label)
+    }
+    @Expect(labels.contains("发送到 Kindle"), false)
+    // 绑定后：菜单里有
+    state.accountKindleEmail.value = "kindle@example.com"
+    labels = ArrayList<String>()
+    for (item in state.downloadMenuItems()) {
+        labels.add(item.label)
+    }
+    @Expect(labels.contains("发送到 Kindle"), true)
+}
