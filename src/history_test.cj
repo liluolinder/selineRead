@@ -1207,3 +1207,41 @@ func profileEditRequiresLogin(): Unit {
     // 未登录：弹窗不打开
     @Expect(state.profileEditOpen.value, false)
 }
+
+/* -------------------------------------------------- 年份筛选 */
+
+@Test
+func parseSearchYearRejectsInvalid(): Unit {
+    @Expect(parseSearchYear("").isNone(), true)
+    @Expect(parseSearchYear("   ").isNone(), true)
+    @Expect(parseSearchYear("20").isNone(), true)
+    @Expect(parseSearchYear("2020 ").isSome(), true)
+    @Expect(parseSearchYear("abcd").isNone(), true)
+    @Expect(parseSearchYear("0999").isNone(), true)
+    @Expect(parseSearchYear("99").isNone(), true)
+    match (parseSearchYear("2020")) {
+        case Some(value) => @Expect(value, 2020)
+        case None => @Expect(false, true)
+    }
+}
+
+@Test
+func normalizeSearchYearsSwapsReversedRange(): Unit {
+    let (from, to) = normalizeSearchYears("2023", "2019")
+    @Expect(from, 2019)
+    @Expect(to, 2023)
+    let (onlyFrom, onlyTo) = normalizeSearchYears("2020", "")
+    @Expect(onlyFrom, 2020)
+    @Expect(onlyTo, 0)
+    let (badFrom, badTo) = normalizeSearchYears("abc", "99999")
+    @Expect(badFrom, 0)
+    @Expect(badTo, 0)
+}
+
+@Test
+func searchYearFilterSummaryIncludesRange(): Unit {
+    let state = AppState(persist: false)
+    state.setSearchYearTexts("2020", "2023")
+    let summary = state.searchFilterSummary()
+    @Expect(summary.contains("2020–2023"), true)
+}

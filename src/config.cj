@@ -98,6 +98,10 @@ public class SearchSettings {
     public var language: String = ""
     /** 格式过滤（空串 = 全部，如 `epub` / `pdf`）。 */
     public var extension: String = ""
+    /** 出版年份下限（0 = 不过滤；接口 `/book/search` 的 yearFrom）。 */
+    public var yearFrom: Int64 = 0
+    /** 出版年份上限（0 = 不过滤）。 */
+    public var yearTo: Int64 = 0
 }
 
 /** 网络设置（`config.json` → `network`）。 */

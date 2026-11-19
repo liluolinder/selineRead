@@ -78,6 +78,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 详情页作者名可点：点一下搜这位作者的书 | 完成 |
 | 账号页「网站下载记录」（服务端历史，含其它设备，可分页） | 完成 |
 | 账号页「编辑资料」：改昵称 / Kindle 推送邮箱 | 完成 |
+| 搜索筛选支持**出版年份范围**（接口的 `yearFrom`/`yearTo`，之前一直没用上） | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
@@ -144,6 +145,31 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 侧栏（无「分区」分组）：**热门 / 收藏 / 书单 / 下载**，设置固定在底部。
 搜索不再是独立页签：标题栏回车后结果显示在「热门」页签内，点「热门」图标或「回到热门」退出搜索。
+
+## 搜索筛选：出版年份范围
+
+`zlibraryAPI4CJ` 的 `SearchApi.search` 一直支持 `yearFrom`/`yearTo`，但应用只暴露了
+排序/语言/格式 —— 想找"2010 年以前的书"只能去网页端。
+
+- 搜索页「筛选」展开后新增一行「出版年份 [从] — [到]」两个输入框；
+- 纯函数 `parseSearchYear()` / `normalizeSearchYears()`（`search_filters.cj`）：
+  - 只认 4 位纯数字，区间 1000–2200；空串/非法/越界 = 不过滤（不会把 0 或 99999 发给服务端）；
+  - 两端都填且**填反了自动交换**（2023→2019 变成 2019–2023）；
+- 摘要行同步显示：`默认排序 · 中文 · EPUB · 2008–2012 年`；
+- 随 `config.json` 持久化（`search.yearFrom` / `search.yearTo`），下次启动保留；
+- 首屏和"加载更多"分页都带同样的年份参数（分页不带会变成"第二页是默认条件"）。
+
+实测（`SELINE_READ_HOME_SEARCH=三体` + `SELINE_READ_SEARCH_FILTERS="|chinese|epub|2008|2012"`）：
+
+```
+submitSearch: '三体' order='' lang='chinese' ext='epub' yearFrom=2008 yearTo=2012
+```
+
+截图确认筛选面板出现年份输入框、摘要显示「2008–2012 年」、结果是真实的三体相关书籍。
+
+单测 +3：`parseSearchYearRejectsInvalid`（长度/非数字/越界）、
+`normalizeSearchYearsSwapsReversedRange`（填反交换、单端、非法）、
+`searchYearFilterSummaryIncludesRange`（摘要文案）。
 
 ## 账号页「编辑资料」（昵称 / Kindle 邮箱）
 
@@ -956,6 +982,9 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 
 空闲时不重绘：`app.run` 的 `keepsAlive` 只在侧栏动画 / 截图 / perf 时持续请求帧，
 静态页面交给 chui 的脏帧机制（首页 100 张卡每帧重绘会吃满 CPU）。
+
+- 账号页滚动（含「网站下载记录」24 本）：avg **17–18ms**，max 130ms（仅启动帧），slow=3
+- 书单详情滚动（40 本，两页）：avg **17–18ms**，max 122ms（仅启动帧），slow=4
 
 ## 构建配置（release / debug）
 

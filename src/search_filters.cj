@@ -11,6 +11,8 @@
  */
 package seline_read
 
+import std.convert.*
+
 /** 排序取值：空串 = 服务端默认排序。 */
 let SEARCH_ORDER_VALUES: Array<String> = ["", "year", "popular"]
 
@@ -38,4 +40,49 @@ func searchFilterValue(values: Array<String>, index: Int64): String {
         return ""
     }
     values[index]
+}
+/** 年份筛选的合法区间（超出就当没填，避免把 0 或 99999 当筛选条件发给服务端）。 */
+let SEARCH_YEAR_MIN: Int64 = 1000
+let SEARCH_YEAR_MAX: Int64 = 2200
+
+/**
+ * 把用户输入的年份文本解析成筛选值：空串/非法/越界都返回 `None`（= 不过滤）。
+ *
+ * 用 `Int64.parse` 会抛异常，所以这里只接受纯数字串，并且长度限制为 4 位。
+ */
+func parseSearchYear(text: String): Option<Int64> {
+    let value = text.trimAscii()
+    if (value.isEmpty() || value.size != 4) {
+        return None
+    }
+    for (ch in value.toRuneArray()) {
+        if (ch < Rune(0x30) || ch > Rune(0x39)) {
+            return None
+        }
+    }
+    let year = Int64.parse(value)
+    if (year < SEARCH_YEAR_MIN || year > SEARCH_YEAR_MAX) {
+        return None
+    }
+    Some(year)
+}
+
+/**
+ * 归一化年份区间：两端都填了就保证 `from <= to`（填反了自动交换）。
+ *
+ * 返回 `(from, to)`，0 表示该端不过滤。
+ */
+func normalizeSearchYears(fromText: String, toText: String): (Int64, Int64) {
+    let from = match (parseSearchYear(fromText)) {
+        case Some(value) => value
+        case None => 0
+    }
+    let to = match (parseSearchYear(toText)) {
+        case Some(value) => value
+        case None => 0
+    }
+    if (from > 0 && to > 0 && from > to) {
+        return (to, from)
+    }
+    (from, to)
 }

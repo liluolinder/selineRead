@@ -646,7 +646,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     // 验收：搜索筛选（种入 + 展开面板；配合 SELINE_READ_SEARCH 看搜索结果页）
     let searchFilters = getVariable("SELINE_READ_SEARCH_FILTERS") ?? ""
     if (!searchFilters.isEmpty()) {
+        let parts = searchFilters.split("|")
         state.seedSearchFiltersForTest(searchFilters)
+        // 格式：order|lang|ext|yearFrom|yearTo
+        if (parts.size >= 4) {
+            state.setSearchYearTexts(parts[3], if (parts.size >= 5) { parts[4] } else { "" })
+        }
     }
     let searchAuthorEnv = getVariable("SELINE_READ_SEARCH_AUTHOR") ?? ""
     if (!searchAuthorEnv.isEmpty()) {

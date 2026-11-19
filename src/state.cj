@@ -1604,6 +1604,9 @@ public class AppState {
     public let searchOrder = State<String>("")
     public let searchLanguage = State<String>("")
     public let searchExtension = State<String>("")
+    /** 年份筛选文本（4 位数字；空 = 不过滤），实际取值经 `normalizeSearchYears()` 归一化。 */
+    public let searchYearFromText = State<String>("")
+    public let searchYearToText = State<String>("")
     /** 搜索结果上方的筛选面板是否展开。 */
     public let searchFilterOpen = State<Bool>(false)
     /** 下载历史是否已经从磁盘载入（每个进程只载一次）。 */
@@ -3036,8 +3039,11 @@ public class AppState {
     public func submitSearch(): Unit {
         let keyword = searchText.value.trimAscii()
         // 把筛选一起打日志：验证"配置里的筛选真的传给了接口"只能靠这一行
+        let (logYearFrom, logYearTo) = normalizeSearchYears(searchYearFromText.value,
+            searchYearToText.value)
         writeDebugLog("submitSearch: '${keyword}' order='${searchOrder.value}' " +
-            "lang='${searchLanguage.value}' ext='${searchExtension.value}'")
+            "lang='${searchLanguage.value}' ext='${searchExtension.value}' " +
+            "yearFrom=${logYearFrom} yearTo=${logYearTo}")
         // 启动期客户端还在后台创建：先排队，等客户端就绪再真正搜
         match (this.client) {
             case None =>
@@ -3085,7 +3091,9 @@ public class AppState {
                 let page = SearchApi.search(clientBox.value, keyword, limit: 20,
                     languages: searchFilterArray(searchLanguage.value),
                     extensions: searchFilterArray(searchExtension.value),
-                    order: searchFilterOrder())
+                    order: searchFilterOrder(),
+                    yearFrom: searchYearFilterFrom(),
+                    yearTo: searchYearFilterTo())
                 let cells = cellsFromBooks(page.books, clientBox.value.currentSiteUrl())
                 postToUi({=>
                     // 期间又搜了别的词：这次结果已经过期，直接丢弃
@@ -3141,7 +3149,9 @@ public class AppState {
                 let page = SearchApi.search(clientBox.value, keyword, page: nextPage, limit: 20,
                     languages: searchFilterArray(searchLanguage.value),
                     extensions: searchFilterArray(searchExtension.value),
-                    order: searchFilterOrder())
+                    order: searchFilterOrder(),
+                    yearFrom: searchYearFilterFrom(),
+                    yearTo: searchYearFilterTo())
                 let cells = cellsFromBooks(page.books, clientBox.value.currentSiteUrl())
                 postToUi({=>
                     if (generation != searchGeneration) {
@@ -4670,6 +4680,16 @@ public class AppState {
         searchOrder.value = config.search.order
         searchLanguage.value = config.search.language
         searchExtension.value = config.search.extension
+        searchYearFromText.value = if (config.search.yearFrom > 0) {
+            "${config.search.yearFrom}"
+        } else {
+            ""
+        }
+        searchYearToText.value = if (config.search.yearTo > 0) {
+            "${config.search.yearTo}"
+        } else {
+            ""
+        }
         downloadPathInput.value = downloadDir.value
         // ⚠ 种子站兜底必须放在**所有字段都读进 state 之后**：它会调用
         // `saveUserConfig()` 写盘，早写会把"还没加载"的搜索历史/筛选当成空值冲掉
@@ -4705,6 +4725,10 @@ public class AppState {
         config.search.order = searchOrder.value
         config.search.language = searchLanguage.value
         config.search.extension = searchExtension.value
+        let (fromYear, toYear) = normalizeSearchYears(searchYearFromText.value,
+            searchYearToText.value)
+        config.search.yearFrom = fromYear
+        config.search.yearTo = toYear
         writeAppConfig(configJsonPath(), config)
     }
     /** 设置页页签切换。 */
@@ -6377,6 +6401,10 @@ public class AppState {
                     postToUi({=> downloadsScroll.value = downloadsScroll.value + 12.0 })
                 } else if (target == "booklists") {
                     postToUi({=> booklistsScroll.value = booklistsScroll.value + 12.0 })
+                } else if (target == "account") {
+                    postToUi({=> accountScroll.value = accountScroll.value + 12.0 })
+                } else if (target == "booklistdetail") {
+                    postToUi({=> booklistDetailScroll.value = booklistDetailScroll.value + 12.0 })
                 } else {
                     postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
                 }
@@ -6620,7 +6648,52 @@ public class AppState {
             case "azw3" => "AZW3"
             case _ => searchExtension.value
         }
-        "${orderText} · ${languageText} · ${extensionText}"
+        let (fromYear, toYear) = normalizeSearchYears(searchYearFromText.value,
+            searchYearToText.value)
+        let yearText = if (fromYear > 0 && toYear > 0) {
+            "${fromYear}–${toYear} 年"
+        } else if (fromYear > 0) {
+            "${fromYear} 年之后"
+        } else if (toYear > 0) {
+            "${toYear} 年之前"
+        } else {
+            ""
+        }
+        if (yearText.isEmpty()) {
+            "${orderText} · ${languageText} · ${extensionText}"
+        } else {
+            "${orderText} · ${languageText} · ${extensionText} · ${yearText}"
+        }
+    }
+
+    /** 年份筛选：下限（`None` = 不过滤）。 */
+    public func searchYearFilterFrom(): ?Int64 {
+        let (from, _) = normalizeSearchYears(searchYearFromText.value, searchYearToText.value)
+        if (from > 0) {
+            Some(from)
+        } else {
+            None
+        }
+    }
+
+    /** 年份筛选：上限（`None` = 不过滤）。 */
+    public func searchYearFilterTo(): ?Int64 {
+        let (_, to) = normalizeSearchYears(searchYearFromText.value, searchYearToText.value)
+        if (to > 0) {
+            Some(to)
+        } else {
+            None
+        }
+    }
+
+    /** 设置年份筛选文本（输入框回调），归一化后重搜。 */
+    public func setSearchYearTexts(fromText: String, toText: String): Unit {
+        if (searchYearFromText.value == fromText && searchYearToText.value == toText) {
+            return
+        }
+        searchYearFromText.value = fromText
+        searchYearToText.value = toText
+        resubmitSearch()
     }
 
     /** 筛选变化后按当前关键词重搜（不在搜索态就什么也不做）。 */

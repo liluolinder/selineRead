@@ -88,6 +88,18 @@ func searchFilterBar(state: AppState): Unit {
                 state.searchExtensionIndex(),
                 {index => state.setSearchExtension(index)}, stretch: true, minSegment: 56.0)
                 .fillWidth()
+            // 年份范围：接口支持 yearFrom/yearTo，4 位数字、填反自动交换、非法当没填
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                Label("出版年份").fontSize(theme.fontCaption).muted()
+                SelineTextField(state.searchYearFromText.value,
+                    {text => state.setSearchYearTexts(text, state.searchYearToText.value)},
+                    placeholder: "从", height: 32.0, width: 84.0)
+                Label("—").fontSize(theme.fontCaption).muted()
+                SelineTextField(state.searchYearToText.value,
+                    {text => state.setSearchYearTexts(state.searchYearFromText.value, text)},
+                    placeholder: "到", height: 32.0, width: 84.0)
+                Spacer()
+            }.hug().fillWidth()
         }
     }.hug().fillWidth()
 }
