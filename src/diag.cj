@@ -62,7 +62,9 @@ public func diagSessionStart(): Unit {
  */
 public func diagFrame(state: AppState, tick: Int64, deltaMs: Float32): Unit {
     let slow = deltaMs > DIAG_SLOW_MS
-    if (!slow && (tick % DIAG_HEARTBEAT_FRAMES) != 0) {
+    // 有纹理上传的帧也记一条：否则封面加载期的帧大多不慢（自适应预算把上传压到 1 张），
+    // 日志里 uploadms 永远是 0，根本没法验证上传成本。
+    if (!slow && state.diagUploadCount == 0 && (tick % DIAG_HEARTBEAT_FRAMES) != 0) {
         return
     }
     let page = diagPageName(state)

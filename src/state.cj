@@ -540,31 +540,6 @@ func landingBriefsFor(client: ZlibClient,
     (SearchApi.mostPopular(client), "热门")
 }
 
-/**
- * 下一帧的纹理上传预算（纯函数，便于单测）。
- *
- * 上传耗时 > 8ms：降到 1 张（这一帧大概率已经 20ms+）；
- * < 3ms：从上一帧的值慢慢 +1 回到上限 3；
- * 中间区间保持不变（避免来回抖）。
- */
-func nextUploadBudget(current: Int64, lastUploadMs: Float32): Int64 {
-    let maxBudget: Int64 = 3
-    var value = current
-    if (value < 1) {
-        value = 1
-    }
-    if (value > maxBudget) {
-        value = maxBudget
-    }
-    if (lastUploadMs > 8.0) {
-        return 1
-    }
-    if (lastUploadMs < 3.0 && value < maxBudget) {
-        return value + 1
-    }
-    value
-}
-
 /** 能否发送到 Kindle：必须登录且绑定过 Kindle 推送邮箱（纯函数，便于单测）。 */
 func canSendToKindleFor(loggedIn: Bool, kindleEmail: String): Bool {
     loggedIn && !kindleEmail.trimAscii().isEmpty()
@@ -1740,6 +1715,8 @@ public class AppState {
     public let popular = State<ArrayList<BookCell>>(ArrayList<BookCell>())
     /** 首屏只渲染这么多张卡片，滚到底再追加（避免一次重绘 100 张卡）。 */
     public let popularVisible = State<Int64>(12)
+    /** 当前书墙是不是"离线缓存"（站点连不上时顶上的上次数据）。 */
+    public let popularFromCache = State<Bool>(false)
     /** 搜索结果。 */
     public let results = State<ArrayList<BookCell>>(ArrayList<BookCell>())
     /** 最近一次搜索关键词；空串表示「没在搜索态」。 */
@@ -2387,10 +2364,6 @@ public class AppState {
         let scrollDelta = scrollNow - lastScrollSnapshot
         fastScrolling = scrollDelta > 3.0 || scrollDelta < -3.0
         lastScrollSnapshot = scrollNow
-        // 纹理上传预算自适应：上一帧上传 >8ms 说明这一帧已经吃紧，下一帧降到 1 张；
-        // <3ms 说明有余量，慢慢放回 3 张。封面加载期本来就要几帧，宁可多几帧也不要 30ms 卡顿帧。
-        lastFrameUploadMs = diagUploadMs
-        textureUploadBudget = nextUploadBudget(textureUploadBudget, lastFrameUploadMs)
         diagUploadMs = 0.0
         diagCoverMs = 0.0
         diagCardMs = 0.0
@@ -2930,6 +2903,9 @@ public class AppState {
                     status.value = "${landing.label} ${popular.value.size} 本 · ${liveSite}"
                     error.value = ""
                     writeDebugLog("popular loaded: ${popular.value.size} (${landing.label})")
+                    // 启动路径也要落盘：用户多半只看首屏，不点"刷新"永远不会有缓存
+                    popularFromCache.value = false
+                    writePopularCacheTo(popularCachePath(), popular.value, liveSite)
                     if (!popular.value.isEmpty()) {
                         let first = popular.value[0]
                         writeDebugLog("first book: id=${first.id} hash=${first.hash}")
@@ -2939,6 +2915,22 @@ public class AppState {
                         }
                     }
                 } else {
+                    // 站点挂了：有上次缓存就先顶上书墙（比一张错误卡片强）
+                    let cache = readPopularCacheFrom(popularCachePath())
+                    let cachedCells = cellsFromPopularCache(cache)
+                    if (canUsePopularCache(cache.siteUrl, liveSite, Int64(cachedCells.size))) {
+                        popular.value = cachedCells
+                        popularVisible.value = 12
+                        popularFromCache.value = true
+                        error.value = ""
+                        status.value = "离线缓存 ${cachedCells.size} 本（站点连接失败）· ${liveSite}"
+                        writeDebugLog("popular bootstrap: cache fallback ${cachedCells.size} " +
+                            "err=${landing.error}")
+                        showToastNow("站点连接失败，显示上次缓存的 ${cachedCells.size} 本书",
+                            kind: ToastKind.Info)
+                        return
+                    }
+                    popularFromCache.value = false
                     // 官方地址：失败就是「网络链接失败」，不尝试回退
                     error.value = if (official) { "网络链接失败" } else {
                         "加载失败：${landing.error}"
@@ -3148,6 +3140,10 @@ public class AppState {
                     popular.value = cells
                     enqueueBookWarmTexts(cells)
                     popularVisible.value = 12
+                    popularFromCache.value = false
+                    // 成功一次就把书墙落盘：站点挂了还能看到上次的内容
+                    writePopularCacheTo(popularCachePath(), cells,
+                        clientBox.value.currentSiteUrl())
                     status.value = "${sourceLabel} ${cells.size} 本 · ${clientBox.value.currentSiteUrl()}"
                     loading.value = false
                     error.value = ""
@@ -3155,10 +3151,29 @@ public class AppState {
                         "site=${clientBox.value.currentSiteUrl()}")
                 })
             } catch (failure: ZlibError) {
+                let site = clientBox.value.currentSiteUrl()
+                // 站点连不上：有上次的缓存就先顶上（总比一张错误卡片好）；
+                // 站点不一致/缓存空才回退错误态 —— 不能拿旧站的书墙冒充新站。
+                let cache = readPopularCacheFrom(popularCachePath())
+                let cachedCells = cellsFromPopularCache(cache)
+                let useCache = canUsePopularCache(cache.siteUrl, site,
+                    Int64(cachedCells.size))
                 postToUi({=>
-                    error.value = "加载热门失败：${friendlyErrorMessage(failure)}"
                     loading.value = false
-                    writeDebugLog("popular reload failed: ${failure.detail}")
+                    writeDebugLog("popular reload failed: ${failure.detail} " +
+                        "cache=${cachedCells.size} useCache=${useCache}")
+                    if (useCache) {
+                        popular.value = cachedCells
+                        enqueueBookWarmTexts(cachedCells)
+                        popularVisible.value = 12
+                        popularFromCache.value = true
+                        error.value = ""
+                        status.value = "离线缓存 ${cachedCells.size} 本（站点连接失败）· ${site}"
+                        showToastNow("站点连接失败，显示上次缓存的 ${cachedCells.size} 本书",
+                            kind: ToastKind.Info)
+                    } else {
+                        error.value = "加载热门失败：${friendlyErrorMessage(failure)}"
+                    }
                 })
             }
         }
@@ -7552,11 +7567,7 @@ public class AppState {
      */
     private var textureUploadsThisFrame: Int64 = 0
     private let TEXTURE_UPLOADS_PER_FRAME: Int64 = 3
-    /** 本帧还能上传几张纹理（自适应：上传慢的帧先降频，避免 30ms+ 的卡顿帧）。 */
-    private var textureUploadBudget: Int64 = 3
-    /** 上一帧纹理上传总耗时（毫秒；只统计 SelineImageTexture 构造）。 */
-    public var lastFrameUploadMs: Float32 = 0.0
-    /** 本帧纹理上传总耗时（毫秒）。 */
+    /** 本帧纹理上传总耗时（毫秒；诊断用，实测每次 <1ms）。 */
     public var diagUploadMs: Float32 = 0.0
 
     /** 帧回调开头调用：重置本帧纹理上传预算。 */
@@ -7566,12 +7577,7 @@ public class AppState {
 
     /** 本帧是否还能再上传一张纹理（用于封面/头像等按需纹理）。 */
     public func canUploadTextureThisFrame(): Bool {
-        textureUploadsThisFrame < textureUploadBudget
-    }
-
-    /** 当前自适应上传预算（1..3；诊断/单测用）。 */
-    public func uploadBudgetForTest(): Int64 {
-        textureUploadBudget
+        textureUploadsThisFrame < TEXTURE_UPLOADS_PER_FRAME
     }
 
     /** 记一次本帧纹理上传。 */

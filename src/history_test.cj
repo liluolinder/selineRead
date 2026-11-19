@@ -1765,18 +1765,47 @@ func upsertDownloadRecordDedupesAndCaps(): Unit {
     @Expect(tiny[0].taskId, "b")
 }
 
+
+/* -------------------------------------------------- 首页离线缓存 */
+
 @Test
-func nextUploadBudgetAdapts(): Unit {
-    // 上传很慢：立刻降到 1
-    @Expect(nextUploadBudget(3, 9.0), 1)
-    @Expect(nextUploadBudget(2, 20.0), 1)
-    // 很有余量：每次 +1，封顶 3
-    @Expect(nextUploadBudget(1, 1.0), 2)
-    @Expect(nextUploadBudget(2, 0.5), 3)
-    @Expect(nextUploadBudget(3, 0.5), 3)
-    // 中间区间：保持
-    @Expect(nextUploadBudget(2, 5.0), 2)
-    // 非法输入夹回 1..3
-    @Expect(nextUploadBudget(0, 5.0), 1)
-    @Expect(nextUploadBudget(9, 5.0), 3)
+func popularCacheRoundTrip(): Unit {
+    // 和 downloadsFileRoundTrip 一样用仓库内 target 目录，测试后不删也行
+    let path = Path("target").join("test-popular-cache.json").toString()
+    let cells = ArrayList<BookCell>()
+    cells.add(BookCell(1, "h1", "三体", "刘慈欣", "https://x/1.jpg", "epub · 1 MB"))
+    cells.add(BookCell(2, "", "活着", "余华", "", ""))
+    writePopularCacheTo(path, cells, "https://zh.example")
+    let cache = readPopularCacheFrom(path)
+    @Expect(cache.siteUrl, "https://zh.example")
+    @Expect(cache.cells.size, 2)
+    let back = cellsFromPopularCache(cache)
+    @Expect(back.size, 2)
+    @Expect(back[0].title, "三体")
+    @Expect(back[0].author, "刘慈欣")
+    @Expect(back[0].hash, "h1")
+    @Expect(back[1].id, 2)
+    @Expect(back[1].cover, "")
+}
+
+@Test
+func popularCacheRules(): Unit {
+    // 站点一致且有条目才可用
+    @Expect(canUsePopularCache("https://a", "https://a", 3), true)
+    @Expect(canUsePopularCache(" https://a ", "https://a", 3), true)
+    // 换站：不能用旧站书墙
+    @Expect(canUsePopularCache("https://a", "https://b", 3), false)
+    // 空缓存 / 空站点
+    @Expect(canUsePopularCache("https://a", "https://a", 0), false)
+    @Expect(canUsePopularCache("", "https://a", 3), false)
+    @Expect(canUsePopularCache("https://a", "", 3), false)
+}
+
+@Test
+func emptyCacheIsNotWritten(): Unit {
+    let path = Path("target").join("test-popular-empty.json").toString()
+    // 空列表不能覆盖已有缓存：这里在空目录验证"根本不写文件"
+    writePopularCacheTo(path, ArrayList<BookCell>(), "https://a")
+    @Expect(exists(Path(path)), false)
+    @Expect(readPopularCacheFrom(path).cells.size, 0)
 }
