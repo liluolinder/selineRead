@@ -1315,3 +1315,18 @@ func activeDownloadSummaryCounts(): Unit {
     pending.status = DL_STOPPED
     @Expect(activeDownloadSummary(items), "")
 }
+
+@Test
+func yearFilterCountsAsActiveFilter(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.hasActiveSearchFilters(), false)
+    // 只设年份也算"有筛选"（第 64 轮加年份时漏了这个判断）
+    state.setSearchYearTexts("2010", "2020")
+    @Expect(state.hasActiveSearchFilters(), true)
+    // 清除筛选要连年份一起清
+    state.clearSearchFilters()
+    @Expect(state.hasActiveSearchFilters(), false)
+    @Expect(state.searchYearFromText.value, "")
+    @Expect(state.searchYearToText.value, "")
+    @Expect(state.searchFilterSummary().contains("年"), false)
+}

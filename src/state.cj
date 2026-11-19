@@ -6987,8 +6987,10 @@ public class AppState {
 
     /** 是否有生效中的搜索筛选（排序/语言/格式任一非空）。 */
     public func hasActiveSearchFilters(): Bool {
+        let (fromYear, toYear) = normalizeSearchYears(searchYearFromText.value,
+            searchYearToText.value)
         !searchOrder.value.isEmpty() || !searchLanguage.value.isEmpty() ||
-            !searchExtension.value.isEmpty()
+            !searchExtension.value.isEmpty() || fromYear > 0 || toYear > 0
     }
 
     /**
@@ -7003,6 +7005,8 @@ public class AppState {
         searchOrder.value = ""
         searchLanguage.value = ""
         searchExtension.value = ""
+        searchYearFromText.value = ""
+        searchYearToText.value = ""
         saveUserConfig()
         writeDebugLog("search filters cleared")
         resubmitSearch()

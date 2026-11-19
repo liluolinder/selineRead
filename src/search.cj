@@ -70,6 +70,11 @@ func searchFilterBar(state: AppState): Unit {
                 {=> state.toggleSearchFilter()}, glyph: "tune",
                 kind: SelineButtonKind.Ghost, compact: true)
             Label(state.searchFilterSummary()).fontSize(theme.fontCaption).muted()
+            // 有筛选时给个出口：不必等到 0 结果才发现"自己被条件筛掉了"
+            if (state.hasActiveSearchFilters()) {
+                SelineButton("清除筛选", {=> state.clearSearchFilters()}, glyph: "close",
+                    kind: SelineButtonKind.Ghost, compact: true)
+            }
             Spacer()
             // 手机上筛选摘要可能很长，这一行再放计数会被挤出屏幕（截图发现）
             if (!state.results.value.isEmpty()) {
