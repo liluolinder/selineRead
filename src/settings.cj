@@ -151,16 +151,34 @@ func settingsSection(icon: String, title: String, hint!: String = "", body!: () 
 /** 一行设置：标题/说明在左，控件在右。 */
 func settingsRow(title: String, detail!: String = "", control!: () -> Unit): Unit {
     let theme = selineTheme()
-    HStack(spacing: vp(SELINE_SPACE_MD)) {
-        VStack(spacing: vp(2.0)) {
-            Label(title).fontSize(theme.fontBody)
-            if (!detail.isEmpty()) {
-                Label(detail).fontSize(theme.fontCaption).muted().wrap()
-            }
-        }.hug()
-        Spacer()
-        control()
-    }.hug().fillWidth().padding(2.0, 8.0, 2.0, 8.0)
+    // 手机 390 宽：标题 + 说明 + 右侧控件（分段控件最宽 192）一行放不下，
+    // 控件会被推到卡片外（实测「深色」「100%」被裁到卡片右边）。
+    // 手机改成上下两行：文字在上、控件在下一行左对齐。
+    if (isMobileLayout()) {
+        VStack(spacing: vp(SELINE_SPACE_SM)) {
+            VStack(spacing: vp(2.0)) {
+                Label(title).fontSize(theme.fontBody)
+                if (!detail.isEmpty()) {
+                    Label(detail).fontSize(theme.fontCaption).muted().wrap()
+                }
+            }.hug().fillWidth()
+            HStack(spacing: vp(0.0)) {
+                control()
+                Spacer()
+            }.hug().fillWidth()
+        }.hug().fillWidth().padding(2.0, 8.0, 2.0, 8.0)
+    } else {
+        HStack(spacing: vp(SELINE_SPACE_MD)) {
+            VStack(spacing: vp(2.0)) {
+                Label(title).fontSize(theme.fontBody)
+                if (!detail.isEmpty()) {
+                    Label(detail).fontSize(theme.fontCaption).muted().wrap()
+                }
+            }.hug()
+            Spacer()
+            control()
+        }.hug().fillWidth().padding(2.0, 8.0, 2.0, 8.0)
+    }
 }
 
 /** 设置页的一行小提示（图标 + 灰色说明）。 */
