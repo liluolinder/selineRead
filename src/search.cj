@@ -71,10 +71,21 @@ func searchFilterBar(state: AppState): Unit {
                 kind: SelineButtonKind.Ghost, compact: true)
             Label(state.searchFilterSummary()).fontSize(theme.fontCaption).muted()
             Spacer()
-            // 手机上筛选摘要可能很长，这一行再放"已加载 N 本"会被挤出屏幕（截图发现）
-            if (!state.results.value.isEmpty() && !isMobileLayout()) {
-                Label("已加载 ${state.results.value.size} 本")
-                    .fontSize(theme.fontCaption).muted()
+            // 手机上筛选摘要可能很长，这一行再放计数会被挤出屏幕（截图发现）
+            if (!state.results.value.isEmpty()) {
+                if (isMobileLayout()) {
+                    // 手机只显示总数（"共 1,234 条"），已加载数在网格里一目了然
+                    if (state.searchTotal.value > 0) {
+                        Label("共 ${formatCount(state.searchTotal.value)} 条")
+                            .fontSize(theme.fontCaption).muted()
+                    }
+                } else {
+                    Label(if (state.searchTotal.value > 0) {
+                        "共 ${formatCount(state.searchTotal.value)} 条 · 已加载 ${state.results.value.size} 本"
+                    } else {
+                        "已加载 ${state.results.value.size} 本"
+                    }).fontSize(theme.fontCaption).muted()
+                }
             }
         }.hug().fillWidth()
         if (state.searchFilterOpen.value) {

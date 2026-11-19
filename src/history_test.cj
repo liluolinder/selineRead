@@ -1265,3 +1265,26 @@ func zoomShortcutsClampAtBounds(): Unit {
     state.resetUiZoom()
     @Expect(state.uiScaleIndex(), 0)
 }
+
+/* -------------------------------------------------- 数字千分位 */
+
+@Test
+func formatCountAddsThousandsSeparators(): Unit {
+    @Expect(formatCount(0), "0")
+    @Expect(formatCount(-5), "0")
+    @Expect(formatCount(7), "7")
+    @Expect(formatCount(999), "999")
+    @Expect(formatCount(1000), "1,000")
+    @Expect(formatCount(12345), "12,345")
+    @Expect(formatCount(1234567), "1,234,567")
+}
+
+@Test
+func searchTotalShownAfterSearch(): Unit {
+    let state = AppState(persist: false)
+    state.searchTotal.value = 12345
+    state.results.value = ArrayList<BookCell>()
+    state.results.value.add(BookCell(1, "h", "t", "a", "", ""))
+    // 搜索页头部文案由 UI 拼装，这里只验证状态与格式化函数的组合结果
+    @Expect(formatCount(state.searchTotal.value), "12,345")
+}

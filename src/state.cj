@@ -540,6 +540,27 @@ func landingBriefsFor(client: ZlibClient,
     (SearchApi.mostPopular(client), "热门")
 }
 
+/**
+ * 数字千分位（`12345` → `"12,345"`）。
+ *
+ * 搜索结果总数动辄上万，直接显示不好读；负数/0 原样返回 "0"。
+ */
+func formatCount(value: Int64): String {
+    if (value <= 0) {
+        return "0"
+    }
+    let digits = "${value}"
+    let chars = digits.toRuneArray()
+    let out = StringBuilder()
+    for (i in 0..chars.size) {
+        if (i > 0 && (chars.size - i) % 3 == 0) {
+            out.append(",")
+        }
+        out.append(chars[i])
+    }
+    out.toString()
+}
+
 /** 首屏数据（后台线程构造好再回投 UI，闭包只捕获不可变值）。 */
 class LandingResult {
     let briefs: ArrayList<BookInfoBrief>
@@ -1661,6 +1682,8 @@ public class AppState {
     private var searchPage: Int64 = 1
     /** 搜索结果还有下一页吗（滚到底自动取）。 */
     public let searchHasMore = State<Bool>(false)
+    /** 当前关键词的结果总数（分页里的 totalItems；0 = 未知）。 */
+    public let searchTotal = State<Int64>(0)
     public let searchLoadingMore = State<Bool>(false)
     /** 详情页代数：每次打开/关闭/回退都 +1，过期的网络结果直接丢弃（修 A→B 串内容）。 */
     private var detailGeneration: Int64 = 0
@@ -2456,6 +2479,7 @@ public class AppState {
         results.value = ArrayList<BookCell>()
         searchPage = 1
         searchHasMore.value = false
+        searchTotal.value = 0
         searchLoadingMore.value = false
     }
 
@@ -3098,6 +3122,7 @@ public class AppState {
         results.value = ArrayList<BookCell>()
         searchPage = 1
         searchHasMore.value = false
+        searchTotal.value = 0
         searchLoadingMore.value = false
         loading.value = true
         error.value = ""
@@ -3120,8 +3145,9 @@ public class AppState {
                     enqueueBookWarmTexts(cells)
                     searchPage = 1
                     searchHasMore.value = page.pagination.hasMore()
+                    searchTotal.value = page.pagination.totalItems
                     lastKeyword.value = keyword
-                    status.value = "搜索「${keyword}」：${cells.size} 本"
+                    status.value = "搜索「${keyword}」：共 ${formatCount(page.pagination.totalItems)} 条"
                     loading.value = false
                 })
             } catch (failure: ZlibError) {
@@ -3175,9 +3201,11 @@ public class AppState {
                     }
                     searchPage = nextPage
                     searchHasMore.value = page.pagination.hasMore()
+                searchTotal.value = page.pagination.totalItems
                     searchLoadingMore.value = false
                     if (cells.isEmpty()) {
                         searchHasMore.value = false
+        searchTotal.value = 0
                         return
                     }
                     for (cell in cells) {
@@ -3193,6 +3221,7 @@ public class AppState {
                     searchLoadingMore.value = false
                     // 出错不自动重试，避免滚到底反复请求；把「还有更多」关掉即可
                     searchHasMore.value = false
+        searchTotal.value = 0
                     writeDebugLog("search page failed: ${failure.detail}")
                 })
             }
@@ -3400,6 +3429,7 @@ public class AppState {
             results.value = ArrayList<BookCell>()
             searchPage = 1
             searchHasMore.value = false
+        searchTotal.value = 0
             searchLoadingMore.value = false
             status.value = "搜索「fake」：0 本"
             writeDebugLog("fake search: empty result")
