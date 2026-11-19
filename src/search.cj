@@ -71,7 +71,8 @@ func searchFilterBar(state: AppState): Unit {
                 kind: SelineButtonKind.Ghost, compact: true)
             Label(state.searchFilterSummary()).fontSize(theme.fontCaption).muted()
             Spacer()
-            if (!state.results.value.isEmpty()) {
+            // 手机上筛选摘要可能很长，这一行再放"已加载 N 本"会被挤出屏幕（截图发现）
+            if (!state.results.value.isEmpty() && !isMobileLayout()) {
                 Label("已加载 ${state.results.value.size} 本")
                     .fontSize(theme.fontCaption).muted()
             }
