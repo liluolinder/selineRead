@@ -687,6 +687,22 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if ((getVariable("SELINE_READ_SMOKE_TOUR") ?? "") == "1") {
         state.runSmokeTourForTest()
     }
+    if ((getVariable("SELINE_READ_PROFILE_EDIT") ?? "") == "1") {
+        // Screenshot check: account page with the profile-edit dialog open
+        writeDebugLog("probe: profile edit requested")
+        let _ = spawn {=>
+            sleep(6000 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("probe: profile edit posted, loggedIn=${state.loggedIn.value} " +
+                    "name='${state.accountName.value}'")
+                state.setRootTab(TAB_ACCOUNT)
+                state.openProfileEdit()
+                writeDebugLog("probe: profile edit open=${state.profileEditOpen.value} " +
+                    "tab=${state.tab.value}")
+            })
+        }
+    }
+
     if ((getVariable("SELINE_READ_SERVER_DOWNLOADS") ?? "") == "1") {
         // Real-network check: server-side download history on the account page
         let _ = spawn {=>

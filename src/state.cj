@@ -602,9 +602,11 @@ class ProfileOutcome {
     let today: Int64
     let limit: Int64
     let error: String
+    /** Kindle 推送邮箱（没设置就是空串；账号资料编辑要预填它）。 */
+    let kindleEmail: String
 
     init(ok: Bool, name: String, uid: String, quota: String, today: Int64, limit: Int64,
-        error: String) {
+        error: String, kindleEmail: String) {
         this.ok = ok
         this.name = name
         this.uid = uid
@@ -612,16 +614,21 @@ class ProfileOutcome {
         this.today = today
         this.limit = limit
         this.error = error
+        this.kindleEmail = kindleEmail
     }
 
     static func load(client: ZlibClient): ProfileOutcome {
         try {
             let user = UserApi.profile(client)
+            let kindle = match (user.kindleEmail) {
+                case Some(value) => value
+                case None => ""
+            }
             ProfileOutcome(true, user.name, "${user.id}",
                 "今日 ${user.downloadsToday}/${user.downloadsLimit}",
-                user.downloadsToday, user.downloadsLimit, "")
+                user.downloadsToday, user.downloadsLimit, "", kindle)
         } catch (failure: ZlibError) {
-            ProfileOutcome(false, "", "", "", 0, 0, failure.detail)
+            ProfileOutcome(false, "", "", "", 0, 0, failure.detail, "")
         }
     }
 }
@@ -1708,6 +1715,16 @@ public class AppState {
     public let loggedIn = State<Bool>(false)
     public let accountName = State<String>("")
     public let accountId = State<String>("")
+    /** 账号的 Kindle 推送邮箱（来自 /user/profile；空串 = 没设置）。 */
+    public let accountKindleEmail = State<String>("")
+
+    /** 账号资料编辑弹窗（昵称 + Kindle 邮箱）。 */
+    public let profileEditOpen = State<Bool>(false)
+    public let profileEditName = State<String>("")
+    public let profileEditKindle = State<String>("")
+    public let profileEditBusy = State<Bool>(false)
+    public let profileEditMessage = State<String>("")
+
     /** 今日已下载 / 每日上限（来自 /user/profile，账号页展示）。 */
     public let quotaToday = State<Int64>(0)
     public let quotaLimit = State<Int64>(0)
@@ -4431,6 +4448,103 @@ public class AppState {
     }
 
     /** 拉一次 `/user/profile`，补全昵称与下载配额。 */
+    /* -------------------------------------------------- 账号资料编辑 */
+
+    /** 打开「编辑资料」弹窗（昵称 / Kindle 邮箱，预填当前值）。 */
+    public func openProfileEdit(): Unit {
+        if (!loggedIn.value) {
+            showToastNow("登录后编辑账号资料")
+            return
+        }
+        profileEditName.value = accountName.value
+        profileEditKindle.value = accountKindleEmail.value
+        profileEditMessage.value = ""
+        profileEditBusy.value = false
+        profileEditOpen.value = true
+        writeDebugLog("profile edit open: name='${accountName.value}' " +
+            "kindle='${accountKindleEmail.value}'")
+    }
+
+    public func closeProfileEdit(): Unit {
+        profileEditOpen.value = false
+        profileEditBusy.value = false
+        profileEditMessage.value = ""
+    }
+
+    /**
+     * 保存账号资料（昵称 / Kindle 邮箱）。
+     *
+     * 只提交**改动过且非空**的字段：`zlibraryAPI4CJ` 的 update 接口把"字段存在"当"要更新"，
+     * 无脑提交空串有清空已有值/触发校验的风险。所以这里不支持"清空 Kindle 邮箱"，
+     * 需要清空请去网页端。
+     */
+    public func saveProfileEdit(): Unit {
+        if (profileEditBusy.value) {
+            return
+        }
+        let newName = profileEditName.value.trimAscii()
+        let newKindle = profileEditKindle.value.trimAscii()
+        if (newName.isEmpty()) {
+            profileEditMessage.value = "昵称不能为空"
+            return
+        }
+        let nameChanged = newName != accountName.value
+        let kindleChanged = newKindle != accountKindleEmail.value
+        if (!nameChanged && !kindleChanged) {
+            profileEditMessage.value = "没有改动"
+            return
+        }
+        let clientBox = match (this.client) {
+            case Some(value) => value
+            case None =>
+                profileEditMessage.value = "客户端未就绪，稍后重试"
+                return
+        }
+        profileEditBusy.value = true
+        profileEditMessage.value = ""
+        let _ = spawn {=>
+            try {
+                UserApi.update(clientBox.value,
+                    name: if (nameChanged) { Some(newName) } else { None },
+                    kindleEmail: if (!newKindle.isEmpty() && kindleChanged) {
+                        Some(newKindle)
+                    } else {
+                        None
+                    })
+                postToUi({=>
+                    profileEditBusy.value = false
+                    // 本地账号条目上的昵称也同步（账号列表展示的就是它）
+                    var updated = false
+                    for (entry in accounts.value) {
+                        if (entry.userId == accountId.value) {
+                            entry.name = newName
+                            updated = true
+                            break
+                        }
+                    }
+                    if (updated) {
+                        saveAccounts()
+                    }
+                    accountName.value = newName
+                    if (!newKindle.isEmpty()) {
+                        accountKindleEmail.value = newKindle
+                    }
+                    profileEditOpen.value = false
+                    showToastNow("账号资料已更新", kind: ToastKind.Success)
+                    writeDebugLog("profile updated: name='${newName}' " +
+                        "kindleChanged=${kindleChanged}")
+                    refreshProfile()
+                })
+            } catch (failure: ZlibError) {
+                postToUi({=>
+                    profileEditBusy.value = false
+                    profileEditMessage.value = "保存失败：${friendlyErrorMessage(failure)}"
+                    writeDebugLog("profile update failed: ${failure.detail}")
+                })
+            }
+        }
+    }
+
     public func refreshProfile(): Unit {
         if (!loggedIn.value) {
             return
@@ -4469,6 +4583,7 @@ public class AppState {
         if (!outcome.uid.isEmpty()) {
             accountId.value = outcome.uid
         }
+        accountKindleEmail.value = outcome.kindleEmail
         loginMessage.value = "已登录 · ${outcome.quota}"
         writeDebugLog("profile ok: ${outcome.quota}")
     }
@@ -6902,6 +7017,10 @@ public class AppState {
     public func handleEscapeShortcut(): Bool {
         if (shortcutHelpOpen.value) {
             closeShortcutHelp()
+            return true
+        }
+        if (profileEditOpen.value) {
+            closeProfileEdit()
             return true
         }
         if (accountNoteOpen.value) {

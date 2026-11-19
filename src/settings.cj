@@ -367,6 +367,10 @@ func accountRowActions(state: AppState, entry: AccountEntry, isCurrent: Bool): U
         SelineButton("设为默认", {=> state.setDefaultAccount(entry.userId)},
             kind: SelineButtonKind.Ghost, compact: true)
     }
+    if (isCurrent) {
+        SelineButton("编辑资料", {=> state.openProfileEdit()}, glyph: "person_fill",
+            kind: SelineButtonKind.Ghost, compact: true)
+    }
     // 当前账号也用「删除」：删掉当前账号会自动退出登录
     SelineButton("删除", {=> state.removeAccount(entry.userId)},
         glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
@@ -595,6 +599,50 @@ func accountNoteDialogPanel(state: AppState): Unit {
                             kind: SelineButtonKind.Ghost, compact: true)
                         SelineButton("保存", {=> state.saveAccountNote()}, glyph: "check",
                             kind: SelineButtonKind.Secondary, compact: true)
+                    }.hug().fillWidth()
+                }.hug().width(400.0)
+                    .padding(24.0, 22.0, 24.0, 22.0)
+                    .background(palette.surfaceRaised, vp(16.0))
+                Spacer()
+            }.hug().fillWidth()
+            Spacer()
+        }.fillWidth().fillHeight()
+    }.fillWidth().fillHeight()
+}
+
+/** 账号资料编辑弹窗（昵称 / Kindle 推送邮箱）。 */
+func profileEditDialogPanel(state: AppState): Unit {
+    let theme = selineTheme()
+    let palette = theme.palette
+    ZStack {
+        DialogScrim({=> state.closeProfileEdit()})
+        VStack(spacing: vp(0.0)) {
+            Spacer()
+            HStack(spacing: vp(0.0)) {
+                Spacer()
+                VStack(spacing: vp(SELINE_SPACE_MD)) {
+                    Label("编辑账号资料").fontSize(theme.fontHeading).bold()
+                    Label("只提交改动过的字段；要清空 Kindle 邮箱请去网页端。")
+                        .fontSize(theme.fontCaption).muted().wrap()
+                    SelineTextField(state.profileEditName.value,
+                        {text => state.profileEditName.value = text},
+                        placeholder: "昵称", glyph: "person_fill", height: 38.0,
+                        width: 340.0)
+                    SelineTextField(state.profileEditKindle.value,
+                        {text => state.profileEditKindle.value = text},
+                        placeholder: "Kindle 推送邮箱（可留空）", glyph: "doc", height: 38.0,
+                        width: 340.0)
+                    if (!state.profileEditMessage.value.isEmpty()) {
+                        Label(state.profileEditMessage.value).fontSize(theme.fontCaption)
+                            .foregroundColor(palette.danger).wrap()
+                    }
+                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                        Spacer()
+                        SelineButton("取消", {=> state.closeProfileEdit()},
+                            kind: SelineButtonKind.Ghost, compact: true)
+                        SelineButton("保存", {=> state.saveProfileEdit()}, glyph: "check",
+                            kind: SelineButtonKind.Secondary, compact: true,
+                            busy: state.profileEditBusy.value)
                     }.hug().fillWidth()
                 }.hug().width(400.0)
                     .padding(24.0, 22.0, 24.0, 22.0)

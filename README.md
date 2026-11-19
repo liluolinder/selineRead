@@ -77,6 +77,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 长列表「回到顶部」浮动按钮（滚过约一屏才出现，二级页也可用） | 完成 |
 | 详情页作者名可点：点一下搜这位作者的书 | 完成 |
 | 账号页「网站下载记录」（服务端历史，含其它设备，可分页） | 完成 |
+| 账号页「编辑资料」：改昵称 / Kindle 推送邮箱 | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
@@ -143,6 +144,33 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 侧栏（无「分区」分组）：**热门 / 收藏 / 书单 / 下载**，设置固定在底部。
 搜索不再是独立页签：标题栏回车后结果显示在「热门」页签内，点「热门」图标或「回到热门」退出搜索。
+
+## 账号页「编辑资料」（昵称 / Kindle 邮箱）
+
+`zlibraryAPI4CJ` 早就有 `UserApi.update(email/password/name/kindleEmail)`，但应用一直没有入口 ——
+账号页只能看昵称、看配额，想改必须去网页端。
+
+- 当前账号卡片右侧新增「编辑资料」按钮 → 弹窗（昵称 + Kindle 推送邮箱，预填当前值）；
+- 保存走 `UserApi.update`，成功后同步本地账号条目的昵称（`accounts.json`）、关弹窗、toast、
+  再 `refreshProfile()` 刷新配额；
+- **只提交改动过且非空**的字段：接口把「字段存在」当「要更新」，无脑提交空串有清空已有值/触发
+  校验的风险。所以应用内不支持"清空 Kindle 邮箱"，需要清空请去网页端（弹窗里写明了）；
+- 校验：空昵称 → 「昵称不能为空」；两个字段都没改 → 「没有改动」（都不发请求）；
+  Esc / 点遮罩 / 取消 都能关；未登录点按钮只 toast 提示。
+
+实测（`SELINE_READ_PROFILE_EDIT=1`，真实账号）：
+
+```
+probe: profile edit posted, loggedIn=true name='liluolinder'
+profile edit open: name='liluolinder' kindle=''
+probe: profile edit open=true tab=5
+```
+
+截图确认弹窗预填了真实昵称、Kindle 为空、遮罩与按钮都正常。
+
+**没有真的保存**：保存成功路径会**改用户账号的真实昵称**，需要改什么得用户自己确认，所以只验证到
+"弹窗预填 + 校验分支 + 未登录分支"（单测覆盖），保存请求本身沿用 `UserApi.update` 的既有测试。
+以后要做端到端验证，需要用户同意用一个可接受的昵称（比如先改成同名再改回）。
 
 ## 账号页「网站下载记录」
 
@@ -344,6 +372,7 @@ $env:SELINE_READ_BOOKLISTS_MINE="1"          # 切到「我的书单」（需登
 $env:SELINE_READ_HOME_SEARCH="三体"          # 先切热门页再搜书（避免书单页签分流到书单搜索）
 $env:SELINE_READ_SEARCH_AUTHOR="某作者"       # 点作者名搜书（和详情页作者链接同一路径）
 $env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记录」（服务端历史）
+$env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」弹窗（截图用，不保存）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`
 > 这类探针会**写用户 config/账号文件**，验收后要还原（本轮就踩到：筛选被留在 config 里，

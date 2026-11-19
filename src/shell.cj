@@ -177,6 +177,10 @@ func appShell(state: AppState): Unit {
     if (state.accountNoteOpen.value) {
         accountNoteDialogPanel(state)
     }
+    // 账号资料编辑框
+    if (state.profileEditOpen.value) {
+        profileEditDialogPanel(state)
+    }
     // 删除下载文件的确认框（文件不可恢复，必须二次确认）
     if (!state.pendingDeleteTaskId.value.isEmpty()) {
         deleteDownloadDialog(state)

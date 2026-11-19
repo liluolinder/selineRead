@@ -1172,3 +1172,38 @@ func mergeBookCellsKeepsFirstOccurrence(): Unit {
     // 已有条目优先：不因为"新一页提到同一本书"就替换已渲染的卡
     @Expect(merged[0].title, "旧标题")
 }
+
+/* -------------------------------------------------- 账号资料编辑 */
+
+@Test
+func profileEditPrefillsAndValidates(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    state.accountName.value = "liluo"
+    state.accountKindleEmail.value = "kindle@example.com"
+    state.openProfileEdit()
+    @Expect(state.profileEditOpen.value, true)
+    // 预填当前昵称与 Kindle 邮箱
+    @Expect(state.profileEditName.value, "liluo")
+    @Expect(state.profileEditKindle.value, "kindle@example.com")
+    // 空昵称：报错且不关弹窗
+    state.profileEditName.value = "   "
+    state.saveProfileEdit()
+    @Expect(state.profileEditMessage.value, "昵称不能为空")
+    @Expect(state.profileEditOpen.value, true)
+    // 没改动：提示"没有改动"（不会发请求）
+    state.profileEditName.value = "liluo"
+    state.profileEditKindle.value = "kindle@example.com"
+    state.saveProfileEdit()
+    @Expect(state.profileEditMessage.value, "没有改动")
+    state.closeProfileEdit()
+    @Expect(state.profileEditOpen.value, false)
+}
+
+@Test
+func profileEditRequiresLogin(): Unit {
+    let state = AppState(persist: false)
+    state.openProfileEdit()
+    // 未登录：弹窗不打开
+    @Expect(state.profileEditOpen.value, false)
+}
