@@ -264,18 +264,6 @@ func displaySettings(state: AppState): Unit {
                 {index => state.setUiScaleIndex(index)}, minSegment: 64.0)
         }
     }
-    settingsSection("list", "首页", hint: "跟内容有关，不需要重启") {
-        settingsRow("最近阅读", detail: "热门页顶部那排最近打开过的书；不想要就关掉") {
-            SelineSegmented(["显示", "隐藏"],
-                if (state.showRecents.value) { 0 } else { 1 },
-                {index =>
-                    let want = index == 0
-                    if (want != state.showRecents.value) {
-                        state.toggleShowRecents()
-                    }
-                }, minSegment: 64.0)
-        }
-    }
     settingsSection("info", "关于 / 诊断", hint: "排障用") {
         settingsRow("版本", detail: "Seline Read ${APP_VERSION} · Cangjie 1.2.0") { () }
         selineDivider()
@@ -312,11 +300,10 @@ func displaySettings(state: AppState): Unit {
                 glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
         }
         selineDivider()
-        // 搜索历史 + 最近阅读都是本地记录的"浏览痕迹"，给一个总开关
+        // 搜索历史是本地记录的浏览痕迹，给一个总开关
         let searchCount = Int64(state.searchHistory.value.size)
-        let recentCount = Int64(state.recentBooks.value.size)
-        settingsRow("浏览记录", detail: "搜索历史 ${searchCount} 条 · 最近阅读 ${recentCount} 本") {
-            if (searchCount > 0 || recentCount > 0) {
+        settingsRow("浏览记录", detail: "搜索历史 ${searchCount} 条") {
+            if (searchCount > 0) {
                 SelineButton("清空", {=> state.clearBrowserHistory()}, glyph: "trash",
                     kind: SelineButtonKind.Ghost, compact: true)
             }

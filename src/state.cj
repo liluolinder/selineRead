@@ -935,7 +935,7 @@ private func logSmokeStep(progress: SmokeTourProgress, title: String): Unit {
 
 public class AppState {
     /**
-     * 是否允许写用户数据（config.json / downloads.json / recents.json）。
+     * 是否允许写用户数据（config.json / downloads.json）。
      *
      * 单测要用 `AppState(persist: false)`：测试会点"搜索历史""删除下载"这些**生产路径**，
      * 不关掉的话每跑一次 `cjpm test` 都会改写用户真实的
@@ -1009,7 +1009,7 @@ public class AppState {
      * 就是这么发现的）。
      */
     public func userDataFiles(): Array<String> {
-        [configFilePath(), accountsJsonPath(), downloadsJsonPath(), recentsJsonPath()]
+        [configFilePath(), accountsJsonPath(), downloadsJsonPath()]
     }
 
     /* -------------------------------------------------- 账号备注 */
@@ -1151,16 +1151,6 @@ public class AppState {
         showToastNow("界面缩放 ${Int64(value * 100.0)}%（已立即生效）", kind: ToastKind.Info)
         writeDebugLog("ui scale -> ${value}")
     }
-
-    /* -------------------------------------------------- 最近阅读显示开关 */
-
-    /** 切换首页是否显示「最近阅读」，并落盘。 */
-    public func toggleShowRecents(): Unit {
-        showRecents.value = !showRecents.value
-        saveUserConfig()
-        writeDebugLog("show recents -> ${showRecents.value}")
-    }
-
     /* -------------------------------------------------- 收藏批量取消 */
 
     /** 进入多选模式（清掉上次残留的选中）。 */
@@ -1504,10 +1494,6 @@ public class AppState {
     public let shortcutHelpOpen = State<Bool>(false)
     /** 上次停留的一级页签（启动时恢复；0 = 还没有记录）。 */
     private var savedLastTab: Int64 = 0
-    /** 最近阅读（最多 12 本，持久化到 recents.json；首页横向书带用）。 */
-    public let recentBooks = State<ArrayList<BookCell>>(ArrayList<BookCell>())
-    /** 最近阅读的持久化记录（与 recentBooks 同步维护，避免每帧从 BookCell 反推）。 */
-    private var recentRecords: ArrayList<RecentRecord> = ArrayList<RecentRecord>()
     /** 下载页排序模式（0 最近添加 / 1 按状态 / 2 按名称，仅界面态不持久化）。 */
     public let downloadSort = State<Int64>(0)
     /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
@@ -1650,9 +1636,6 @@ public class AppState {
 
     /** 已加载收藏的 id 集合（避免卡片绘制时每帧遍历收藏列表）。 */
     private let favoriteIds = HashSet<Int64>()
-
-    /** 是否在首页显示「最近阅读」书带（配置项，默认开）。 */
-    public let showRecents = State<Bool>(true)
 
     /** 下载页书名过滤关键词（本地匹配，空串 = 不过滤）。 */
     public let downloadQuery = State<String>("")
@@ -2495,7 +2478,6 @@ public class AppState {
         ensureAppDataDir()
         loadUserConfig()
         loadAccounts()
-        loadRecentBooks()
         // 启动只自动登录"默认账号"，其它账号作为备选（在账号页手动切换）
         match (defaultAccount()) {
             case Some(entry) =>
@@ -3603,7 +3585,6 @@ public class AppState {
         detailSaved.value = info.saved()
         detailError.value = ""
         // 详情拿到真实书名/封面之后再记「最近阅读」
-        recordRecentFromDetail()
     }
 
     /** 拉「可选格式」：失败时返回空列表（详情页本身不受影响）。 */
@@ -4407,7 +4388,6 @@ public class AppState {
         if (!config.download.dir.isEmpty()) {
             downloadDir.value = config.download.dir
         }
-        showRecents.value = config.display.showRecents
         if (config.display.uiScale >= 1.0 && config.display.uiScale <= 2.0) {
             uiScale.value = config.display.uiScale
         }
@@ -4467,7 +4447,6 @@ public class AppState {
         carryWindowSettings(readAppConfig(configJsonPath()), config)
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
         config.display.lastTab = savedLastTab
-        config.display.showRecents = showRecents.value
         config.display.uiScale = uiScale.value
         config.download.dir = downloadDir.value
         config.download.concurrency = downloadConcurrency.value
@@ -5960,9 +5939,6 @@ public class AppState {
             sleep(220 * Duration.millisecond)
             postToUi({=> closeBookMenu() })
             // 动作类
-            postToUi({=> toggleShowRecents() })
-            postToUi({=> toggleShowRecents() })
-            logSmokeStep(progress, "toggle recents")
             postToUi({=> setDownloadFilter(1) })
             postToUi({=> setDownloadFilter(2) })
             postToUi({=> setDownloadFilter(0) })
@@ -6696,151 +6672,21 @@ public class AppState {
         favoriteIds.contains(id)
     }
 
-    /* -------------------------------------------------- 最近阅读 */
-
-    /** 启动时读回最近阅读（文件损坏/缺失就当空）。 */
-    private func loadRecentBooks(): Unit {
-        let file = readRecentsFile(recentsJsonPath())
-        recentRecords = file.entries
-        recentBooks.value = recentCells(recentRecords)
-        writeDebugLog("recents loaded: ${recentRecords.size}")
-    }
-
     /**
-     * 详情页拿到完整信息后记一笔。
+     * 一键清空「浏览记录」。
      *
-     * 记在这里而不是 `openBook()`：那条路径上标题还是"（加载中…）"、封面也没有；
-     * 等 `applyBookInfo` 才拿到真正的书名/作者/封面。
-     */
-    private func recordRecentFromDetail(): Unit {
-        if (detailId.value <= 0 || detailTitle.value.isEmpty()) {
-            return
-        }
-        let record = RecentRecord()
-        record.id = detailId.value
-        record.hash = detailHash.value
-        record.title = detailTitle.value
-        record.author = detailAuthor.value
-        record.cover = detailCover.value
-        record.meta = detailMeta.value
-        if (!pushRecentRecord(recentRecords, record, RECENTS_CAP)) {
-            return
-        }
-        persistRecents()
-        recentBooks.value = recentCells(recentRecords)
-        writeDebugLog("recent: recorded '${record.title}' total=${recentRecords.size}")
-    }
-
-    private func persistRecents(): Unit {
-        if (!persistenceEnabled) {
-            return
-        }
-        let file = RecentsFile()
-        file.entries = recentRecords
-        writeRecentsFile(recentsJsonPath(), file)
-    }
-
-    /**
-     * 一键清空「浏览记录」：搜索历史 + 最近阅读。
-     *
-     * 这两个都是为了方便回访而记的本地数据；隐私/清理场景下用户想要一个总开关，
-     * 而不是去搜索框、首页两处分别清。
+     * 「最近阅读」区块已按用户要求下线，所以这里只清搜索历史；
+     * 方法名保留是因为设置页「数据与配置」里的入口还在用（不需要用户理解内部结构）。
      */
     public func clearBrowserHistory(): Unit {
-        let hadSearch = !searchHistory.value.isEmpty()
-        let hadRecent = !recentRecords.isEmpty()
-        if (!hadSearch && !hadRecent) {
+        if (searchHistory.value.isEmpty()) {
             showToastNow("没有可清理的浏览记录", kind: ToastKind.Info)
             return
         }
         searchHistory.value = ArrayList<String>()
         saveUserConfig()
-        recentRecords = ArrayList<RecentRecord>()
-        recentBooks.value = ArrayList<BookCell>()
-        persistRecents()
-        showToastNow("已清空搜索历史与最近阅读", kind: ToastKind.Success)
-        writeDebugLog("browser history cleared: search=${hadSearch} recent=${hadRecent}")
-    }
-
-    /** 从「最近阅读」里移除一本书（不影响下载/收藏）。 */
-    public func removeRecentBook(id: Int64): Unit {
-        if (!removeRecentRecord(recentRecords, id)) {
-            return
-        }
-        persistRecents()
-        recentBooks.value = recentCells(recentRecords)
-        showToastNow("已从最近阅读移除", kind: ToastKind.Info)
-        writeDebugLog("recent: removed id=${id} left=${recentRecords.size}")
-    }
-
-    /** 清空最近阅读（同时清掉落盘记录）。 */
-    public func clearRecentBooks(): Unit {
-        if (recentRecords.isEmpty()) {
-            return
-        }
-        recentRecords = ArrayList<RecentRecord>()
-        recentBooks.value = ArrayList<BookCell>()
-        persistRecents()
-        showToastNow("已清空最近阅读", kind: ToastKind.Success)
-        writeDebugLog("recents cleared")
-    }
-
-    /**
-     * 验收用：模拟"详情页加载成功"，走**生产路径**记录最近阅读（会写 recents.json）。
-     *
-     * 站点不可用时没法真的打开一本书（详情请求必失败），所以用这个探针把详情 State
-     * 填成已加载的样子，再调用同一个 `recordRecentFromDetail()`。
-     */
-    @When[debug]
-    public func simulateDetailLoadedForTest(id: Int64, title: String, author: String,
-        cover: String, meta: String): Unit {
-        detailId.value = id
-        detailHash.value = "test${id}"
-        detailTitle.value = title
-        detailAuthor.value = author
-        detailCover.value = cover
-        detailMeta.value = meta
-        recordRecentFromDetail()
-    }
-
-    /** 测试用：不依赖 debug 构建的最近阅读种子（只放内存，不写盘）。 */
-    public func seedRecentBooksForTestForUnit(): Unit {
-        recentRecords = ArrayList<RecentRecord>()
-        var index: Int64 = 0
-        while (index < 3) {
-            let record = RecentRecord()
-            record.id = 7000 + index
-            record.hash = "unit${index}"
-            record.title = "单测书 ${index + 1}"
-            record.author = "作者"
-            recentRecords.add(record)
-            index += 1
-        }
-        recentBooks.value = recentCells(recentRecords)
-    }
-
-    /** 验收用：种入 6 本假最近阅读（不写盘，截图用）。 */
-    @When[debug]
-    public func seedRecentBooksForTest(count!: Int64 = 6): Unit {
-        recentRecords = ArrayList<RecentRecord>()
-        let titles = ["三体", "活着", "人类简史", "百年孤独", "围城", "平凡的世界",
-            "万历十五年", "自私的基因", "枪炮、病菌与钢铁", "思考，快与慢", "局外人", "边城"]
-        let authors = ["刘慈欣", "余华", "尤瓦尔·赫拉利", "加西亚·马尔克斯", "钱钟书",
-            "路遥", "黄仁宇", "理查德·道金斯", "贾雷德·戴蒙德", "丹尼尔·卡尼曼",
-            "阿尔贝·加缪", "沈从文"]
-        var index: Int64 = 0
-        while (index < count && index < Int64(titles.size)) {
-            let record = RecentRecord()
-            record.id = 9000 + index
-            record.hash = "seed${index}"
-            record.title = titles[index]
-            record.author = authors[index]
-            record.meta = "EPUB · 2 MB"
-            recentRecords.add(record)
-            index += 1
-        }
-        recentBooks.value = recentCells(recentRecords)
-        writeDebugLog("recents seeded: ${recentBooks.value.size}")
+        showToastNow("已清空搜索历史", kind: ToastKind.Success)
+        writeDebugLog("browser history cleared: search only")
     }
 
     /* -------------------------------------------------- 窗口几何 */

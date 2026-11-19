@@ -28,8 +28,6 @@ public class DisplaySettings {
     public var theme: String = "dark"
     /** 上次停留的一级页签（0 热门 / 1 收藏 / 2 书单 / 3 下载 / 4 设置 / 5 账号）。 */
     public var lastTab: Int64 = 0
-    /** 首页是否显示「最近阅读」书带（默认显示；不想要这排的人可以关掉）。 */
-    public var showRecents: Bool = true
     /** 界面缩放（1.0 = 100%；1.25 / 1.5 给高分屏或视力不佳用）。 */
     public var uiScale: Float64 = 1.0
     /**

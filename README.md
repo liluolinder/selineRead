@@ -67,15 +67,12 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 书单详情显示「已加载 X/总数」分页进度 | 完成 |
 | 设置 → 关于/诊断：版本、打开日志、一键复制诊断信息 | 完成 |
 | 复制书名 / 复制链接（书卡右键菜单、详情页下载菜单） | 完成 |
-| 最近阅读单本移除（卡片右上角 ✕） | 完成 |
-| 设置 → 数据与配置「浏览记录」一键清空（搜索历史 + 最近阅读） | 完成 |
 | 网络设置「连接测试」：一键测当前站点是否可达（HEAD + 5s 超时） | 完成 |
 | 下载设置「同时下载数」：每站点并发 2/4/8/16 可调，落盘并即时生效 | 完成 |
 | 收藏页多选批量取消（全选/筛后全选/逐本切换，Esc 退出） | 完成 |
 | 书单详情「在网页打开」（用接口给的 `link`，缺省退回 `/booklist/{id}`） | 完成 |
 | 书单页搜索词可见化（工具条显示"书单搜索：…" + 清除；切页签时搜索框自动换内容） | 完成 |
 | 下载页按书名过滤（本地匹配，标题行显示"匹配 N 个"） | 完成 |
-| 首页「最近阅读」可隐藏（设置 → 首页，落盘、不删记录） | 完成 |
 | 界面缩放 100% / 125% / 150%（立即生效 + 落盘，重启保持） | 完成 |
 | 长列表「回到顶部」浮动按钮（滚过约一屏才出现，二级页也可用） | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
@@ -87,7 +84,6 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 删除下载文件（二次确认，同时移除记录） | 完成 |
 | 站点连不上时的「连接失败」卡片（重试 / 去网络设置，替代无限骨架） | 完成 |
 | 记住窗口大小 / 位置 / 最大化状态（设置页可重置） | 完成 |
-| 最近阅读（首页顶部横向书带，持久化，可清空） | 完成 |
 | 单测不再写用户数据（`AppState(persist: false)`） | 修复 |
 | 快捷键帮助面板（Ctrl+K / 设置页入口） | 完成 |
 | 启动恢复上次停留的页签（`--tab=` 时以参数为准） | 完成 |
@@ -230,9 +226,6 @@ $env:SELINE_READ_BOOKLIST_ORDER="newest"  # 书单页排序：popular（默认�
 $env:SELINE_READ_CLIENT_STALL_TEST="1"    # 强制进入「站点连接失败」卡片（不等 20s 看门狗）
 $env:SELINE_READ_DELETABLE_DOWNLOAD="1"   # 在下载目录真建一个文件 + 种一条「已完成」记录（测删除）
 $env:SELINE_READ_ASK_DELETE="1"           # 启动 1.2s 后弹出「删除下载文件」确认框
-$env:SELINE_READ_RECENTS_SEED="1"         # 种入 6 条假「最近阅读」（不写盘，截图用）
-$env:SELINE_READ_RECENT_OPEN="1"          # 1.5s 后模拟打开一本书（走生产路径写 recents.json）
-$env:SELINE_READ_RECENTS_REMOVE="1"       # 种入后移除第一条（验证「最近阅读」单条删除）
 $env:SELINE_READ_SHORTCUT_HELP="1"        # 1.2s 后打开「键盘快捷键」面板（截图用）
 $env:SELINE_READ_BOOK_MENU="1"            # 假搜索结果 + 在卡片上弹出右键菜单（截图用）
 $env:SELINE_READ_COPY_DIAG="1"            # 1.2s 后把诊断信息复制到剪贴板（验证用）
@@ -244,7 +237,6 @@ $env:SELINE_READ_FAVORITES_SELECT="1"      # 收藏页多选模式 + 选中前�
 $env:SELINE_READ_BOOKLIST_DETAIL="1"       # 离线打开假书单详情（截图用）
 $env:SELINE_READ_BOOKLIST_QUERY="科幻"       # 书单页带搜索词 + 假书单列表（截图用）
 $env:SELINE_READ_DOWNLOAD_QUERY="三体"       # 下载页按书名过滤（配合 DOWNLOADS_SEED）
-$env:SELINE_READ_HIDE_RECENTS="1"            # 关闭首页最近阅读（种入记录，截图用）
 $env:SELINE_READ_SCROLL_RESTORE="1"          # 验收滚动位置在进详情/切页签后是否保持
 $env:SELINE_READ_SAVED_BADGE="1"             # 搜索结果+收藏同一批 id，截图看"已收藏"星标
 $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写 config.json，验证用）
@@ -353,17 +345,17 @@ $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载
 $env:SELINE_READ_SMOKE_TOUR="1"
 ```
 
-启动后 1.5s 开始，每 260ms 走一步，共 **22 步**：
+启动后 1.5s 开始，每 260ms 走一步，共 **21 步**：
 
 - 6 个一级页（热门 / 收藏 / 书单 / 下载 / 设置 / 账号）；
 - 设置页 3 个分页；详情页 3 个分段；
 - 书单详情、关闭；快捷键帮助、搜索历史、下载菜单、图书右键菜单（各开一次再关）；
-- 动作类：切「最近阅读」显示、切下载筛选、切收藏排序。
+- 动作类：切下载筛选、切收藏排序。
 
-每步写一行 `smoke: step N <说明>`，结束写 `smoke: done steps=22`。跑完 grep 日志即可：
+每步写一行 `smoke: step N <说明>`，结束写 `smoke: done steps=21`。跑完 grep 日志即可：
 **步骤齐全 + 没有 error/exception 就算通过**。它不替代人工看画面，但能把"某页进来就崩"变成可回归的检查。
 
-实测：22 步全部记录、日志无异常行；跑完把 `config.json` 还原（巡检会切排序/筛选/页签）。
+实测：21 步全部记录、日志无异常行；跑完把 `config.json` 还原（巡检会切排序/筛选/页签）。
 
 ## 视图偏好持久化
 
@@ -389,15 +381,15 @@ READ  view prefs: favoritesSort=1 downloadSort=1 downloadFilter=2
 第 46 轮账号备注的单测把用户真实 `accounts.json` 覆盖成了假账号（对比 SHA256 才发现）。
 这轮把它变成**可自动检查的边界**：
 
-- `AppState.userDataFiles()` 返回会被写的四个文件（config / accounts / downloads / recents）；
+- `AppState.userDataFiles()` 返回会被写的三个文件（config / accounts / downloads）；
 - 单测 `persistenceDisabledNeverWritesUserData`：拿这四份内容做指纹 → 用 `AppState(persist: false)`
-  把**所有"会落盘"的公开入口**跑一遍（保存配置/账号、重置窗口、改并发、切最近阅读、筛选收藏、
-  清浏览记录、删最近阅读、写账号备注…）→ 再比对指纹，任何一处漏守卫都会失败；
+把**所有"会落盘"的公开入口**跑一遍（保存配置/账号、重置窗口、改并发、筛选收藏、
+清浏览记录、写账号备注…）→ 再比对指纹，任何一处漏守卫都会失败；
 - **测试有效性自证**：临时拆掉 `saveAccounts()` 的守卫再跑，该用例确实 FAILED
   （`negative test exit=1 / [ FAILED ] CASE: persistenceDisabledNeverWritesUserData`），
   恢复后 75/75 全绿、四个文件 SHA256 与跑前一致。
 
-现有守卫清单：`saveUserConfig` / `saveAccounts` / `persistDownloadHistory` / `persistRecents` /
+现有守卫清单：`saveUserConfig` / `saveAccounts` / `persistDownloadHistory` / 
 `resetWindowGeometry` 都尊重 `persist: false`；`saveWindowGeometry`（退出时写）只在真实退出路径调用。
 
 ## 账号备注
@@ -504,16 +496,6 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 坑：第一次量的时候收藏页只种了 6 本，内容比视口矮，200 被 ScrollView 正常夹到 0
 （看起来像"位置丢了"其实是没得滚）。所以验收数据必须足够撑满视口。
 
-## 首页「最近阅读」可隐藏
-
-- 设置 → 显示 → 「首页 → 最近阅读」两段「显示 / 隐藏」，切换后立即生效并写进
-  `config.json → display.showRecents`（默认显示，老配置缺这个字段也正常）；
-- **只隐藏展示、不删记录**：关掉再打开，之前的最近阅读还在（单测覆盖这点）；
-- 手机同样生效（同一份 displaySettings）。
-
-实测（`SELINE_READ_HIDE_RECENTS=1`：种入 6 本记录 + 关闭开关）：桌面 1280 / 手机 390 首页
-都不再出现那排书带，设置页「首页」小节显示「隐藏」选中。
-
 ## 下载页按书名过滤
 
 下载任务一多，只有"全部 / 进行中 / 已结束"三段就不够用了。
@@ -606,16 +588,11 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 
 ## 一键清空浏览记录
 
-设置 → 显示 → 「数据与配置」里多了一行 **浏览记录**：
-「搜索历史 N 条 · 最近阅读 M 本」+「清空」按钮（两边都空时不显示按钮）。
+设置 → 显示 → 「数据与配置」里有一行 **浏览记录**：
+「搜索历史 N 条」+「清空」按钮（没有历史时不显示按钮）。
 
-- `clearBrowserHistory()` 一次清空两处并分别落盘（搜索历史走 `saveUserConfig`、
-  最近阅读走 `recents.json`），提示「已清空搜索历史与最近阅读」；
-- 隐私/清理场景不用再跑去搜索框和首页两处分别清。
-
-实测：种子 `SELINE_READ_SEARCH_HISTORY_SEED=三体,活着` + `SELINE_READ_RECENTS_SEED=1` 后，
-手机 390 截图显示「搜索历史 2 条 · 最近阅读 6 本」+「清空」。
-（桌面 1280 上这一行正好在设置页最底部，截图里被窗口下边缘切掉一半 —— 见下方"已知小问题"。）
+- `clearBrowserHistory()` 清空搜索历史并落盘（`saveUserConfig`），提示「已清空搜索历史」；
+- 「最近阅读」区块已按用户要求下线，这里只剩搜索历史。
 
 ### 桌面设置页「最后一行露不全」已修
 
@@ -627,7 +604,7 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 （滚动到底时内容底部正好贴在视口底部，最后一行自身高度 + 内边距超过了这点留白）。
 
 修复：桌面设置内容底部 padding 40 → 96，卡片底部也留出呼吸空间。
-验证：同一探针滚到底后，「浏览记录 / 搜索历史 2 条 · 最近阅读 6 本 / 清空」整行完整可见，
+验证：同一探针滚到底后，「浏览记录 / 搜索历史 2 条 / 清空」整行完整可见，
 卡片下边缘也在窗口内（截图对比 40 / 72 / 96 三档）。
 
 ## 复制书名 / 复制链接
@@ -714,22 +691,6 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 - 筛选与排序在同一个快照里算（`sortedFavorites(items, mode, filter)`），缓存机制不变；
 - 实测：`SELINE_READ_FAVORITES_FILTER="测试收藏 3"` → 桌面/手机都只剩 1 本，数量文案正确；
   无命中时显示空态卡片（截图确认）。
-
-## 最近阅读
-
-- 打开过的书会记进 `~/.seline-app/SelineRead/recents.json`（最多 12 本，按 id 去重、
-  最近打开的排最前），首页顶部以横向书带展示，点卡片直接回详情；「清空」会同时清盘；
-- 记录时机是**详情页拿到完整信息之后**（`applyBookInfo`）：`openBook()` 那一刻标题还是
-  "（加载中…）"、封面也没有，记早了会存一条没有封面/没有书名的脏记录；
-- 横向书带用 `ScrollView.horizontalContent(width)`（chui 的横向画布），高度固定，
-  不会和页面纵向滚动抢滚轮；
-- 卡片刻意做小（96 宽）——这是"回访"入口，主浏览区还是下面的网格；
-- 每张卡右上角有 **✕**：只移除这一条（不影响下载/收藏），比"整条清空"精确；
-  「清空」仍然保留。历史类数据不做二次确认——误删再打开一次书就有了。
-
-实测：模拟详情加载成功后 `recents.json` 写入一条记录，重启后日志 `recents loaded: 1`
-且首页书带显示这本书（从磁盘读回的真实路径；当时 z-library 仍不可用，所以用探针
-`SELINE_READ_RECENT_OPEN=1` 触发写入）。
 
 ## 窗口几何记忆
 

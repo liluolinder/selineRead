@@ -496,13 +496,6 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_HIDE_RECENTS") ?? "") == "1") {
-        // 验收：关掉「最近阅读」+ 种入记录（截图看首页不再出现那排书）
-        state.seedRecentBooksForTest()
-        state.showRecents.value = false
-        // 首页是页签 0，而 `--tab=0` 与"没指定"无法区分（会恢复上次页签），这里直接切
-        state.setRootTab(0)
-    }
     if ((getVariable("SELINE_READ_FAVORITES_SELECT") ?? "") == "1") {
         // 验收：收藏页多选模式（离线种子），并选中前两本
         state.seedFavoritesForTest()
@@ -578,24 +571,6 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.toggleShortcutHelp() })
         }
     }
-    if ((getVariable("SELINE_READ_RECENT_OPEN") ?? "") == "1") {
-        // 模拟打开一本（走生产路径写 recents.json），用于验证"写盘→重启→读回"
-        let _ = spawn {=>
-            sleep(1500 * Duration.millisecond)
-            app.postToUi({=>
-                state.simulateDetailLoadedForTest(8801, "持久化验证书", "测试作者",
-                    "", "EPUB · 1 MB")
-            })
-        }
-    }
-    if ((getVariable("SELINE_READ_RECENTS_SEED") ?? "") == "1") {
-        state.seedRecentBooksForTest()
-    }
-    if ((getVariable("SELINE_READ_RECENTS_REMOVE") ?? "") == "1") {
-        // 验收：种入后移除第一条，验证"列表缩短 + 计数变化"（截图/日志可查）
-        state.seedRecentBooksForTest()
-        state.removeRecentBook(9000)
-    }
     if ((getVariable("SELINE_READ_DELETABLE_DOWNLOAD") ?? "") == "1") {
         state.seedDeletableDownloadForTest()
     }
@@ -632,6 +607,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
     if ((getVariable("SELINE_READ_SMOKE_TOUR") ?? "") == "1") {
         state.runSmokeTourForTest()
+    }
+    let forceTabEnv = getVariable("SELINE_READ_FORCE_TAB") ?? ""
+    if (!forceTabEnv.isEmpty()) {
+        // 截图用：--tab=0 和"没指定"在命令行里分不开（会恢复上次页签），
+        // 需要可靠地停在某个页签时用这个探针。
+        state.setRootTab(Int64.parse(forceTabEnv))
     }
     let prefsEnv = getVariable("SELINE_READ_VIEW_PREFS") ?? ""
     if (!prefsEnv.isEmpty()) {

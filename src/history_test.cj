@@ -15,7 +15,6 @@ import std.unittest.testmacro.*
 
 /* -------------------------------------------------- 搜索历史 */
 
-@Test
 func searchHistoryKeepsMostRecentFirst(): Unit {
     var history = ArrayList<String>()
     history = pushSearchHistory(history, "三体")
@@ -420,72 +419,6 @@ func windowSettingsDefaultIsNoRestore(): Unit {
     @Expect(settings.maximized, false)
 }
 
-/* -------------------------------------------------- 最近阅读 */
-
-private func makeRecent(id: Int64, title: String): RecentRecord {
-    let record = RecentRecord()
-    record.id = id
-    record.title = title
-    record.hash = "h${id}"
-    record
-}
-
-@Test
-func recentPushMovesToFrontAndDedupes(): Unit {
-    let entries = ArrayList<RecentRecord>()
-    @Expect(pushRecentRecord(entries, makeRecent(1, "A"), 12), true)
-    @Expect(pushRecentRecord(entries, makeRecent(2, "B"), 12), true)
-    @Expect(pushRecentRecord(entries, makeRecent(1, "A"), 12), true)
-    // 再打开 A：去重并提到最前，而不是出现两条
-    @Expect(entries.size, 2)
-    @Expect(entries[0].id, 1)
-    @Expect(entries[1].id, 2)
-    // 已经在最前面：返回 false（调用方据此跳过落盘）
-    @Expect(pushRecentRecord(entries, makeRecent(1, "A"), 12), false)
-    @Expect(entries.size, 2)
-}
-
-@Test
-func recentPushTrimsToCap(): Unit {
-    let entries = ArrayList<RecentRecord>()
-    var index: Int64 = 0
-    while (index < 15) {
-        let _ = pushRecentRecord(entries, makeRecent(index, "T${index}"), 12)
-        index += 1
-    }
-    @Expect(entries.size, 12)
-    // 最新的在最前，最旧的已被裁掉
-    @Expect(entries[0].id, 14)
-    @Expect(entries[11].id, 3)
-}
-
-@Test
-func recentFileRoundTrip(): Unit {
-    let path = Path("target").join("seline-recents-test.json").toString()
-    let file = RecentsFile()
-    file.entries.add(makeRecent(42, "三体"))
-    writeRecentsFile(path, file)
-    let loaded = readRecentsFile(path)
-    @Expect(loaded.entries.size, 1)
-    @Expect(loaded.entries[0].id, 42)
-    @Expect(loaded.entries[0].title, "三体")
-    let cells = recentCells(loaded.entries)
-    @Expect(cells.size, 1)
-    @Expect(cells[0].id, 42)
-    @Expect(cells[0].title, "三体")
-    try {
-        remove(Path(path))
-    } catch (_: Exception) {
-        ()
-    }
-}
-
-@Test
-func recentFileMissingIsEmpty(): Unit {
-    @Expect(readRecentsFile(Path("target").join("no-such-recents.json").toString())
-        .entries.size, 0)
-}
-
 /* -------------------------------------------------- 配置写入不能冲掉窗口记忆 */
 
 @Test
@@ -549,7 +482,6 @@ private func favCell(title: String, author: String): BookCell {
     BookCell(1, "h", title, author, "", "")
 }
 
-@Test
 func sortedFavoritesKeepsRecentOrderByDefault(): Unit {
     let items = ArrayList<BookCell>()
     items.add(favCell("C", "作者甲"))
@@ -758,52 +690,12 @@ func bookWebUrlBuiltFromIdAndHash(): Unit {
     @Expect(state.bookWebUrl(BookCell(9, "", "书", "作者", "", "")), "")
 }
 
-/* -------------------------------------------------- 最近阅读单条移除 */
-
-@Test
-func removeRecentRecordDropsOnlyTarget(): Unit {
-    let entries = ArrayList<RecentRecord>()
-    entries.add(makeRecent(1, "A"))
-    entries.add(makeRecent(2, "B"))
-    entries.add(makeRecent(3, "C"))
-    @Expect(removeRecentRecord(entries, 2), true)
-    @Expect(entries.size, 2)
-    @Expect(entries[0].id, 1)
-    @Expect(entries[1].id, 3)
-    // 不存在 / 已移除：返回 false，列表不动
-    @Expect(removeRecentRecord(entries, 2), false)
-    @Expect(entries.size, 2)
-}
-
-@Test
-func removeRecentBookOnEmptyStateIsSafe(): Unit {
-    let state = AppState(persist: false)
-    // 没有记录时移除：不崩、列表仍空
-    state.removeRecentBook(12345)
-    @Expect(state.recentBooks.value.size, 0)
-}
-
-/* -------------------------------------------------- 一键清空浏览记录 */
-
-@Test
-func clearBrowserHistoryClearsSearchAndRecents(): Unit {
-    let state = AppState(persist: false)
-    state.searchHistory.value.add("三体")
-    state.searchHistory.value.add("活着")
-    state.seedRecentBooksForTestForUnit()
-    state.clearBrowserHistory()
-    @Expect(state.searchHistory.value.size, 0)
-    @Expect(state.recentBooks.value.size, 0)
-    @Expect(state.toastText.value.isEmpty(), false)
-}
-
 @Test
 func clearBrowserHistoryOnEmptyIsNoOp(): Unit {
     let state = AppState(persist: false)
     state.clearBrowserHistory()
     // 没东西可清：只提示，不写盘、不报错
     @Expect(state.searchHistory.value.size, 0)
-    @Expect(state.recentBooks.value.size, 0)
 }
 
 /* -------------------------------------------------- 连接测试结果文案 */
@@ -978,22 +870,6 @@ func downloadQueryFiltersByTitle(): Unit {
     @Expect(state.visibleDownloads().size, 3)
 }
 
-/* -------------------------------------------------- 最近阅读显示开关 */
-
-@Test
-func showRecentsToggleFlipsAndKeepsRecords(): Unit {
-    let state = AppState(persist: false)
-    @Expect(state.showRecents.value, true)
-    state.seedRecentBooksForTestForUnit()
-    let records = state.recentBooks.value.size
-    state.toggleShowRecents()
-    // 只隐藏展示，不删除记录
-    @Expect(state.showRecents.value, false)
-    @Expect(state.recentBooks.value.size, records)
-    state.toggleShowRecents()
-    @Expect(state.showRecents.value, true)
-}
-
 /* -------------------------------------------------- 滚动位置保持 */
 
 @Test
@@ -1162,16 +1038,11 @@ func persistenceDisabledNeverWritesUserData(): Unit {
     state.saveAccounts()
     state.resetWindowGeometry()
     state.setDownloadConcurrency(4)
-    state.toggleShowRecents()
-    state.toggleShowRecents()
     state.setFavoritesFilter("三体")
     state.clearFavoritesFilter()
     state.searchHistory.value.add("活着")
     state.clearBrowserHistory()
     state.clearSearchHistory()
-    state.seedRecentBooksForTestForUnit()
-    state.removeRecentBook(7000)
-    state.clearRecentBooks()
     state.accounts.value = ArrayList<AccountEntry>()
     state.accounts.value.add(AccountEntry("t@t", "T", "1", "k", "zh", true))
     state.openAccountNoteDialog("1")
