@@ -540,6 +540,11 @@ func landingBriefsFor(client: ZlibClient,
     (SearchApi.mostPopular(client), "热门")
 }
 
+/** 能否发送到 Kindle：必须登录且绑定过 Kindle 推送邮箱（纯函数，便于单测）。 */
+func canSendToKindleFor(loggedIn: Bool, kindleEmail: String): Bool {
+    loggedIn && !kindleEmail.trimAscii().isEmpty()
+}
+
 /**
  * 账号状态徽标文案（纯函数）。
  *
@@ -4011,6 +4016,58 @@ public class AppState {
         }
     }
 
+    /** 发送到 Kindle 的按钮/请求是否可用（要登录且资料里绑定了 Kindle 邮箱）。 */
+    public func canSendToKindle(): Bool {
+        canSendToKindleFor(loggedIn.value, accountKindleEmail.value)
+    }
+
+    public let sendToKindleBusy = State<Bool>(false)
+
+    /**
+     * 把当前详情页的书发送到 Kindle（`GET /book/{id}/{hash}/send-to-kindle`）。
+     *
+     * 服务端要求账号绑定了 Kindle 邮箱；没有绑定就别发请求，直接提示去账号页设置。
+     */
+    public func sendCurrentBookToKindle(): Unit {
+        if (!loggedIn.value) {
+            showToastNow("发送到 Kindle 需要登录", kind: ToastKind.Info)
+            return
+        }
+        if (accountKindleEmail.value.trimAscii().isEmpty()) {
+            showToastNow("先到「账号」页绑定 Kindle 推送邮箱", kind: ToastKind.Info)
+            return
+        }
+        if (sendToKindleBusy.value || detailId.value <= 0 || detailHash.value.isEmpty()) {
+            return
+        }
+        let clientBox = match (this.client) {
+            case Some(value) => value
+            case None =>
+                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                return
+        }
+        let id = detailId.value
+        let hash = detailHash.value
+        sendToKindleBusy.value = true
+        let _ = spawn {=>
+            try {
+                BookApi.sendTo(clientBox.value, id, hash, "kindle")
+                postToUi({=>
+                    sendToKindleBusy.value = false
+                    showToastNow("已发送到 Kindle", kind: ToastKind.Success)
+                    writeDebugLog("send to kindle ok: id=${id}")
+                })
+            } catch (failure: ZlibError) {
+                postToUi({=>
+                    sendToKindleBusy.value = false
+                    showToastNow("发送到 Kindle 失败：${friendlyErrorMessage(failure)}",
+                        kind: ToastKind.Error)
+                    writeDebugLog("send to kindle failed: ${failure.detail}")
+                })
+            }
+        }
+    }
+
     /** 收藏变了：收藏页下次进入时重新拉一次。 */
     public func invalidateFavorites(): Unit {
         favoritesLoaded = false
@@ -4594,6 +4651,7 @@ public class AppState {
         booklistBooks.value = ArrayList<BookCell>()
         booklistNextPage.value = 0
         booklistError.value = ""
+        sendToKindleBusy.value = false
         // 这些弹窗里预填的是旧账号数据，必须关掉
         profileEditOpen.value = false
         profileEditBusy.value = false

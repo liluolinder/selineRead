@@ -1540,3 +1540,24 @@ func clearAccountScopedDataClearsFavoriteBadges(): Unit {
     // 书单范围退回公开，避免未登录停在"我的书单"一直失败
     @Expect(state.booklistsMine.value, false)
 }
+
+@Test
+func canSendToKindleRules(): Unit {
+    // 未登录：不行
+    @Expect(canSendToKindleFor(false, "kindle@example.com"), false)
+    // 登录但没绑定 Kindle 邮箱：不行
+    @Expect(canSendToKindleFor(true, ""), false)
+    @Expect(canSendToKindleFor(true, "   "), false)
+    // 登录且绑定：可以
+    @Expect(canSendToKindleFor(true, "kindle@example.com"), true)
+    // 状态方法一致
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    @Expect(state.canSendToKindle(), false)
+    state.accountKindleEmail.value = "kindle@example.com"
+    @Expect(state.canSendToKindle(), true)
+    // 未绑定直接调用只提示、不崩溃
+    state.accountKindleEmail.value = ""
+    state.sendCurrentBookToKindle()
+    @Expect(state.sendToKindleBusy.value, false)
+}

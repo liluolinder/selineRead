@@ -82,6 +82,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 界面缩放快捷键：`Ctrl+=` / `Ctrl+-` 放大缩小、`Ctrl+0` 恢复 100% | 完成 |
 | 搜索结果显示**总数**（千分位；桌面"共 499 条 · 已加载 20 本"，手机只显示总数） | 完成 |
 | 全局「下载中 N · P%」悬浮胶囊（不在下载页也能看进度，点击直达下载页） | 完成 |
+| 详情页「Kindle」：把当前书发送到 Kindle 邮箱（需账号已绑定） | 完成 |
 | 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
@@ -317,6 +318,23 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 之前传 2500 以为 2.5 秒、实际要等 2500 帧才截图，导致超时拿不到截图；
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
+
+## 详情页「发送到 Kindle」
+
+`zlibraryAPI4CJ` 早就有 `BookApi.sendTo(..., "kindle")`（`GET /book/{id}/{hash}/send-to-kindle`），
+但应用一直没接 —— Z-Library 网页端的「Send to Kindle」在桌面客户端里用不了。
+
+- 详情页工具行新增「Kindle」按钮：**只有登录且 `/user/profile` 显示绑定了 Kindle 邮箱时才出现**
+  （服务端要求绑定，否则请求必然失败）；请求中显示「发送中…」并禁用；
+- 成功 toast「已发送到 Kindle」，失败提示服务端原因（如未绑定/未验证）；
+- 未登录/未绑定直接点（比如刚换号）只 toast 提示，不发请求。
+
+验证：单测 `canSendToKindleRules`（未登录 / 未绑定 / 空白 / 正常 + 状态方法 + 未绑定调用不崩）
+→ `cjpm test` **96/96**；探针 `SELINE_READ_KINDLE_BUTTON=1` 假装绑定邮箱并打开详情，
+截图确认「Kindle」按钮出现在「收藏」与「网页」之间。
+
+> **没有真的发送**：send-to-kindle 会往用户 Kindle 邮箱发一封真实邮件（有外部副作用），
+> 所以只验证到 UI 条件与守卫分支；请求本身沿用既有 `BookApi.sendTo`。
 
 ## 换号时再补两项：星标集合 / 书单范围
 
@@ -628,6 +646,7 @@ $env:SELINE_READ_ACCOUNT_BADGE="premium"     # 强制账号徽标（premium / un
 $env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清空记录」确认框
 $env:SELINE_READ_REMOVE_ACCOUNT="1"          # 账号页弹「删除账号」确认框（截图用，不会真删）
 $env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本的"已收藏"星标
+$env:SELINE_READ_KINDLE_BUTTON="1"            # 假装已绑定 Kindle 邮箱并打开详情（看 Kindle 按钮）
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

@@ -122,7 +122,18 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         if (!openMenuMs.isEmpty()) {
             state.scheduleOpenDownloadMenuForTest(Int64.parse(openMenuMs))
         }
-        let popularIndexEnv = getVariable("SELINE_READ_OPEN_POPULAR_INDEX") ?? ""
+        if ((getVariable("SELINE_READ_KINDLE_BUTTON") ?? "") == "1") {
+        // screenshot: pretend a Kindle email is bound, then open a book detail
+        let _ = spawn {=>
+            sleep(4000 * Duration.millisecond)
+            app.postToUi({=>
+                state.loggedIn.value = true
+                state.accountKindleEmail.value = "kindle@example.com"
+                state.openPopularForTest(0)
+            })
+        }
+    }
+    let popularIndexEnv = getVariable("SELINE_READ_OPEN_POPULAR_INDEX") ?? ""
         if (!popularIndexEnv.isEmpty()) {
             let index = Int64.parse(popularIndexEnv)
             state.whenClientReady({=> state.openPopularForTest(index) })
