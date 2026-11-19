@@ -155,6 +155,17 @@ class GlobalShortcuts <: Widget {
             writeDebugLog("shortcut: ctrl+k shortcut help")
             return true
         }
+        // H = 搜索历史（H 取 history；面板里 ↑/↓ 选择、Enter 搜索）
+        if (code == 72) {
+            if (state.searchHistory.value.isEmpty()) {
+                state.showToastNow("还没有搜索历史", kind: ToastKind.Info)
+                writeDebugLog("shortcut: ctrl+h no history")
+            } else {
+                state.openSearchHistory()
+                writeDebugLog("shortcut: ctrl+h history panel")
+            }
+            return true
+        }
         false
     }
 }

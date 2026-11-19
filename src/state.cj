@@ -1680,6 +1680,8 @@ public class AppState {
 
     /** 快捷键帮助面板是否展开（Ctrl+K）。 */
     public let shortcutHelpOpen = State<Bool>(false)
+    /** 快捷键帮助面板的滚动位置（条目变多后手机放不下，需要能滚）。 */
+    public let shortcutHelpScroll = State<Float32>(0.0)
     /** 上次停留的一级页签（启动时恢复；0 = 还没有记录）。 */
     private var savedLastTab: Int64 = 0
     /** 下载页排序模式（0 最近添加 / 1 按状态 / 2 按名称，仅界面态不持久化）。 */
@@ -2664,6 +2666,7 @@ public class AppState {
     /* -------------------------------------------------- 快捷键帮助 */
 
     public func toggleShortcutHelp(): Unit {
+        shortcutHelpScroll.value = 0.0
         shortcutHelpOpen.value = !shortcutHelpOpen.value
         // 打开时收起其它浮层，避免两层弹窗叠在一起
         if (shortcutHelpOpen.value) {

@@ -1916,3 +1916,48 @@ func historyPanelKeyboardDeleteAndJump(): Unit {
     let _ = panel.handle(ctx, UiEvent.KeyDown(Key.End, false))
     @Expect(state.searchHistoryIndex.value, -1)
 }
+
+@Test
+func shortcutHelpListsHistoryKeys(): Unit {
+    let rows = shortcutEntries()
+    var keys: ArrayList<String> = ArrayList<String>()
+    for (row in rows) {
+        keys.add(row.keys)
+    }
+    // Ctrl+H 与面板内键盘操作都要在帮助里写出来（否则用户发现不了）
+    @Expect(keys.contains("Ctrl + H"), true)
+    @Expect(keys.contains("↑ / ↓ / Home / End"), true)
+    @Expect(keys.contains("Enter / Delete"), true)
+    // 有帮助面板里的每一项都必须有非空说明
+    for (row in rows) {
+        @Expect(row.action.isEmpty(), false)
+    }
+}
+
+@Test
+func ctrlHOpensHistoryPanel(): Unit {
+    // Ctrl 掩码：SDL_KMOD_LCTRL = 0x0040（chui 的 SDL_KMOD_* 是 internal，测试里用原值）
+    let ctrlMask: UInt16 = 0x0040
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    // 没有历史：不打开面板，只提示
+    let emptyState = AppState(persist: false)
+    let emptyShortcut = GlobalShortcuts(emptyState)
+    let handled = ctx.withEventModifiers(ctrlMask, {=>
+        emptyShortcut.handle(ctx, UiEvent.KeyDown(Key.Letter(72), false))
+    })
+    @Expect(handled, true)
+    @Expect(emptyState.searchHistoryOpen.value, false)
+    @Expect(emptyState.toastText.value.isEmpty(), false)
+    // 有历史：Ctrl+H 打开面板
+    let state = AppState(persist: false)
+    state.searchHistory.value.add("三体")
+    let shortcut = GlobalShortcuts(state)
+    let opened = ctx.withEventModifiers(ctrlMask, {=>
+        shortcut.handle(ctx, UiEvent.KeyDown(Key.Letter(72), false))
+    })
+    @Expect(opened, true)
+    @Expect(state.searchHistoryOpen.value, true)
+    // 不带 Ctrl 的 H 不劫持（否则搜索框里打不出 h）
+    let plain = shortcut.handle(ctx, UiEvent.KeyDown(Key.Letter(72), false))
+    @Expect(plain, false)
+}

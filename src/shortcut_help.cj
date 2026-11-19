@@ -30,6 +30,9 @@ func shortcutEntries(): ArrayList<ShortcutEntry> {
     rows.add(ShortcutEntry("Ctrl + 1 … 6", "切换到第 1~6 个页签"))
     rows.add(ShortcutEntry("Ctrl + = / Ctrl + -", "放大 / 缩小界面（100% → 150%）"))
     rows.add(ShortcutEntry("Ctrl + 0", "界面缩放恢复 100%"))
+    rows.add(ShortcutEntry("Ctrl + H", "打开搜索历史"))
+    rows.add(ShortcutEntry("↑ / ↓ / Home / End", "搜索历史面板：选择条目（首尾环绕）"))
+    rows.add(ShortcutEntry("Enter / Delete", "搜索历史面板：搜索选中 / 删除选中"))
     rows.add(ShortcutEntry("Esc", "逐层关闭浮层，或从详情/搜索返回"))
     rows.add(ShortcutEntry("鼠标侧键 / 返回键", "二级页面返回"))
     rows.add(ShortcutEntry("双击标题栏", "最大化 / 还原"))
@@ -56,25 +59,36 @@ func shortcutHelpPanel(state: AppState): Unit {
                     }.hug().fillWidth()
                     Label("这些组合在任何页面都能用（输入框聚焦时 Ctrl 组合仍然生效）。")
                         .fontSize(theme.fontCaption).muted().wrap()
-                    for (row in rows) {
-                        // 桌面：按键列固定 150 宽，说明对齐成一列；
-                        // 手机放不下两列（实测说明文字会溢出卡片），改成上下两行。
-                        if (isMobileLayout()) {
-                            VStack(spacing: vp(2.0)) {
-                                Label(row.keys).fontSize(theme.fontBody)
-                                    .foregroundColor(palette.accent)
-                                Label(row.action).fontSize(theme.fontCaption).muted().wrap()
-                            }.hug().fillWidth()
-                        } else {
-                            HStack(spacing: vp(SELINE_SPACE_SM)) {
-                                Label(row.keys).fontSize(theme.fontBody)
-                                    .foregroundColor(palette.accent)
-                                    .width(150.0)
-                                Label(row.action).fontSize(theme.fontBody).wrap()
-                                Spacer()
-                            }.hug().fillWidth()
-                        }
-                    }
+                    // 条目有十几条，手机 844 高放不下（实测溢出到屏幕外）：
+                    // 放进有高度上限的滚动区，桌面也一并受益（小窗口不会撑爆）
+                    ScrollView(body: {=>
+                        VStack(spacing: vp(SELINE_SPACE_SM)) {
+                            for (row in rows) {
+                                // 桌面：按键列固定 150 宽，说明对齐成一列；
+                                // 手机放不下两列（实测说明文字会溢出卡片），改成上下两行。
+                                if (isMobileLayout()) {
+                                    VStack(spacing: vp(2.0)) {
+                                        Label(row.keys).fontSize(theme.fontBody)
+                                            .foregroundColor(palette.accent)
+                                        Label(row.action).fontSize(theme.fontCaption)
+                                            .muted().wrap()
+                                    }.hug().fillWidth()
+                                } else {
+                                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                                        Label(row.keys).fontSize(theme.fontBody)
+                                            .foregroundColor(palette.accent)
+                                            .width(150.0)
+                                        Label(row.action).fontSize(theme.fontBody).wrap()
+                                        Spacer()
+                                    }.hug().fillWidth()
+                                }
+                            }
+                        }.hug().fillWidth()
+                    }).scrollOptions(appScrollOptions())
+                        .scrollState(state.shortcutHelpScroll)
+                        // height 是 Widget 的方法，必须最后调（否则返回类型是 Widget，
+                        // 后面的 scrollOptions/scrollState 就不在接口上了）
+                        .height(if (isMobileLayout()) { 430.0 } else { 400.0 })
                     HStack(spacing: vp(SELINE_SPACE_SM)) {
                         Spacer()
                         SelineButton("知道了", {=> state.closeShortcutHelp()},

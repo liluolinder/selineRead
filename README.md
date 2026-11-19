@@ -319,6 +319,23 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## Ctrl+H 打开搜索历史；快捷键面板改成可滚动
+
+**1) 键盘打开搜索历史**：面板之前只能用鼠标点搜索框打开。新增 `Ctrl+H`：
+有历史就打开面板（面板内 `↑/↓` 选择、`Enter` 搜索、`Delete` 删除、`Home/End` 跳首末），
+没有历史只 toast「还没有搜索历史」；不带 Ctrl 的 `H` 不劫持（输入框里还能正常打 h）。
+帮助面板补了 3 行说明（`Ctrl+H` / 面板方向键 / Enter·Delete），否则用户发现不了。
+
+**2) 快捷键面板手机溢出**（加完 3 行后截图发现的回归）：条目从 10 条涨到 13 条，
+手机 844 高放不下，最后几行直接画到屏幕外。现在行列表放进**有高度上限的 ScrollView**
+（手机 430、桌面 400，滚动位置存 `shortcutHelpScroll`，每次打开回到顶部），
+手机截图确认整张卡（含「知道了」按钮）都在视口内、右侧有滚动条。
+
+验证：单测 `ctrlHOpensHistoryPanel`（Ctrl+H 打开面板 / 空历史只提示 / 不带 Ctrl 不劫持，
+用 `ctx.withEventModifiers` 真实走 GlobalShortcuts 的按键派发）+
+`shortcutHelpListsHistoryKeys`（帮助里必须有这三行）→ `cjpm test` **118/118**；
+桌面 + 手机截图确认帮助面板。
+
 ## 搜索历史面板支持键盘操作（↑/↓ + Enter）
 
 搜索历史面板之前只能用鼠标：点条目搜索、点 ✕ 删除。习惯键盘的用户每次都要去摸鼠标。
@@ -822,6 +839,7 @@ $env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本
 $env:SELINE_READ_KINDLE_BUTTON="1"            # 假装已绑定 Kindle 邮箱并打开详情（看 Kindle 按钮）
 $env:SELINE_READ_KINDLE_MENU="1"              # 假装绑定邮箱 + 打开详情 + 打开下载菜单
 $env:SELINE_READ_HISTORY_SELECT="1"           # 种 3 条搜索历史并选中第一项（看键盘选中底色）
+$env:SELINE_READ_SHORTCUT_HELP="1"            # 打开快捷键帮助面板（验证行数/滚动）
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`
