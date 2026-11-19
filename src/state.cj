@@ -540,6 +540,31 @@ func landingBriefsFor(client: ZlibClient,
     (SearchApi.mostPopular(client), "热门")
 }
 
+/**
+ * 下一帧的纹理上传预算（纯函数，便于单测）。
+ *
+ * 上传耗时 > 8ms：降到 1 张（这一帧大概率已经 20ms+）；
+ * < 3ms：从上一帧的值慢慢 +1 回到上限 3；
+ * 中间区间保持不变（避免来回抖）。
+ */
+func nextUploadBudget(current: Int64, lastUploadMs: Float32): Int64 {
+    let maxBudget: Int64 = 3
+    var value = current
+    if (value < 1) {
+        value = 1
+    }
+    if (value > maxBudget) {
+        value = maxBudget
+    }
+    if (lastUploadMs > 8.0) {
+        return 1
+    }
+    if (lastUploadMs < 3.0 && value < maxBudget) {
+        return value + 1
+    }
+    value
+}
+
 /** 能否发送到 Kindle：必须登录且绑定过 Kindle 推送邮箱（纯函数，便于单测）。 */
 func canSendToKindleFor(loggedIn: Bool, kindleEmail: String): Bool {
     loggedIn && !kindleEmail.trimAscii().isEmpty()
@@ -2362,6 +2387,11 @@ public class AppState {
         let scrollDelta = scrollNow - lastScrollSnapshot
         fastScrolling = scrollDelta > 3.0 || scrollDelta < -3.0
         lastScrollSnapshot = scrollNow
+        // 纹理上传预算自适应：上一帧上传 >8ms 说明这一帧已经吃紧，下一帧降到 1 张；
+        // <3ms 说明有余量，慢慢放回 3 张。封面加载期本来就要几帧，宁可多几帧也不要 30ms 卡顿帧。
+        lastFrameUploadMs = diagUploadMs
+        textureUploadBudget = nextUploadBudget(textureUploadBudget, lastFrameUploadMs)
+        diagUploadMs = 0.0
         diagCoverMs = 0.0
         diagCardMs = 0.0
         diagCardCount = 0
@@ -7522,6 +7552,12 @@ public class AppState {
      */
     private var textureUploadsThisFrame: Int64 = 0
     private let TEXTURE_UPLOADS_PER_FRAME: Int64 = 3
+    /** 本帧还能上传几张纹理（自适应：上传慢的帧先降频，避免 30ms+ 的卡顿帧）。 */
+    private var textureUploadBudget: Int64 = 3
+    /** 上一帧纹理上传总耗时（毫秒；只统计 SelineImageTexture 构造）。 */
+    public var lastFrameUploadMs: Float32 = 0.0
+    /** 本帧纹理上传总耗时（毫秒）。 */
+    public var diagUploadMs: Float32 = 0.0
 
     /** 帧回调开头调用：重置本帧纹理上传预算。 */
     public func beginFrameTextureBudget(): Unit {
@@ -7530,7 +7566,12 @@ public class AppState {
 
     /** 本帧是否还能再上传一张纹理（用于封面/头像等按需纹理）。 */
     public func canUploadTextureThisFrame(): Bool {
-        textureUploadsThisFrame < TEXTURE_UPLOADS_PER_FRAME
+        textureUploadsThisFrame < textureUploadBudget
+    }
+
+    /** 当前自适应上传预算（1..3；诊断/单测用）。 */
+    public func uploadBudgetForTest(): Int64 {
+        textureUploadBudget
     }
 
     /** 记一次本帧纹理上传。 */

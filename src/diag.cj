@@ -79,7 +79,7 @@ public func diagFrame(state: AppState, tick: Int64, deltaMs: Float32): Unit {
     writeDebugLog("FRAME tick=${tick} ms=${Int64(deltaMs)} page=${page} rail=${state.railExpanded.value} " +
         "scroll=${pageScroll} cells=${state.popular.value.size}/${state.booklists.value.size}/${state.favorites.value.size} " +
         "loading=${loading} slow=${slow} gcc=${getGCCount()} gct=${getGCTime()} freed=${getGCFreedSize()} " +
-        "cards=${state.diagCardCount} cardms=${Int64(state.diagCardMs)} coverms=${Int64(state.diagCoverMs)} uploads=${state.diagUploadCount}")
+        "cards=${state.diagCardCount} cardms=${Int64(state.diagCardMs)} coverms=${Int64(state.diagCoverMs)} uploads=${state.diagUploadCount} uploadms=${Int64(state.diagUploadMs)}")
 }
 
 /** 关键事件标记（侧栏开关、数据到达、用户操作）。 */

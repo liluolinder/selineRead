@@ -50,7 +50,9 @@ private func drawBookCoverImpl(ctx: UiContext, state: AppState, url: String, fra
                 case Some(image) =>
                     state.noteTextureUpload()
                     state.diagUploadCount += 1
+                    let uploadStart = PerformanceClock.ticksNanoseconds()
                     let texture = SelineImageTexture(ctx.renderer, image)
+                    state.diagUploadMs += Float32(Int64(PerformanceClock.ticksNanoseconds() - uploadStart)) / 1000000.0
                     state.rememberCoverTexture(url, texture)
                     if (backdrop) {
                         paintSurface(ctx.renderer, frame, palette.surfaceSunken, radius)

@@ -1764,3 +1764,19 @@ func upsertDownloadRecordDedupesAndCaps(): Unit {
     @Expect(tiny.size, 1)
     @Expect(tiny[0].taskId, "b")
 }
+
+@Test
+func nextUploadBudgetAdapts(): Unit {
+    // 上传很慢：立刻降到 1
+    @Expect(nextUploadBudget(3, 9.0), 1)
+    @Expect(nextUploadBudget(2, 20.0), 1)
+    // 很有余量：每次 +1，封顶 3
+    @Expect(nextUploadBudget(1, 1.0), 2)
+    @Expect(nextUploadBudget(2, 0.5), 3)
+    @Expect(nextUploadBudget(3, 0.5), 3)
+    // 中间区间：保持
+    @Expect(nextUploadBudget(2, 5.0), 2)
+    // 非法输入夹回 1..3
+    @Expect(nextUploadBudget(0, 5.0), 1)
+    @Expect(nextUploadBudget(9, 5.0), 3)
+}

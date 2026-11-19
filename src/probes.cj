@@ -421,8 +421,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.startScrollPerfForTest(steps, target: "detail")
     }
     if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "search") {
-        // 搜索结果页滚动压测：60 条假结果（必须比视口高，否则滚动被正常夹住）
-        state.forceFakeSearchForShot(count: 60)
+        // 搜索结果页滚动压测：默认 60 条假结果（必须比视口高，否则滚动被正常夹住）；
+        // SELINE_READ_FAKE_COUNT 可加大量（测虚拟化：500 条时帧时间应基本不变）
+        let fakeCount = Int64.parse(getVariable("SELINE_READ_FAKE_COUNT") ?? "60")
+        state.forceFakeSearchForShot(count: fakeCount)
         state.markFakeSearchPageForShot("三体")
         let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
         state.startScrollPerfForTest(steps, target: "search")
