@@ -112,6 +112,15 @@ class GlobalShortcuts <: Widget {
                         }
                         return false
                     case Key.RawScancode(code) =>
+                        // 浏览器/键盘的「返回」键（SDL_SCANCODE_AC_BACK = 270）：
+                        // 键盘上 Browser Back / 部分键盘的返回键，行为和 Esc 一样逐层后退
+                        if (code == 270) {
+                            if (state.handleEscapeShortcut()) {
+                                writeDebugLog("shortcut: ac_back handled")
+                                return true
+                            }
+                            return false
+                        }
                         // '=' / '-' 和小键盘 +/- 在 sdl 里是 RawScancode
                         // （SDL_SCANCODE_EQUALS=46、MINUS=45、KP_PLUS=87、KP_MINUS=86）
                         if (!ctx.keyModifiers().command) {
@@ -130,6 +139,14 @@ class GlobalShortcuts <: Widget {
                         return false
                     case _ => return false
                 }
+            // 鼠标侧键：SDL3 里 X1 = 4（后退键）、X2 = 5（前进键）。
+            // 帮助面板写了「鼠标侧键 / 返回键 → 二级页面返回」，之前其实没接。
+            case UiEvent.MouseDown(MouseButton.RawCode(code), _, _) =>
+                if (code == 4 && state.handleEscapeShortcut()) {
+                    writeDebugLog("shortcut: mouse back handled")
+                    return true
+                }
+                return false
             case _ => return false
         }
     }

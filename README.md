@@ -319,6 +319,22 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 补上「鼠标侧键 / 返回键」返回（帮助面板早就写了，代码里其实没接）
+
+审计"帮助面板里写的快捷键 vs 代码实现"时发现：`鼠标侧键 / 返回键 → 二级页面返回`
+在帮助面板里列了，但 `GlobalShortcuts` 里**根本没有对应处理** —— 用户按了没反应。
+
+- 鼠标侧键：SDL3 里 X1 = `MouseButton.RawCode(4)`（后退）、X2 = `RawCode(5)`（前进）；
+  `handle()` 里接住 4 → 走 `handleEscapeShortcut()`（和 Esc 一样逐层后退：浮层 → 详情 → 搜索）；
+  前进键 5 不动（本应用没有"前进"语义）；
+- 键盘 Browser Back / 返回键：`Key.RawScancode(270)`（SDL_SCANCODE_AC_BACK）同样走逐层后退。
+
+验证：单测 `mouseBackClosesTopLayer`（详情页下按鼠标后退键 → 详情关闭且事件被吃掉；
+前进键返回 false 不处理；`RawScancode(270)` 关搜索历史面板）→ `cjpm test` **119/119**。
+
+> 鼠标副作用说明：side button 的事件只能靠真鼠标按，测试是直接调 `GlobalShortcuts.handle`
+> 投递 `MouseDown(RawCode(4))`（和 SDL 派发的构造一致），不是模拟真实硬件。
+
 ## Ctrl+H 打开搜索历史；快捷键面板改成可滚动
 
 **1) 键盘打开搜索历史**：面板之前只能用鼠标点搜索框打开。新增 `Ctrl+H`：

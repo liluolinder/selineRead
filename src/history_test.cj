@@ -1961,3 +1961,28 @@ func ctrlHOpensHistoryPanel(): Unit {
     let plain = shortcut.handle(ctx, UiEvent.KeyDown(Key.Letter(72), false))
     @Expect(plain, false)
 }
+
+@Test
+func mouseBackClosesTopLayer(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    // 详情页打开时，鼠标后退键（RawCode(4)）应该关详情
+    let state = AppState(persist: false)
+    state.detailOpen.value = true
+    let shortcut = GlobalShortcuts(state)
+    let handled = shortcut.handle(ctx,
+        UiEvent.MouseDown(MouseButton.RawCode(4), 10.0, 10.0))
+    @Expect(handled, true)
+    @Expect(state.detailOpen.value, false)
+    // 前进键（X2=5）不该被当成后退
+    let forward = shortcut.handle(ctx,
+        UiEvent.MouseDown(MouseButton.RawCode(5), 10.0, 10.0))
+    @Expect(forward, false)
+    // 键盘 AC_BACK（RawScancode 270）等价 Esc
+    let state2 = AppState(persist: false)
+    state2.searchHistoryOpen.value = true
+    state2.searchHistory.value.add("三体")
+    let shortcut2 = GlobalShortcuts(state2)
+    let backKey = shortcut2.handle(ctx, UiEvent.KeyDown(Key.RawScancode(270), false))
+    @Expect(backKey, true)
+    @Expect(state2.searchHistoryOpen.value, false)
+}
