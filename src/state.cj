@@ -3980,6 +3980,7 @@ public class AppState {
                     if (detailId.value == id) {
                         detailSaved.value = saving
                     }
+                    applyFavoriteToggleToBadges(id, saving)
                     invalidateFavorites()
                     showToastNow(if (saving) { "已收藏" } else { "已取消收藏" },
                 kind: if (saving) { ToastKind.Success } else { ToastKind.Info })
@@ -3990,6 +3991,23 @@ public class AppState {
                     showToastNow("收藏失败：${friendlyErrorMessage(failure)}", kind: ToastKind.Error)
                 })
             }
+        }
+    }
+
+    /**
+     * 详情页收藏/取消收藏成功后立刻同步"已收藏 id"集合。
+     *
+     * 星标查的是 `favoriteIds`，而它只在 `rebuildFavoritesSorted()`（收藏列表加载/排序时）
+     * 重建。不在这里同步的话：收藏一本书返回列表，星标不会出现（要等进过收藏页才更新）。
+     */
+    public func applyFavoriteToggleToBadges(id: Int64, saved: Bool): Unit {
+        if (id <= 0) {
+            return
+        }
+        if (saved) {
+            favoriteIds.add(id)
+        } else {
+            let _ = favoriteIds.remove(id)
         }
     }
 

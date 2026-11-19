@@ -318,6 +318,21 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 收藏/取消收藏后星标立即同步
+
+列表卡片的「已收藏」星标查的是 `favoriteIds` 集合，而它只在**收藏列表加载/排序时**
+（`rebuildFavoritesSorted()`）重建。所以在详情页点「收藏」再返回列表，星标不会出现；
+点「取消收藏」返回，旧星标还挂着 —— 要等进过收藏页才更新。
+
+- 新增 `applyFavoriteToggleToBadges(id, saved)`：收藏/取消收藏成功后立刻增删集合里的 id；
+- `toggleDetailFavorite()` 成功回调里调用它（在 `invalidateFavorites()` 之前）；
+- 收藏页真正加载时 `rebuildFavoritesSorted()` 会按服务端数据重建，仍以服务端为准。
+
+验证：单测 `favoriteToggleUpdatesBadgesImmediately`（加/删/非法 id）→ `cjpm test` **92/92**；
+视觉验证用探针 `SELINE_READ_SAVED_BADGE=1`（24 本假收藏 → 卡片全带星）+
+`SELINE_READ_BADGE_UNSAVE=9100` 临时移除一本：截图确认「测试书籍 1」星标消失、
+其余仍带星。
+
 ## 删除账号二次确认（顺手修了徽标误报）
 
 账号卡片上的「删除」以前是**点一下就删**——删掉的是本机保存的凭证（含密码），
@@ -572,6 +587,7 @@ $env:SELINE_READ_ACTIVE_DOWNLOAD="1"         # 种一条 45% 的假下载，截�
 $env:SELINE_READ_ACCOUNT_BADGE="premium"     # 强制账号徽标（premium / unconfirmed）截图用
 $env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清空记录」确认框
 $env:SELINE_READ_REMOVE_ACCOUNT="1"          # 账号页弹「删除账号」确认框（截图用，不会真删）
+$env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本的"已收藏"星标
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

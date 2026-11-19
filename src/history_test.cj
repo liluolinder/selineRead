@@ -1477,3 +1477,18 @@ func badgeHiddenUntilProfileLoaded(): Unit {
     state.clearAccountScopedData()
     @Expect(state.accountStatusBadge(), "")
 }
+
+@Test
+func favoriteToggleUpdatesBadgesImmediately(): Unit {
+    let state = AppState(persist: false)
+    @Expect(state.isFavoriteBook(42), false)
+    // 收藏后星标应立即生效（不用等收藏页重新加载）
+    state.applyFavoriteToggleToBadges(42, true)
+    @Expect(state.isFavoriteBook(42), true)
+    // 取消收藏后立即消失
+    state.applyFavoriteToggleToBadges(42, false)
+    @Expect(state.isFavoriteBook(42), false)
+    // 非法 id 不影响
+    state.applyFavoriteToggleToBadges(0, true)
+    @Expect(state.isFavoriteBook(0), false)
+}

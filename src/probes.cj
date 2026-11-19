@@ -356,6 +356,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    let badgeUnsaveEnv = getVariable("SELINE_READ_BADGE_UNSAVE") ?? ""
+    if (!badgeUnsaveEnv.isEmpty()) {
+        // 视觉验证：把某本书从"已收藏 id"集合里移除，看卡片星标是否立刻消失
+        let _ = spawn {=>
+            sleep(1500 * Duration.millisecond)
+            app.postToUi({=>
+                state.applyFavoriteToggleToBadges(Int64.parse(badgeUnsaveEnv), false)
+                writeDebugLog("badge unsave: id=${badgeUnsaveEnv}")
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_SAVED_BADGE") ?? "") == "1") {
         // 验收「已收藏」星标：收藏 24 本（id 9100..9123），搜索结果用同一批 id → 全部带星
         state.seedFavoritesForTest(count: 24)
