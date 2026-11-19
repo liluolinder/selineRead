@@ -916,6 +916,23 @@ func shortDownloadError(message: String): String {
     builder.toString() + "…"
 }
 
+/**
+ * 冒烟巡检的步骤计数。
+ *
+ * 用类持有可变计数而不是 `var`：仓颉的逃逸闭包不能捕获 `var` 局部变量
+ *（会报 "lambda capturing mutable variables needs to be called directly"）。
+ */
+private class SmokeTourProgress {
+    var step: Int64 = 0
+}
+
+/** 记一步巡检（跑在后台线程，直接写日志文件即可）。 */
+@When[debug]
+private func logSmokeStep(progress: SmokeTourProgress, title: String): Unit {
+    progress.step += 1
+    writeDebugLog("smoke: step ${progress.step} ${title}")
+}
+
 public class AppState {
     /**
      * 是否允许写用户数据（config.json / downloads.json / recents.json）。
@@ -5864,6 +5881,103 @@ public class AppState {
     }
 
     /** 验收用：设置书单排序（截图用；`newest` 走"最新"）。 */
+    /**
+     * 验收用：全页面冒烟巡检。
+     *
+     * 依次经过每个一级页、设置页三个分页、详情页三个分段、书单详情、各类弹层，
+     * 每步 300ms 并把步骤写进日志。跑完 grep 日志：没有 error/异常、且步骤数齐全即通过。
+     * 目的不是替代人工，而是把"某个页面一进来就崩/报错"这类回归变成一条命令能查的事。
+     */
+    @When[debug]
+    public func runSmokeTourForTest(): Unit {
+        seedFavoritesForTest(count: 12)
+        seedBooklistsForTest(count: 12)
+        seedDownloadHistoryForTest(extraCount: 6)
+        seedDetailWithCommentsForTest(count: 24, descriptionParagraphs: 2)
+        seedAccountsForTest()
+        let progress = SmokeTourProgress()
+        let _ = spawn {=>
+            sleep(1500 * Duration.millisecond)
+            // 一级页
+            var tab: Int64 = 0
+            while (tab < ROOT_TAB_COUNT) {
+                let target = tab
+                postToUi({=> setRootTab(target) })
+                logSmokeStep(progress, "tab=${target}")
+                sleep(260 * Duration.millisecond)
+                tab += 1
+            }
+            // 设置页三个分页（说明/下载/账号）
+            var settingsIndex: Int64 = 0
+            while (settingsIndex < 3) {
+                let index = settingsIndex
+                postToUi({=>
+                    setRootTab(TAB_SETTINGS)
+                    selectSettingsTab(index)
+                })
+                logSmokeStep(progress, "settingsTab=${index}")
+                sleep(260 * Duration.millisecond)
+                settingsIndex += 1
+            }
+            // 详情页三个分段（书籍信息/书评/相关）
+            postToUi({=>
+                setRootTab(TAB_HOME)
+                openBook(BookCell(8802, "detailhash", "冒烟测试书", "测试作者", "", ""))
+            })
+            var section: Int64 = 0
+            while (section < 3) {
+                let target = section
+                postToUi({=> detailSection.value = target })
+                logSmokeStep(progress, "detailSection=${target}")
+                sleep(260 * Duration.millisecond)
+                section += 1
+            }
+            postToUi({=> closeDetail() })
+            logSmokeStep(progress, "close detail")
+            // 书单详情
+            postToUi({=> seedBooklistDetailForTest() })
+            logSmokeStep(progress, "booklist detail")
+            sleep(280 * Duration.millisecond)
+            postToUi({=> closeBooklist() })
+            logSmokeStep(progress, "close booklist detail")
+            // 弹层：快捷键帮助 / 搜索历史 / 下载菜单 / 图书右键菜单
+            postToUi({=> toggleShortcutHelp() })
+            logSmokeStep(progress, "shortcut help")
+            sleep(220 * Duration.millisecond)
+            postToUi({=> toggleShortcutHelp() })
+            postToUi({=> openSearchHistory() })
+            logSmokeStep(progress, "search history")
+            sleep(220 * Duration.millisecond)
+            postToUi({=> closeSearchHistory() })
+            postToUi({=> openDownloadMenu() })
+            logSmokeStep(progress, "download menu")
+            sleep(220 * Duration.millisecond)
+            postToUi({=> closeDownloadMenu() })
+            postToUi({=>
+                openBookMenu(BookCell(1, "smokehash", "冒烟书", "作者", "", ""), 200.0, 200.0)
+            })
+            logSmokeStep(progress, "book menu")
+            sleep(220 * Duration.millisecond)
+            postToUi({=> closeBookMenu() })
+            // 动作类
+            postToUi({=> toggleShowRecents() })
+            postToUi({=> toggleShowRecents() })
+            logSmokeStep(progress, "toggle recents")
+            postToUi({=> setDownloadFilter(1) })
+            postToUi({=> setDownloadFilter(2) })
+            postToUi({=> setDownloadFilter(0) })
+            logSmokeStep(progress, "download filters")
+            postToUi({=> cycleFavoritesSort() })
+            logSmokeStep(progress, "favorites sort")
+            sleep(400 * Duration.millisecond)
+            let total = progress.step
+            postToUi({=>
+                writeDebugLog("smoke: done steps=${total}")
+                showToastNow("冒烟巡检完成：${total} 步", kind: ToastKind.Success)
+            })
+        }
+    }
+
     /** 验收用：打开一个带 40 条评论的假详情（离线，详情滚动压测/截图用）。 */
     @When[debug]
     public func seedDetailWithCommentsForTest(count!: Int64 = 40,

@@ -630,6 +630,9 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.seedFavoritesForTest()
     }
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
+    if ((getVariable("SELINE_READ_SMOKE_TOUR") ?? "") == "1") {
+        state.runSmokeTourForTest()
+    }
     let prefsEnv = getVariable("SELINE_READ_VIEW_PREFS") ?? ""
     if (!prefsEnv.isEmpty()) {
         if (prefsEnv == "set") {
