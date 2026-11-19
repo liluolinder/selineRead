@@ -5867,6 +5867,19 @@ public class AppState {
      * 每步 300ms 并把步骤写进日志。跑完 grep 日志：没有 error/异常、且步骤数齐全即通过。
      * 目的不是替代人工，而是把"某个页面一进来就崩/报错"这类回归变成一条命令能查的事。
      */
+    /** Test helper: switch detail section after the detail has opened
+     *  (openBook resets it to 0, so an immediate switch is overwritten). */
+    @When[debug]
+    public func postDetailSectionForTest(section: Int64): Unit {
+        let _ = spawn {=>
+            sleep(2500 * Duration.millisecond)
+            postToUi({=>
+                selectDetailSection(section)
+                writeDebugLog("detail section (delayed) -> ${detailSection.value}")
+            })
+        }
+    }
+
     @When[debug]
     public func runSmokeTourForTest(): Unit {
         seedFavoritesForTest(count: 12)

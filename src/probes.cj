@@ -263,8 +263,8 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 验收：直接切到详情页某个分段（0 信息 / 1 评论 / 2 相关）
         let detailSectionEnv = getVariable("SELINE_READ_DETAIL_SECTION") ?? ""
         if (!detailSectionEnv.isEmpty()) {
-            state.selectDetailSection(Int64.parse(detailSectionEnv))
-            writeDebugLog("detail section -> ${state.detailSection.value}")
+            // 延迟切：openBook resets section to 0, so switching at startup is overwritten
+            state.postDetailSectionForTest(Int64.parse(detailSectionEnv))
         }
         // 验收：手机详情页分段（0 信息 / 1 简介 / 2 评论 / 3 相关）
         // 延迟到详情数据加载完之后再切：`openBook` 会重置分段状态，
@@ -612,7 +612,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if (!forceTabEnv.isEmpty()) {
         // 截图用：--tab=0 和"没指定"在命令行里分不开（会恢复上次页签），
         // 需要可靠地停在某个页签时用这个探针。
-        state.setRootTab(Int64.parse(forceTabEnv))
+        // 必须延迟：启动流程后面还会 restoreLastTab()，立刻设会被它覆盖（实测截到了下载页）。
+        let _ = spawn {=>
+            sleep(800 * Duration.millisecond)
+            app.postToUi({=> state.setRootTab(Int64.parse(forceTabEnv)) })
+        }
     }
     let prefsEnv = getVariable("SELINE_READ_VIEW_PREFS") ?? ""
     if (!prefsEnv.isEmpty()) {

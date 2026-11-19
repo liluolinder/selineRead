@@ -142,6 +142,26 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 侧栏（无「分区」分组）：**热门 / 收藏 / 书单 / 下载**，设置固定在底部。
 搜索不再是独立页签：标题栏回车后结果显示在「热门」页签内，点「热门」图标或「回到热门」退出搜索。
 
+## 真实数据验收（站点恢复后补跑）
+
+站点恢复后（第 57 轮）把所有"离线只能靠假数据"的功能对着**真实接口**跑了一遍，
+全部通过（日志/截图都留了记录）：
+
+| 功能 | 做法 | 证据 |
+| --- | --- | --- |
+| 首页热门 | 正常启动 | `popular loaded: 100 (个性化推荐)`，真实封面墙 |
+| 真实搜索 | `SELINE_READ_SEARCH=三体` | 搜索结果页真实封面 + 筛选行 + 「已加载 20 本」；`cells=100` |
+| 搜索分页 | `SELINE_READ_TEST_SEARCH_PAGING=三体` | `search paging: page1 count=20 hasMore=true` → 第二页请求中 |
+| 图书详情 | `SELINE_READ_OPEN_POPULAR_INDEX=0` | 真实书名/作者/ISBN `9787201161693`/出版社「天津人民出版社」/年份 2020/语言 Chinese/页数 208/格式 epub |
+| 书单排序 | `SELINE_READ_BOOKLIST_ORDER=popular` vs `newest` | 两种排序首屏第一行不同（热门首项「Rabbit Hole of Personal O…」，最新首项「Women's Studies」），标签分别显示「排序：热门 / 最新」；均分页加载 13 → 23 份 |
+| 真实收藏 | 登录态下切收藏页 | `favorites loaded: page=1 count=1 current=1 total=1`（账号 43928338） |
+| 真实评论 | `OPEN_POPULAR_INDEX=0` + 延迟切到评论（`SELINE_READ_DETAIL_SECTION=1`） | `comments loaded: offset=0 count=88 disabled=false`，截图显示 88 条真实评论（自绘 CommentRowView 在真实数据下渲染正常） |
+
+顺带修了一个探针可用性问题：`--settle=` 是**帧数**不是毫秒（默认 720 帧），
+之前传 2500 以为 2.5 秒、实际要等 2500 帧才截图，导致超时拿不到截图；
+另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
+所以加了 `postDetailSectionForTest()` 延迟切换。
+
 ## 已知限制
 
 - 下载记录只覆盖**本应用发起的下载**：手动丢进下载目录的文件不会被扫进来（按文件名猜书名不可靠）。
@@ -149,7 +169,8 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 - 评论接口忽略 `limit`、每页固定最多 100 条，分页只能按 offset 递增。
 - 评论**点赞 / 发表回复**目前只读：`zlibraryAPI4CJ` 只有评论读取接口，写接口（like/reply）还没接，
   所以评论卡片只展示点赞数与「回复」关系，不提供点赞/回复按钮。
-- 封面失败改为**有限次退避重试**（约 2s / 4s，3 次后放弃并显示占位图）；可在设置 → 下载设置 → 封面缓存里清理。\n- 首页不设页头与底部状态栏（用户要求）：直接一墙封面；只有获取失败时才出现「重新加载」按钮。
+- 封面失败改为**有限次退避重试**（约 2s / 4s，3 次后放弃并显示占位图）；可在设置 → 下载设置 → 封面缓存里清理。
+- 首页不设页头与底部状态栏（用户要求）：直接一墙封面；只有获取失败时才出现「重新加载」按钮。
 - 窗口最大化时圆角为零（第 44 轮已修；普通窗口态 12px，最大化 0，还原后恢复）。
 - Windows 上底层 TLS 偶发原生崩溃（`0xc0000374`，环境问题，非本工程代码）。
 
@@ -572,9 +593,10 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
   （第一版就是这样，截图发现后改的）；站点地址在分区标题和下面的地址列表里已经有了。
 - `connectionTestSummary()` 是纯函数，四类结果都有单测。
 
-实测（站点当前不可达）：`SELINE_READ_TEST_CONNECTION=1` 启动后，日志
-`conn test: site=https://zh.z-library.sk status=0 reachable=false`，
-桌面 1280 / 手机 390 截图都显示「连接失败：无响应（DNS / TLS / 超时）」。
+实测两种状态：
+- 站点不可达期间：`conn test: site=https://zh.z-library.sk status=0 reachable=false`，
+  桌面 1280 / 手机 390 截图都显示「连接失败：无响应（DNS / TLS / 超时）」；
+- 站点恢复后（第 57 轮）：可正常返回本书 100 条热门、搜索、详情、评论（见下方「真实数据验收」）。
 
 ## 构建注意（本轮踩的坑）
 
