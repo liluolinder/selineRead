@@ -1492,3 +1492,21 @@ func favoriteToggleUpdatesBadgesImmediately(): Unit {
     state.applyFavoriteToggleToBadges(0, true)
     @Expect(state.isFavoriteBook(0), false)
 }
+
+@Test
+func noteDownloadUsedQuotaClamps(): Unit {
+    let state = AppState(persist: false)
+    // 配额未知：不动
+    state.noteDownloadUsedQuota()
+    @Expect(state.quotaToday.value, 0)
+    state.quotaKnown.value = true
+    state.quotaLimit.value = 2
+    state.quotaToday.value = 0
+    state.noteDownloadUsedQuota()
+    @Expect(state.quotaToday.value, 1)
+    state.noteDownloadUsedQuota()
+    @Expect(state.quotaToday.value, 2)
+    // 超出上限也不越界显示
+    state.noteDownloadUsedQuota()
+    @Expect(state.quotaToday.value, 2)
+}

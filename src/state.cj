@@ -5840,8 +5840,10 @@ public class AppState {
                         item.speedText = ""
                         item.status = DL_COMPLETED
                         downloadsTick.value += 1
-                        // 服务端下载记录也多了一条：标记过期，下次进账号页自动重拉
+                        // 服务端下载记录多了一条、今日配额也用掉一次：
+                        // 都先本地同步，用户切到账号页时数字是对的
                         markServerDownloadsStale()
+                        noteDownloadUsedQuota()
                         let elapsedMs = Int64((MonoTime.now() - startedAt).toMilliseconds())
                         let avg = if (elapsedMs > 0) {
                             item.totalBytes * 1000 / elapsedMs
@@ -6243,6 +6245,22 @@ public class AppState {
             return ""
         }
         accountStatusBadgeFor(accountPremium.value, accountConfirmed.value)
+    }
+
+    /**
+     * 下载成功后本地把"今日已下载"加 1（不用等下一次 /user/profile）。
+     *
+     * 不加的话：下完一本书去账号页，配额还显示下载前的数字，看着像没生效。
+     * 只有已知配额时才动；失败/停止不计。
+     */
+    public func noteDownloadUsedQuota(): Unit {
+        if (!quotaKnown.value) {
+            return
+        }
+        quotaToday.value += 1
+        if (quotaLimit.value > 0 && quotaToday.value > quotaLimit.value) {
+            quotaToday.value = quotaLimit.value
+        }
     }
 
     /** 全局"正在下载"提示（空串 = 没在下载）。 */
