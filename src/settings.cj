@@ -746,6 +746,38 @@ func deleteDownloadDialog(state: AppState): Unit {
     }.fillWidth().fillHeight()
 }
 
+/** 「清空已结束的下载记录」确认框：强调"只清记录、不删文件"。 */
+func clearRecordsDialog(state: AppState): Unit {
+    let theme = selineTheme()
+    let palette = theme.palette
+    ZStack {
+        DialogScrim({=> state.cancelClearFinishedDownloads()})
+        VStack(spacing: vp(0.0)) {
+            Spacer()
+            HStack(spacing: vp(0.0)) {
+                Spacer()
+                VStack(spacing: vp(SELINE_SPACE_MD)) {
+                    Label("清空已结束的下载记录？").fontSize(theme.fontHeading).bold()
+                    Label("只会从列表里移除已结束/失败/已停止的记录；" +
+                        "已经下载好的文件仍保留在下载目录，不会被删除。")
+                        .fontSize(theme.fontCaption).muted().wrap()
+                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                        Spacer()
+                        SelineButton("取消", {=> state.cancelClearFinishedDownloads()},
+                            kind: SelineButtonKind.Ghost, compact: true)
+                        SelineButton("清空记录", {=> state.confirmClearFinishedDownloads()},
+                            glyph: "trash", kind: SelineButtonKind.Secondary, compact: true)
+                    }.hug().fillWidth()
+                }.hug().width(420.0)
+                    .padding(24.0, 22.0, 24.0, 22.0)
+                    .background(palette.surfaceRaised, vp(16.0))
+                Spacer()
+            }.hug().fillWidth()
+            Spacer()
+        }.fillWidth().fillHeight()
+    }.fillWidth().fillHeight()
+}
+
 /** 下载设置：下载目录 + 引擎限制说明。 */
 func downloadSettings(state: AppState): Unit {
     let theme = selineTheme()
@@ -1018,7 +1050,7 @@ func downloadToolbar(state: AppState): Unit {
                 SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                     glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
                 if (clearOnTopRow) {
-                    SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                    SelineButton("清空记录", {=> state.askClearFinishedDownloads()},
                         glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
                 }
             }
@@ -1029,7 +1061,7 @@ func downloadToolbar(state: AppState): Unit {
                 SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                     glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
                 if (hasFinished) {
-                    SelineButton("清空已结束", {=> state.clearFinishedDownloads()},
+                    SelineButton("清空记录", {=> state.askClearFinishedDownloads()},
                         glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
                 }
             }.hug().fillWidth()

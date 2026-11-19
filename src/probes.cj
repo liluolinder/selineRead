@@ -755,6 +755,15 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 截图用：种一条"下载中"的假任务，验证右下角全局进度胶囊
         state.seedActiveDownloadForTest()
     }
+    if ((getVariable("SELINE_READ_CLEAR_RECORDS") ?? "") == "1") {
+        // 截图用：种入下载记录并打开「清空记录」确认框
+        state.seedDownloadHistoryForTest(extraCount: 6)
+        state.setRootTab(TAB_DOWNLOADS)
+        let _ = spawn {=>
+            sleep(1500 * Duration.millisecond)
+            app.postToUi({=> state.askClearFinishedDownloads() })
+        }
+    }
     let badgeEnv = getVariable("SELINE_READ_ACCOUNT_BADGE") ?? ""
     if (!badgeEnv.isEmpty()) {
         // 截图用：强制账号状态徽标（真实账号是普通已验证用户，平时不显示徽标）

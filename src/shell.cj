@@ -241,6 +241,10 @@ func appShell(state: AppState): Unit {
     if (!state.pendingDeleteTaskId.value.isEmpty()) {
         deleteDownloadDialog(state)
     }
+    // 清空下载记录确认框（只清记录、不删文件）
+    if (state.clearRecordsConfirmOpen.value) {
+        clearRecordsDialog(state)
+    }
     // 底部右侧 toast：所有"横幅式"报错都走这里（几何由 seline_ui 统一处理：
     // 手机上会收窄到视口内、并抬到底部胶囊上方）
     SelineToastOverlay(state.toastText.value, state.toastSpring,

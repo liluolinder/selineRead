@@ -1409,3 +1409,33 @@ func clearAccountScopedDataClearsPremium(): Unit {
     @Expect(state.accountConfirmed.value, false)
     @Expect(state.accountStatusBadge(), "")
 }
+
+/* -------------------------------------------------- 清空下载记录确认 */
+
+@Test
+func clearRecordsConfirmFlow(): Unit {
+    let state = AppState(persist: false)
+    let done = DownloadItem("t1", "已完成")
+    done.status = DL_COMPLETED
+    done.fileName = "a.epub"
+    done.savePath = "C:\\tmp\\a.epub"
+    let running = DownloadItem("t2", "进行中")
+    running.status = DL_RUNNING
+    state.downloadItems.value = ArrayList<DownloadItem>()
+    state.downloadItems.value.add(done)
+    state.downloadItems.value.add(running)
+    // 没有已结束记录时不该弹确认
+    @Expect(state.clearRecordsConfirmOpen.value, false)
+    state.askClearFinishedDownloads()
+    @Expect(state.clearRecordsConfirmOpen.value, true)
+    // 取消：什么都不变
+    state.cancelClearFinishedDownloads()
+    @Expect(state.clearRecordsConfirmOpen.value, false)
+    @Expect(state.downloadItems.value.size, 2)
+    // 确认：只留进行中的
+    state.askClearFinishedDownloads()
+    state.confirmClearFinishedDownloads()
+    @Expect(state.clearRecordsConfirmOpen.value, false)
+    @Expect(state.downloadItems.value.size, 1)
+    @Expect(state.downloadItems.value[0].taskId, "t2")
+}

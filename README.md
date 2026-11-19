@@ -318,6 +318,19 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 「清空下载记录」改名 + 二次确认
+
+下载页原来的「清空已结束」按钮语义含糊：用户不知道它是**只清列表**还是**连文件一起删**。
+
+- 按钮改名「清空记录」；点了先弹确认框，写清楚"只从列表移除已结束/失败/已停止的记录，
+  已经下载好的文件仍保留在下载目录，不会被删除"；
+- 确认后 toast 提示清掉了多少条："已清除 6 条记录；文件仍保留在下载目录"；
+- 没有已结束记录时点不了（`hasFinishedDownloads()` 判断）；Esc / 点遮罩 / 取消都能关。
+
+验证：单测 `clearRecordsConfirmFlow`（打开 → 取消不变 → 确认只留进行中的任务）
+→ `cjpm test` **89/89**；探针 `SELINE_READ_CLEAR_RECORDS=1` 种 6 条记录并弹框，
+截图确认标题/说明/按钮与工具栏「清空记录」文案。
+
 ## 账号状态徽标（Premium / 邮箱验证）
 
 `/user/profile` 一直返回 `isPremium` 和 `confirmed`，但应用只用了昵称/配额，这两项没展示 ——
@@ -540,6 +553,7 @@ $env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记
 $env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」弹窗（截图用，不保存）
 $env:SELINE_READ_ACTIVE_DOWNLOAD="1"         # 种一条 45% 的假下载，截全局进度胶囊
 $env:SELINE_READ_ACCOUNT_BADGE="premium"     # 强制账号徽标（premium / unconfirmed）截图用
+$env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清空记录」确认框
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

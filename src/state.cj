@@ -1672,6 +1672,8 @@ public class AppState {
     public let downloadFilter = State<Int64>(0)
     /** 待确认删除的下载记录 taskId（空串 = 没弹确认框）。 */
     public let pendingDeleteTaskId = State<String>("")
+    /** 「清空已结束的记录」确认框是否打开（只清记录，不删文件）。 */
+    public let clearRecordsConfirmOpen = State<Bool>(false)
     /** 搜索筛选：排序 / 语言 / 格式（空串 = 不过滤），随 config.json 持久化。 */
     public let searchOrder = State<String>("")
     public let searchLanguage = State<String>("")
@@ -5988,6 +5990,33 @@ public class AppState {
     }
 
     /** 清空已结束的记录（进行中的保留）。 */
+    /** 点「清空记录」：先确认（只清列表记录、不动磁盘文件，要说清楚）。 */
+    public func askClearFinishedDownloads(): Unit {
+        if (!hasFinishedDownloads()) {
+            return
+        }
+        clearRecordsConfirmOpen.value = true
+    }
+
+    public func cancelClearFinishedDownloads(): Unit {
+        clearRecordsConfirmOpen.value = false
+    }
+
+    /** 确认清空：清掉已结束的记录，并提示文件保留。 */
+    public func confirmClearFinishedDownloads(): Unit {
+        clearRecordsConfirmOpen.value = false
+        var removed: Int64 = 0
+        for (item in downloadItems.value) {
+            if (!item.active()) {
+                removed += 1
+            }
+        }
+        clearFinishedDownloads()
+        showToastNow("已清除 ${removed} 条记录；文件仍保留在下载目录",
+            kind: ToastKind.Info)
+        writeDebugLog("download records cleared: ${removed} (files kept)")
+    }
+
     public func clearFinishedDownloads(): Unit {
         let kept = ArrayList<DownloadItem>()
         for (item in downloadItems.value) {
@@ -7226,6 +7255,10 @@ public class AppState {
     public func handleEscapeShortcut(): Bool {
         if (shortcutHelpOpen.value) {
             closeShortcutHelp()
+            return true
+        }
+        if (clearRecordsConfirmOpen.value) {
+            cancelClearFinishedDownloads()
             return true
         }
         if (profileEditOpen.value) {
