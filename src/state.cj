@@ -3765,6 +3765,7 @@ public class AppState {
                         return
                     }
                     detailRelated.value = cells
+                    writeDebugLog("related loaded: count=${cells.size}")
                     detailRelatedLoaded = true
                     detailRelatedLoading.value = false
                 })
@@ -3774,6 +3775,7 @@ public class AppState {
                         return
                     }
                     detailRelatedError.value = "相关书籍加载失败：${friendlyErrorMessage(failure)}"
+                    writeDebugLog("related failed: ${failure.detail}")
                     detailRelatedLoading.value = false
                 })
             }

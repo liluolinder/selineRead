@@ -159,6 +159,16 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 | 真实书单详情 | `SELINE_READ_OPEN_BOOKLIST_INDEX=0` | 打开「Sewing, Fashion, making clothing」：作者 GoldenGryphon、**214 本书 · 已加载 40/214**、真实简介 + 封面 |
 | 书单详情分页 | `SELINE_READ_BOOKLIST_MORE_MS=6000` | `booklist detail: page=1 count=20 total=214 next=2` → `page=2 count=20 next=3`，列表 20 → 40（追加而非替换） |
 | 我的书单 | `SELINE_READ_BOOKLISTS_MINE=1` | `booklists: load page=1 mine=true`，本账号 0 份书单 → 空态正常显示（见下方修复） |
+| 搜索筛选 | `SELINE_READ_HOME_SEARCH=三体` + `SELINE_READ_SEARCH_FILTERS="\|english\|pdf"` | 日志 `submitSearch: '三体' order='' lang='english' ext='pdf'`；结果页筛选行显示「默认排序 · 英语 · PDF」，返回的全是英文 PDF |
+| 书单搜索 | `SELINE_READ_BOOKLIST_SEARCH=sewing` | `booklists: load page=1 query='sewing'` → `cells=10`（另测「三体」→ 5 份） |
+| 相关书籍 | `OPEN_POPULAR_INDEX=0` + 延迟切「相关书籍」 | `related loaded: count=24` |
+
+### 真实数据暴露的"搜索框是分上下文的"
+
+标题栏搜索框在「书单」页签搜书单、在其它页签搜书：
+第一次跑 `SELINE_READ_SEARCH=三体` 时日志出现 `booklists: load ... query='三体'`（返回 5 份书单）——
+因为账号上次停在书单页，搜索走了书单分支。这是**设计如此**（`submitSearch` 按当前页签分流），
+但做验收时必须先切回热门页，所以加了 `SELINE_READ_HOME_SEARCH=<kw>` 探针（先 `setRootTab(TAB_HOME)` 再搜）。
 
 ### 真实数据发现并修掉的两个 UX 问题
 
@@ -281,6 +291,8 @@ $env:SELINE_READ_DETAIL_ONLY="40"            # 打开假详情屏（评论几条
 $env:SELINE_READ_OPEN_BOOKLIST_INDEX="0"     # 等书单列表加载后打开第 n 份（真实数据）
 $env:SELINE_READ_BOOKLIST_MORE_MS="6000"     # 打开书单后 6s 触发「加载更多」书（验证分页）
 $env:SELINE_READ_BOOKLISTS_MINE="1"          # 切到「我的书单」（需登录态）
+$env:SELINE_READ_HOME_SEARCH="三体"          # 先切热门页再搜书（避免书单页签分流到书单搜索）
+$env:SELINE_READ_BOOKLIST_SEARCH="sewing"    # 真实书单搜索（走标题栏搜索框的书单分支）
 $env:SELINE_READ_DOWNLOADS_SEED="63"         # 种 63 条下载记录（配合 --tab=3 --perf 量下载页）
 $env:SELINE_READ_SCROLL_PERF_TARGET="downloads"  # 下载页滚动压测
 $env:SELINE_READ_DOWNLOAD_FILTER="1"         # 下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）

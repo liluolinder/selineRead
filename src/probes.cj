@@ -447,6 +447,21 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
+    let booklistSearchEnv = getVariable("SELINE_READ_BOOKLIST_SEARCH") ?? ""
+    if (!booklistSearchEnv.isEmpty()) {
+        // Real-network check: search booklists through the title-bar search box
+        // (submitSearch routes to booklists when the booklists tab is active).
+        let _ = spawn {=>
+            sleep(5000 * Duration.millisecond)
+            app.postToUi({=>
+                state.setRootTab(TAB_BOOKLISTS)
+                state.searchText.value = booklistSearchEnv
+                state.submitSearch()
+                writeDebugLog("booklist search submitted: '${booklistSearchEnv}'")
+            })
+        }
+    }
+
     let booklistQueryEnv = getVariable("SELINE_READ_BOOKLIST_QUERY") ?? ""
     if (!booklistQueryEnv.isEmpty()) {
         // 验收：书单页带搜索词（假书单 + 工具条上的"书单搜索：…"提示）
@@ -632,6 +647,22 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     let searchFilters = getVariable("SELINE_READ_SEARCH_FILTERS") ?? ""
     if (!searchFilters.isEmpty()) {
         state.seedSearchFiltersForTest(searchFilters)
+    let homeSearchEnv = getVariable("SELINE_READ_HOME_SEARCH") ?? ""
+    if (!homeSearchEnv.isEmpty()) {
+        // Real-network check: the title-bar search is context aware (booklists tab searches
+        // booklists). Force the home tab first, then search books with the active filters.
+        let kw = homeSearchEnv
+        let _ = spawn {=>
+            sleep(4000 * Duration.millisecond)
+            app.postToUi({=>
+                state.setRootTab(TAB_HOME)
+                state.searchText.value = kw
+                state.submitSearch()
+                writeDebugLog("home search submitted: '${kw}'")
+            })
+        }
+    }
+
     }
     if ((getVariable("SELINE_READ_OPEN_SEARCH_FILTER") ?? "") == "1") {
         state.openSearchFilterForTest()
