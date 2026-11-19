@@ -4579,7 +4579,11 @@ public class AppState {
         quotaToday.value = 0
         quotaLimit.value = 0
         quotaLoading.value = false
-        // 书单里「我的书单」是账号维度：换号后必须重拉，书单详情也要关掉
+        // "已收藏"星标集合也是账号维度：不清的话换号后卡片还带上一个账号的星
+        favoriteIds.clear()
+        // 书单里「我的书单」是账号维度：换号后必须重拉，书单详情也要关掉；
+        // 范围也要退回「公开书单」，否则退出登录后还停在"我的书单"（未登录会一直加载失败）
+        booklistsMine.value = false
         booklistsGeneration += 1
         booklistsLoaded = false
         booklists.value = ArrayList<BooklistCell>()

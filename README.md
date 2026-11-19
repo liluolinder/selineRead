@@ -318,6 +318,18 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 换号时再补两项：星标集合 / 书单范围
+
+继续 audit 账号维度的数据，又发现两处：
+
+- **`favoriteIds`（卡片星标集合）没清**：换号后列表卡片还带着上一个账号的"已收藏"星标，
+  直到收藏页重新加载才刷新 —— 账号 A 的收藏在账号 B 下显示成已收藏，很容易误导；
+- **`booklistsMine`（书单范围）没重置**：退出登录后书单页还停在「我的书单」，
+  未登录请求会一直失败（页面停在错误/空态）。
+
+两项都加进 `clearAccountScopedData()`：`favoriteIds.clear()`、`booklistsMine.value = false`。
+单测 `clearAccountScopedDataClearsFavoriteBadges` 锁住 → `cjpm test` **95/95**。
+
 ## 换号/登录时也清「我的书单」
 
 继续清"账号维度的数据没在换号时清干净"的漏项：书单页的「我的书单」是账号维度，

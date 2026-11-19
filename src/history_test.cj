@@ -1526,3 +1526,17 @@ func clearAccountScopedDataClearsBooklists(): Unit {
     @Expect(state.booklistOpen.value, false)
     @Expect(state.booklistBooks.value.isEmpty(), true)
 }
+
+@Test
+func clearAccountScopedDataClearsFavoriteBadges(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    state.applyFavoriteToggleToBadges(42, true)
+    @Expect(state.isFavoriteBook(42), true)
+    state.booklistsMine.value = true
+    state.clearAccountScopedData()
+    // 星标集合是账号维度：换号后不能还带上一个账号的星
+    @Expect(state.isFavoriteBook(42), false)
+    // 书单范围退回公开，避免未登录停在"我的书单"一直失败
+    @Expect(state.booklistsMine.value, false)
+}
