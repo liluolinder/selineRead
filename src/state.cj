@@ -540,6 +540,17 @@ func landingBriefsFor(client: ZlibClient,
     (SearchApi.mostPopular(client), "热门")
 }
 
+/**
+ * 列表首屏"超时看门狗"是否该触发（纯函数，便于单测）。
+ *
+ * 只在**还是同一次请求**（generation 没变，说明没被新请求/换号顶掉）且**仍在 loading** 时触发；
+ * 已经加载完或已被新请求取代都不要误报超时。
+ */
+func shouldFireListTimeout(requestGeneration: Int64, currentGeneration: Int64,
+    stillLoading: Bool): Bool {
+    requestGeneration == currentGeneration && stillLoading
+}
+
 /** 能否发送到 Kindle：必须登录且绑定过 Kindle 推送邮箱（纯函数，便于单测）。 */
 func canSendToKindleFor(loggedIn: Bool, kindleEmail: String): Bool {
     loggedIn && !kindleEmail.trimAscii().isEmpty()
@@ -2914,6 +2925,7 @@ public class AppState {
                             let _ = imagePath(first.cover, SelineImageKind.Cover)
                         }
                     }
+
                 } else {
                     // 站点挂了：有上次缓存就先顶上书墙（比一张错误卡片强）
                     let cache = readPopularCacheFrom(popularCachePath())
@@ -2944,6 +2956,9 @@ public class AppState {
                 // 客户端就绪：补跑启动期排队的用户动作 + 刷新账号资料
                 fireClientReady()
                 refreshProfile()
+                // 预热收藏：卡片星标查的是 favoriteIds，而它只在收藏页加载时重建。
+                // 不预热的话，已收藏的书在首页/搜索里要等用户进过收藏页才带星。
+                ensureFavoritesLoaded()
             })
         }
     }
@@ -4419,6 +4434,18 @@ public class AppState {
         let generation = booklistsGeneration
         booklistsLoading.value = true
         booklistsError.value = ""
+        // 同收藏页：站点挂起时不要永远停在骨架
+        let _ = spawn {=>
+            sleep(15000 * Duration.millisecond)
+            postToUi({=>
+                if (shouldFireListTimeout(generation, booklistsGeneration,
+                    booklistsLoading.value)) {
+                    booklistsLoading.value = false
+                    booklistsError.value = "加载超时：站点 15 秒没有响应，点「重试」再试"
+                    writeDebugLog("booklists timeout: gen=${generation}")
+                }
+            })
+        }
         // 记下这次请求的参数：排查"切了排序/范围但结果没变"时，先看这一行
         writeDebugLog("booklists: load page=${targetPage} mine=${mine} order=${order} " +
             "query='${query}'")
@@ -4617,6 +4644,8 @@ public class AppState {
         clearAccountScopedData()
         loggedIn.value = true
         writeDebugLog("login ok: uid=${outcome.uid} name=${outcome.name}")
+        // 新账号的收藏也要预热（星标数据），否则要点进收藏页才刷新
+        ensureFavoritesLoaded()
         accountName.value = outcome.name
         accountId.value = outcome.uid
         loginMessage.value = "登录成功"
@@ -5511,6 +5540,19 @@ public class AppState {
         favoritesLoading.value = true
         if (reset) {
             favoritesError.value = ""
+        }
+        // 超时看门狗：站点"挂起"（连接不返回）时不能让收藏页永远停在骨架。
+        // 实测站点偶尔这样：popular/profile 正常，收藏接口一直不返回。
+        let _ = spawn {=>
+            sleep(15000 * Duration.millisecond)
+            postToUi({=>
+                if (shouldFireListTimeout(generation, favoritesGeneration,
+                    favoritesLoading.value)) {
+                    favoritesLoading.value = false
+                    favoritesError.value = "加载超时：站点 15 秒没有响应，点「重试」再试"
+                    writeDebugLog("favorites timeout: gen=${generation}")
+                }
+            })
         }
         let _ = spawn {=>
             try {
@@ -7356,6 +7398,11 @@ public class AppState {
         for (cell in favorites.value) {
             favoriteIds.add(cell.id)
         }
+    }
+
+    /** 验收用：走一遍"收藏数据变化 → 重算星标集合"的路径（不用 @When[debug]：测试构建里会被裁掉）。 */
+    public func rebuildFavoritesForTest(): Unit {
+        rebuildFavoritesSorted()
     }
 
     /** 这本书在（已加载的）收藏里吗——面包屑/卡片星标用。 */

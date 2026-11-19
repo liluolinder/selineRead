@@ -1809,3 +1809,25 @@ func emptyCacheIsNotWritten(): Unit {
     @Expect(exists(Path(path)), false)
     @Expect(readPopularCacheFrom(path).cells.size, 0)
 }
+
+@Test
+func warmFavoritesPopulatesBadges(): Unit {
+    // 与"启动预热收藏"同一条链路：收藏列表落进 favorites 后重建 favoriteIds，
+    // 卡片星标（isFavoriteBook）才为真。这里直接驱动 rebuild 路径验证。
+    let state = AppState(persist: false)
+    @Expect(state.isFavoriteBook(42), false)
+    state.favorites.value.add(BookCell(42, "h", "已收藏的书", "作者", "", ""))
+    state.rebuildFavoritesForTest()
+    @Expect(state.isFavoriteBook(42), true)
+    @Expect(state.favoritesTotal.value, 0)
+}
+
+@Test
+func listTimeoutPredicate(): Unit {
+    // 同一次请求且仍在转：触发
+    @Expect(shouldFireListTimeout(7, 7, true), true)
+    // 已经加载完（loading=false）：不触发
+    @Expect(shouldFireListTimeout(7, 7, false), false)
+    // 被新请求/换号取代（generation 变了）：不触发
+    @Expect(shouldFireListTimeout(7, 8, true), false)
+}
