@@ -224,6 +224,8 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
         if ((getVariable("SELINE_READ_FAKE_SEARCH") ?? "") == "1") {
             state.forceFakeSearchForShot()
+            // 只塞 results 不够：页面按 lastKeyword 分流，不标关键词会继续显示首页书墙
+            state.markFakeSearchPageForShot("fake")
         }
         if ((getVariable("SELINE_READ_TEST_STALE") ?? "") == "1") {
             state.runStalePayloadSelfTest()
