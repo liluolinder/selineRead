@@ -4155,6 +4155,7 @@ public class AppState {
         booklistLoading.value = false
         if (!payload.error.isEmpty()) {
             booklistError.value = "加载书单内容失败：${payload.error}"
+            writeDebugLog("booklist detail failed: page=${page} ${payload.error}")
             return
         }
         if (page <= 1) {
@@ -4166,6 +4167,8 @@ public class AppState {
         }
         booklistTotal.value = payload.totalItems
         booklistNextPage.value = if (page < payload.totalPages) { page + 1 } else { 0 }
+        writeDebugLog("booklist detail: page=${page} count=${payload.cells.size} " +
+            "total=${payload.totalItems} next=${booklistNextPage.value}")
     }
 
     /** 继续加载书单里的书（滚到底时调用）。 */

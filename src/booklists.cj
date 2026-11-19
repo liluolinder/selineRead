@@ -69,7 +69,13 @@ func booklistsPage(state: AppState): Unit {
                             }), busy: loading)
                     }.padding(0.0, 72.0, 0.0, 0.0)
                 } else if (!loading) {
-                    emptyBlock("folder", "没有找到书单", "换个关键词，或稍后重试")
+                    // 真实数据验收发现：我的书单为空时也显示"换个关键词"（那是搜索空态文案）
+                    if (state.booklistsMine.value && state.booklistQuery.value.trimAscii().isEmpty()) {
+                        emptyBlock("folder", "你还没有书单",
+                            "在网页端（z-library）创建书单后，这里就能看到")
+                    } else {
+                        emptyBlock("folder", "没有找到书单", "换个关键词，或稍后重试")
+                    }
                 }
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
         }
@@ -98,9 +104,12 @@ func booklistsToolbar(state: AppState): Unit {
         HStack(spacing: vp(SELINE_SPACE_SM)) {
             Label("${state.booklists.value.size} 份书单").fontSize(theme.fontCaption).muted()
             Spacer()
-            SelineButton("排序：${state.booklistSortLabel()}",
-                {=> state.setBooklistSort(if (state.booklistSortIndex() == 0) { 1 } else { 0 })},
-                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+            // 排序只对「公开书单」有意义（热门/最新）；我的书单按创建顺序，不提供排序
+            if (!state.booklistsMine.value) {
+                SelineButton("排序：${state.booklistSortLabel()}",
+                    {=> state.setBooklistSort(if (state.booklistSortIndex() == 0) { 1 } else { 0 })},
+                    glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
+            }
         }.hug().fillWidth()
     }.hug().fillWidth()
 }

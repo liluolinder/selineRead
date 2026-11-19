@@ -585,6 +585,45 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.markClientStalledForTest()
     }
     // 验收：书单排序（popular / newest）
+    let openBooklistEnv = getVariable("SELINE_READ_OPEN_BOOKLIST_INDEX") ?? ""
+    if (!openBooklistEnv.isEmpty()) {
+        // Real-network check: booklists are lazy-loaded; wait long enough then open index n.
+        // (A polling loop needs a mutable counter, which escaping closures cannot capture.)
+        let targetIndex = Int64.parse(openBooklistEnv)
+        state.setRootTab(TAB_BOOKLISTS)
+        let _ = spawn {=>
+            sleep(6000 * Duration.millisecond)
+            app.postToUi({=>
+                if (Int64(state.booklists.value.size) > targetIndex) {
+                    let cell = state.booklists.value[targetIndex]
+                    state.openBooklist(cell)
+                    writeDebugLog("open real booklist: index=${targetIndex} title=${cell.title}")
+                } else {
+                    writeDebugLog("open real booklist: index=${targetIndex} " +
+                        "but only ${state.booklists.value.size} loaded")
+                }
+            })
+            let moreMs = getVariable("SELINE_READ_BOOKLIST_MORE_MS") ?? ""
+            if (!moreMs.isEmpty()) {
+                sleep(Int64.parse(moreMs) * Duration.millisecond)
+                app.postToUi({=>
+                    writeDebugLog("booklist more: before books=${state.booklistBooks.value.size} " +
+                        "next=${state.booklistNextPage.value}")
+                    state.loadMoreBooklistBooks()
+                })
+                sleep(4000 * Duration.millisecond)
+                app.postToUi({=>
+                    writeDebugLog("booklist more: after books=${state.booklistBooks.value.size} " +
+                        "next=${state.booklistNextPage.value}")
+                })
+            }
+        }
+    }
+    if ((getVariable("SELINE_READ_BOOKLISTS_MINE") ?? "") == "1") {
+        // Real-network check: switch to "my booklists" (requires restored login)
+        state.setBooklistsScope(1)
+    }
+
     let booklistOrderEnv = getVariable("SELINE_READ_BOOKLIST_ORDER") ?? ""
     if (!booklistOrderEnv.isEmpty()) {
         state.seedBooklistOrderForTest(booklistOrderEnv)

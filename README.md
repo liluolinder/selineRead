@@ -156,6 +156,20 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 | 书单排序 | `SELINE_READ_BOOKLIST_ORDER=popular` vs `newest` | 两种排序首屏第一行不同（热门首项「Rabbit Hole of Personal O…」，最新首项「Women's Studies」），标签分别显示「排序：热门 / 最新」；均分页加载 13 → 23 份 |
 | 真实收藏 | 登录态下切收藏页 | `favorites loaded: page=1 count=1 current=1 total=1`（账号 43928338） |
 | 真实评论 | `OPEN_POPULAR_INDEX=0` + 延迟切到评论（`SELINE_READ_DETAIL_SECTION=1`） | `comments loaded: offset=0 count=88 disabled=false`，截图显示 88 条真实评论（自绘 CommentRowView 在真实数据下渲染正常） |
+| 真实书单详情 | `SELINE_READ_OPEN_BOOKLIST_INDEX=0` | 打开「Sewing, Fashion, making clothing」：作者 GoldenGryphon、**214 本书 · 已加载 40/214**、真实简介 + 封面 |
+| 书单详情分页 | `SELINE_READ_BOOKLIST_MORE_MS=6000` | `booklist detail: page=1 count=20 total=214 next=2` → `page=2 count=20 next=3`，列表 20 → 40（追加而非替换） |
+| 我的书单 | `SELINE_READ_BOOKLISTS_MINE=1` | `booklists: load page=1 mine=true`，本账号 0 份书单 → 空态正常显示（见下方修复） |
+
+### 真实数据发现并修掉的两个 UX 问题
+
+1. **「我的书单」为空时文案错**：原来显示「没有找到书单 / 换个关键词，或稍后重试」——
+   那是"搜索无结果"的文案。现在按范围区分：「你还没有书单 / 在网页端（z-library）创建书单后，
+   这里就能看到」。
+2. **「我的书单」还显示「排序：热门」**：热门/最新是公开书单的维度，对自己的书单没意义，
+   现在该范围下隐藏排序按钮。
+
+另外补了书单详情页的调试日志（之前完全没有，真实验收时看不到加载了什么哪个书单）：
+`booklist detail: page=N count=M total=T next=P` / `booklist detail failed: ...`。
 
 顺带修了一个探针可用性问题：`--settle=` 是**帧数**不是毫秒（默认 720 帧），
 之前传 2500 以为 2.5 秒、实际要等 2500 帧才截图，导致超时拿不到截图；
@@ -264,6 +278,9 @@ $env:SELINE_READ_UI_SCALE="1.25"             # 界面缩放（立即生效并写
 $env:SELINE_READ_MAXIMIZE="1"                # 1.2s 最大化 / 3.2s 还原（验证圆角切换）
 $env:SELINE_READ_SCROLL_TOP="1"              # 收藏页 24 本 + 滚到 600（截图看回到顶部按钮）
 $env:SELINE_READ_DETAIL_ONLY="40"            # 打开假详情屏（评论几条），配合 --perf 量详情页帧时间
+$env:SELINE_READ_OPEN_BOOKLIST_INDEX="0"     # 等书单列表加载后打开第 n 份（真实数据）
+$env:SELINE_READ_BOOKLIST_MORE_MS="6000"     # 打开书单后 6s 触发「加载更多」书（验证分页）
+$env:SELINE_READ_BOOKLISTS_MINE="1"          # 切到「我的书单」（需登录态）
 $env:SELINE_READ_DOWNLOADS_SEED="63"         # 种 63 条下载记录（配合 --tab=3 --perf 量下载页）
 $env:SELINE_READ_SCROLL_PERF_TARGET="downloads"  # 下载页滚动压测
 $env:SELINE_READ_DOWNLOAD_FILTER="1"         # 下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
