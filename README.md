@@ -319,6 +319,24 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 搜索历史面板支持键盘操作（↑/↓ + Enter）
+
+搜索历史面板之前只能用鼠标：点条目搜索、点 ✕ 删除。习惯键盘的用户每次都要去摸鼠标。
+
+- `↑` / `↓` 在历史项之间移动选中（首尾环绕；从"未选中"按 ↓ 选第一项、按 ↑ 选最后一项）；
+- `Enter` 直接搜索当前选中项并关面板；`Esc` 关闭（原来就有）；
+- 选中项用 `accentSoft` 底色高亮，**和鼠标 hover 区分开** —— 否则看不出"按 Enter 会搜哪条"；
+- 删除一条历史后选中项自动夹回有效范围；空历史保持未选中。
+
+验证：单测 `searchHistoryKeyboardSelection`（移动/环绕/空列表/激活）+
+`historyPanelKeyboardSearches`（面板收到 ↓ 后 Enter → searchText 被设置、面板关闭）
+→ `cjpm test` **115/115**；探针 `SELINE_READ_HISTORY_SELECT=1` 种 3 条历史并选中第一项，
+截图确认「三体」一行有绿色选中底色、其余行普通。
+
+> 同一轮真实站点回归：21 步冒烟巡检全过、无异常；首页/搜索/账号页真实数据正常
+> （`共 403 条 · 已加载 20 本`、`profile ok 今日 0/10`、`server downloads total=103`）。
+> 站点偶发创建客户端 20s 超时，页面正确显示"站点连接失败 + 重试/网络设置"卡片（符合预期）。
+
 ## 启动预热收藏（星标）+ 列表首屏超时看门狗
 
 两个都来自真实站点验证时暴露的问题：
@@ -800,6 +818,7 @@ $env:SELINE_READ_REMOVE_ACCOUNT="1"          # 账号页弹「删除账号」确
 $env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本的"已收藏"星标
 $env:SELINE_READ_KINDLE_BUTTON="1"            # 假装已绑定 Kindle 邮箱并打开详情（看 Kindle 按钮）
 $env:SELINE_READ_KINDLE_MENU="1"              # 假装绑定邮箱 + 打开详情 + 打开下载菜单
+$env:SELINE_READ_HISTORY_SELECT="1"           # 种 3 条搜索历史并选中第一项（看键盘选中底色）
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
 > 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`

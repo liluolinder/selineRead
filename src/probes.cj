@@ -315,6 +315,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if (!seedHistory.isEmpty()) {
         state.seedSearchHistoryForTest(seedHistory)
     }
+    if ((getVariable("SELINE_READ_HISTORY_SELECT") ?? "") == "1") {
+        // screenshot: open the search-history panel with a keyboard selection highlight
+        let _ = spawn {=>
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=>
+                state.seedSearchHistoryForTest("三体,活着,围城")
+                state.openSearchHistory()
+                state.moveSearchHistorySelection(1)
+            })
+        }
+    }
     if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
         state.openSearchHistoryForTest()
     }

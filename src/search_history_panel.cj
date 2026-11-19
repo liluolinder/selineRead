@@ -93,8 +93,12 @@ class SearchHistoryPanel <: Widget {
             let row = rowRect(index)
             let keyword = history[index]
             let hovered = ctx.isHovered("hist:${index}")
-            if (hovered) {
-                paintSurface(ctx.renderer, row, palette.surfaceHover, theme.radiusSmall)
+            // 键盘选中用 accentSoft（和 hover 区分开：否则看不出"现在按 Enter 会搜哪一条"）
+            let selected = state.searchHistoryIndex.value == index
+            if (hovered || selected) {
+                paintSurface(ctx.renderer, row,
+                    if (selected) { palette.accentSoft } else { palette.surfaceHover },
+                    theme.radiusSmall)
             }
             drawGlyph(ctx.renderer, "history",
                 Rect(row.x + 10.0, row.centerY() - 8.0, 16.0, 16.0), palette.textMuted, 1.0)
@@ -168,6 +172,16 @@ class SearchHistoryPanel <: Widget {
                 true
             case UiEvent.KeyDown(Key.Escape, _) =>
                 onDismiss()
+                true
+            // ↑/↓ 选历史项，Enter 直接搜（纯键盘操作，不用去摸鼠标）
+            case UiEvent.KeyDown(Key.Down, _) =>
+                state.moveSearchHistorySelection(1)
+                true
+            case UiEvent.KeyDown(Key.Up, _) =>
+                state.moveSearchHistorySelection(-1)
+                true
+            case UiEvent.KeyDown(Key.Enter, _) =>
+                state.activateSearchHistorySelection()
                 true
             case _ => false
         }

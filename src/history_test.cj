@@ -1831,3 +1831,55 @@ func listTimeoutPredicate(): Unit {
     // 被新请求/换号取代（generation 变了）：不触发
     @Expect(shouldFireListTimeout(7, 8, true), false)
 }
+
+/* -------------------------------------------------- 搜索历史键盘选择 */
+
+@Test
+func searchHistoryKeyboardSelection(): Unit {
+    let state = AppState(persist: false)
+    state.searchHistory.value.add("三体")
+    state.searchHistory.value.add("活着")
+    state.searchHistory.value.add("围城")
+    // 打开面板时没有选中项
+    @Expect(state.searchHistoryIndex.value, -1)
+    // 下：从"未选中"进第 0 项
+    state.moveSearchHistorySelection(1)
+    @Expect(state.searchHistoryIndex.value, 0)
+    state.moveSearchHistorySelection(1)
+    @Expect(state.searchHistoryIndex.value, 1)
+    // 到底后环绕回第 0 项
+    state.moveSearchHistorySelection(1)
+    state.moveSearchHistorySelection(1)
+    @Expect(state.searchHistoryIndex.value, 0)
+    // 上：环绕到最后一项
+    state.moveSearchHistorySelection(-1)
+    @Expect(state.searchHistoryIndex.value, 2)
+    // 未选中时按上：选最后一项
+    state.searchHistoryIndex.value = -1
+    state.moveSearchHistorySelection(-1)
+    @Expect(state.searchHistoryIndex.value, 2)
+    // 空历史：保持未选中
+    let empty = AppState(persist: false)
+    empty.moveSearchHistorySelection(1)
+    @Expect(empty.searchHistoryIndex.value, -1)
+    @Expect(empty.activateSearchHistorySelection(), false)
+}
+
+@Test
+func historyPanelKeyboardSearches(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let state = AppState(persist: false)
+    state.searchHistory.value.add("三体")
+    state.searchHistory.value.add("活着")
+    state.searchHistoryOpen.value = true
+    let panel = SearchHistoryPanel(state, {=> state.searchHistoryOpen.value = false})
+    ctx.viewportWidth = 800.0
+    ctx.viewportHeight = 600.0
+    panel.layout(ctx, Rect(0.0, 0.0, 800.0, 600.0))
+    // ↓ 选中第 0 项，Enter 搜索
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.Down, false))
+    @Expect(state.searchHistoryIndex.value, 0)
+    let _ = panel.handle(ctx, UiEvent.KeyDown(Key.Enter, false))
+    @Expect(state.searchText.value, "三体")
+    @Expect(state.searchHistoryOpen.value, false)
+}

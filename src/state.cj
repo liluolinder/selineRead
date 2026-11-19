@@ -6345,11 +6345,49 @@ public class AppState {
         saveUserConfig()
     }
 
+    /** 搜索历史面板的键盘选中项（-1 = 未选中；↑/↓ 才进入）。 */
+    public let searchHistoryIndex = State<Int64>(-1)
+
+    /**
+     * 键盘上下移动搜索历史选中项（带首尾环绕）。
+     *
+     * 面板只支持鼠标的话，习惯键盘的用户每次都要去摸鼠标；↑/↓ + Enter 是列表的通用操作。
+     */
+    public func moveSearchHistorySelection(delta: Int64): Unit {
+        let size = Int64(searchHistory.value.size)
+        if (size <= 0) {
+            searchHistoryIndex.value = -1
+            return
+        }
+        var next = searchHistoryIndex.value + delta
+        if (searchHistoryIndex.value < 0) {
+            next = if (delta >= 0) { 0 } else { size - 1 }
+        }
+        if (next < 0) {
+            next = size - 1
+        } else if (next >= size) {
+            next = 0
+        }
+        searchHistoryIndex.value = next
+    }
+
+    /** 回车：把当前选中的历史关键词填进搜索并发起搜索（未选中返回 false）。 */
+    public func activateSearchHistorySelection(): Bool {
+        let index = searchHistoryIndex.value
+        let size = Int64(searchHistory.value.size)
+        if (index < 0 || index >= size) {
+            return false
+        }
+        selectSearchKeyword(searchHistory.value[index])
+        true
+    }
+
     /** 搜索框被点：有历史就弹出面板。 */
     public func openSearchHistory(): Unit {
         if (searchHistory.value.isEmpty()) {
             return
         }
+        searchHistoryIndex.value = -1
         searchHistoryOpen.value = true
     }
 
@@ -6367,6 +6405,9 @@ public class AppState {
     /** 删除一条历史。 */
     public func removeSearchKeyword(keyword: String): Unit {
         searchHistory.value = removeSearchHistory(searchHistory.value, keyword)
+        if (searchHistoryIndex.value >= Int64(searchHistory.value.size)) {
+            searchHistoryIndex.value = Int64(searchHistory.value.size) - 1
+        }
         saveUserConfig()
     }
 
