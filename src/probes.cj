@@ -159,6 +159,8 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     }
     if ((getVariable("SELINE_READ_KINDLE_BUTTON") ?? "") == "1") {
         // screenshot: pretend a Kindle email is bound, then open a book detail
+        // KINDLE_SECTION：详情打开后再切分段（DETAIL_SECTION 探针 2.5s 就切了，会被 openBook 覆盖）
+        let kindleSectionEnv = getVariable("SELINE_READ_KINDLE_SECTION") ?? ""
         let _ = spawn {=>
             sleep(4000 * Duration.millisecond)
             app.postToUi({=>
@@ -166,6 +168,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                 state.accountKindleEmail.value = "kindle@example.com"
                 state.openPopularForTest(0)
             })
+            if (!kindleSectionEnv.isEmpty()) {
+                sleep(7000 * Duration.millisecond)
+                app.postToUi({=>
+                    state.selectDetailSection(Int64.parse(kindleSectionEnv))
+                })
+            }
         }
     }
     let popularIndexEnv = getVariable("SELINE_READ_OPEN_POPULAR_INDEX") ?? ""

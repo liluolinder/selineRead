@@ -319,6 +319,19 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 真实数据复验：评论 88 条 / 相关书籍 24 本
+
+详情页两个"分段"以前只做过假数据和错误态验证，这轮用真实数据补上：
+
+- 打开热门第 1 本（蛤蟆先生）→ 切到「书籍评论」：日志 `comments loaded: offset=0 count=88`，
+  截图确认 88 条真实评论（用户名 / 5年前 / 赞 N / 正文）正常渲染；
+- 切到「相关书籍」：日志 `related loaded: count=24`，截图确认 24 本真实封面网格；
+- 顺带确认上一轮加的介绍滚动条在长简介上可见（卡片右侧细线）。
+
+探针：新增 `SELINE_READ_KINDLE_SECTION=<0|1|2>`（配合 `KINDLE_BUTTON`）——
+原来的 `DETAIL_SECTION` 在 2.5s 就切分段，会被 4s 才打开的 `openBook` 重置回 0（实测截不到）；
+`KINDLE_SECTION` 在详情打开 7s 后再切，能稳定截到评论/相关分段。
+
 ## 里程碑状态（第 100 轮）
 
 轮次过半，记一下当前可测量的状态，方便以后回归对比：
@@ -975,6 +988,7 @@ $env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清
 $env:SELINE_READ_REMOVE_ACCOUNT="1"          # 账号页弹「删除账号」确认框（截图用，不会真删）
 $env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本的"已收藏"星标
 $env:SELINE_READ_KINDLE_BUTTON="1"            # 假装已绑定 Kindle 邮箱并打开详情（看 Kindle 按钮）
+$env:SELINE_READ_KINDLE_SECTION="1"           # 配合上一条：详情打开后再切分段 0/1/2
 $env:SELINE_READ_KINDLE_MENU="1"              # 假装绑定邮箱 + 打开详情 + 打开下载菜单
 $env:SELINE_READ_HISTORY_SELECT="1"           # 种 3 条搜索历史并选中第一项（看键盘选中底色）
 $env:SELINE_READ_AUTO_DOWNLOAD="1"            # 真实下载验收：打开热门第 1 本并触发下载（消耗 1 次额度！）
