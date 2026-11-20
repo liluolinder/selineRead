@@ -1099,6 +1099,11 @@ func clipboardRetryDelayMs(remaining: Int64): Int64 {
     (CLIPBOARD_RETRY_ATTEMPTS - remaining + 1) * 100
 }
 
+/** 是不是"连不上站点"这类可自愈的错误（客户端就绪后应自动重试，而不是让用户手点）。 */
+func isTransientOfflineError(text: String): Bool {
+    !text.isEmpty() && text.contains("站点未连接")
+}
+
 /** 评论折行缓存的 key（纯函数，便于单测；宽度按 8px 分桶，缩放变化会自然换桶）。 */
 func commentWrapCacheKey(commentId: Int64, tag: String, width: Float32,
     pointSize: Float32): String {
@@ -3226,6 +3231,71 @@ public class AppState {
             handler()
         }
         clientReadyHooks.clear()
+        // 断网期间留下的"站点未连接"错误：连接恢复后自动重试，不用用户逐块点重试
+        recoverFromOfflineErrors()
+    }
+
+    /**
+     * 客户端就绪时，把"连不上站点"留下的错误清掉并按当前页面重新拉取。
+     *
+     * 场景：断网/站点抽风时打开应用 → 各分区都写「站点未连接」错误，而各 `ensure*`
+     * 都有"有错误就不再自动拉"的守卫，于是网络恢复后页面**仍然停在错误态**，
+     * 用户必须逐块点「重试」。这里在 `fireClientReady()` 时统一自愈一次。
+     */
+    public func recoverFromOfflineErrors(): Unit {
+        if (!isClientReady()) {
+            return
+        }
+        var recovered: Int64 = 0
+        // 首页书墙
+        if (isTransientOfflineError(error.value)) {
+            error.value = ""
+            reloadPopular()
+            recovered += 1
+        }
+        // 收藏 / 书单
+        if (isTransientOfflineError(favoritesError.value)) {
+            favoritesError.value = ""
+            ensureFavoritesLoaded()
+            recovered += 1
+        }
+        if (isTransientOfflineError(booklistsError.value)) {
+            booklistsError.value = ""
+            ensureBooklistsLoaded()
+            recovered += 1
+        }
+        // 账号页网站下载记录
+        if (isTransientOfflineError(serverDownloadsError.value)) {
+            serverDownloadsError.value = ""
+            serverDownloadsLoaded = false
+            ensureServerDownloadsLoaded()
+            recovered += 1
+        }
+        // 详情页本体 / 评论 / 相关书籍（只处理已经打开详情的情况）
+        if (detailOpen.value) {
+            if (isTransientOfflineError(detailError.value)) {
+                detailError.value = ""
+                retryDetail()
+                recovered += 1
+            }
+            if (isTransientOfflineError(commentsError.value)) {
+                retryComments()
+                recovered += 1
+            }
+            if (isTransientOfflineError(detailRelatedError.value)) {
+                retryRelated()
+                recovered += 1
+            }
+        }
+        // 书单详情
+        if (booklistOpen.value && isTransientOfflineError(booklistError.value)) {
+            booklistError.value = ""
+            loadBooklistBooks(1)
+            recovered += 1
+        }
+        if (recovered > 0) {
+            writeDebugLog("recovered from offline errors: ${recovered} section(s)")
+        }
     }
 
     /** 窗口建立后挂上；之后后台结果才回得来。 */

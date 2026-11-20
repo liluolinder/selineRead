@@ -2763,3 +2763,22 @@ func serverDownloadsWaitsForClientReady(): Unit {
     state.loadServerDownloads()
     @Expect(state.serverDownloadsError.value, "站点未连接，请检查网络后重试")
 }
+
+@Test
+func offlineErrorRecoveryRules(): Unit {
+    // 只有"连不上站点"类错误才该被自动清掉重试
+    @Expect(isTransientOfflineError("站点未连接，请检查网络后重试"), true)
+    // 业务错误 / 空串 / 超时错误都别乱动（超时可能是站点真慢，交给用户重试）
+    @Expect(isTransientOfflineError("加载评论失败：服务器错误（500）"), false)
+    @Expect(isTransientOfflineError("加载评论超时（15 秒无响应）"), false)
+    @Expect(isTransientOfflineError(""), false)
+    @Expect(isTransientOfflineError("没有找到匹配的书"), false)
+
+    // 没有客户端时 recover 什么都不做（不能把错误清空后又不拉数据，页面会空着）
+    let state = AppState(persist: false)
+    state.error.value = "站点未连接，请检查网络后重试"
+    state.favoritesError.value = "站点未连接，请检查网络后重试"
+    state.recoverFromOfflineErrors()
+    @Expect(state.error.value, "站点未连接，请检查网络后重试")
+    @Expect(state.favoritesError.value, "站点未连接，请检查网络后重试")
+}
