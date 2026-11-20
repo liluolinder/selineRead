@@ -2111,3 +2111,64 @@ func commentsRevealInBatches(): Unit {
     state.loadMoreComments()
     @Expect(state.commentsLoading.value, false)
 }
+
+/* -------------------------------------------------- 全局快捷键真实派发 */
+
+@Test
+func globalShortcutsDispatch(): Unit {
+    // Ctrl 掩码：SDL_KMOD_LCTRL = 0x0040
+    let ctrlMask: UInt16 = 0x0040
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let state = AppState(persist: false)
+    let shortcuts = GlobalShortcuts(state)
+    // Ctrl+F：聚焦标题栏搜索框
+    let focusHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.Letter(70), false))
+    })
+    @Expect(focusHandled, true)
+    @Expect(ctx.hasFocus(SEARCH_FOCUS_ID), true)
+    // Ctrl+K：开关快捷键面板
+    let helpHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.Letter(75), false))
+    })
+    @Expect(helpHandled, true)
+    @Expect(state.shortcutHelpOpen.value, true)
+    // Ctrl+1..6：切页签（Ctrl+1 -> 0，Ctrl+6 -> 5）
+    let tabHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.Digit(52), false))
+    })
+    @Expect(tabHandled, true)
+    @Expect(state.tab.value, 3)
+    // Ctrl+0：缩放复位
+    state.uiScale.value = 1.5
+    let resetHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.Digit(48), false))
+    })
+    @Expect(resetHandled, true)
+    @Expect(state.uiScale.value, 1.0)
+    // Ctrl+= / Ctrl+-：放大缩小（= 是 RawScancode 46，- 是 45）
+    let zoomInHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.RawScancode(46), false))
+    })
+    @Expect(zoomInHandled, true)
+    @Expect(state.uiScale.value > 1.0, true)
+    let zoomOutHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.RawScancode(45), false))
+    })
+    @Expect(zoomOutHandled, true)
+    // Ctrl+R：重新加载当前页（没有客户端时 reloadPopular 会置 loading 等就绪）
+    state.loading.value = false
+    let reloadHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.Letter(82), false))
+    })
+    @Expect(reloadHandled, true)
+    @Expect(state.loading.value, true)
+    // 不带 Ctrl 的字母键不劫持（输入框里要能打字）
+    let plainLetter = shortcuts.handle(ctx, UiEvent.KeyDown(Key.Letter(70), false))
+    @Expect(plainLetter, false)
+    // 重复按键（按住不放）不重复触发
+    let repeatHandled = ctx.withEventModifiers(ctrlMask, {=>
+        shortcuts.handle(ctx, UiEvent.KeyDown(Key.Letter(75), true))
+    })
+    @Expect(repeatHandled, false)
+}

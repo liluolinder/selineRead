@@ -319,6 +319,21 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 全局快捷键补"真实派发"单测（13 行全部有实现 + 有测试）
+
+快捷键帮助面板 13 行之前只做过人工核对（有的只有状态方法测试）。这轮用
+`ctx.withEventModifiers(0x0040)` + `GlobalShortcuts.handle(UiEvent.KeyDown(...))`
+**走真实按键派发路径**补了一个合并测试 `globalShortcutsDispatch`：
+
+- `Ctrl+F` → `ctx.hasFocus(SEARCH_FOCUS_ID)` 为真；
+- `Ctrl+K` → 快捷键面板打开；
+- `Ctrl+4` → 页签切到第 4 个；`Ctrl+0` → 缩放复位到 1.0；`Ctrl+=` / `Ctrl+-` → 放大/缩小；
+- `Ctrl+R` → 触发当前页重载（无客户端时 `loading` 置真等就绪）；
+- 不带 Ctrl 的字母键**不劫持**（输入框能正常打字）；**长按重复键**不重复触发。
+
+`Ctrl+H`（搜索历史）、鼠标侧键/返回键、双击标题栏最大化分别在前几轮已有派发单测。
+→ `cjpm test` **126/126**。
+
 ## 剪贴板功能实测 + 修诊断信息里的混用路径分隔符
 
 用 `SELINE_READ_COPY_BOOK_LINK=1` / `SELINE_READ_COPY_DIAG=1` 探针触发复制，再用
