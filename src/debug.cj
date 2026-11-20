@@ -13,7 +13,9 @@ import std.fs.{File, Path, exists}
 /** 调试日志文件的完整路径（设置页「诊断」用它打开文件）。 */
 public func debugLogPath(): String {
     let temp = getVariable("TEMP") ?? "."
-    "${temp}/seline_read_debug.log"
+    // 用 Path.join 拼：手写 "/" 会让诊断信息里出现 `C:\Users\...\Temp/seline_read_debug.log`
+    // 这种混用分隔符（Windows 上看起来像坏路径）
+    Path(temp).join("seline_read_debug.log").toString()
 }
 
 /** 追加一行调试日志（失败静默：日志不该影响主流程）。 */

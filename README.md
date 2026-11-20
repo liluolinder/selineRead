@@ -319,6 +319,21 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 剪贴板功能实测 + 修诊断信息里的混用路径分隔符
+
+用 `SELINE_READ_COPY_BOOK_LINK=1` / `SELINE_READ_COPY_DIAG=1` 探针触发复制，再用
+PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进去了：
+
+- **复制书籍链接**：剪贴板得到 `https://<当前站点>/book/<id>/<hash>`（绝对地址，站点跟当前客户端一致）；
+- **复制诊断信息**：剪贴板得到完整诊断块（版本 / 窗口 / 主题 / 客户端状态 / 站点 / 目录 / 日志路径 / 最近错误）。
+
+实测发现一个小 bug 并修掉：诊断信息里日志路径是
+`C:\Users\...\Temp/seline_read_debug.log`（手写 `"/"` 拼的，混用分隔符，Windows 上看着像坏路径）。
+`debugLogPath()` 改成 `Path(temp).join(...)`，现在显示
+`C:\Users\...\Temp\seline_read_debug.log`；顺手 grep 了其余路径拼接，没有同类问题。
+
+验证：`Get-Clipboard` 复读确认修好；`cjpm test` **125/125**；release 构建通过。
+
 ## 评论"滚到底分批揭示"补单测
 
 真实数据下这本书有 **88 条评论**、接口一次给回来（`comments loaded: offset=0 count=88`），
