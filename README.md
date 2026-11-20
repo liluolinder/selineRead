@@ -1862,6 +1862,26 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+## 手机布局（390x844）性能 + release 构建冒烟
+
+**手机窄窗滚动**（390x844，同样方法：`--perf` 逐帧 + 滚动窗口统计）：
+
+| 页面 | median | p90 | >33ms |
+| --- | --- | --- | --- |
+| 首页 / 搜索 / 收藏 / 书单 / 详情 / 下载 / 账号 | **17ms** | 18ms | 0 |
+| 设置 | **18ms** | 20ms | 0 |
+
+手机布局（卡片单列、设置行上下堆叠、详情分段）滚动期同样贴着 vsync。
+
+**release 构建冒烟**（之前所有测试都在 debug 上做，release 里探针代码不参与编译，
+需要单独确认没坏）：
+
+- 6 个页签各截一张：文件大小 50~110KB（非空白）、日志 **0 异常**；
+- **release 下自动登记**：清空 `downloads.json` 后启动 release 版 →
+  日志 `auto scan download dir: registered 1 files`、`downloads.json` 写回 1 条 ✓
+  （说明"新功能只在 debug 里可用"这种担心不成立）；
+- 验完已还原用户数据。
+
 ## 交互类操作也不卡（主题切换 / 切页，实测）
 
 滚动之外，用户真正能感觉到的是交互瞬间。新增两个探针做量化：
