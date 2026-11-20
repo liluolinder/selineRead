@@ -466,6 +466,12 @@ let IMAGE_FETCH_LIMIT: Int64 = 4
 /** 封面纹理缓存上限（张）。按 0.3~0.5MB/张算，160 张约 50~80MB。 */
 let COVER_TEXTURE_CAP: Int64 = 160
 
+/** 简介折行缓存上限（key 里带整段简介正文，条目不少见；超了整表清）。 */
+let WRAPPED_DESCRIPTION_CAP: Int64 = 256
+
+/** 文本精确测量排队上限：滚太快时队列会积压，超了丢最旧的一半（需要时会重新排队）。 */
+let PENDING_TEXT_MEASURE_CAP: Int64 = 256
+
 /** 后台解码好、还没被画到屏幕的图片上限（张，每张几百 KB）。 */
 let DECODED_IMAGE_CAP: Int64 = 32
 
@@ -478,6 +484,16 @@ let COVER_TEXTURE_IDLE_FRAMES: Int64 = 600
 /** 淘汰判定阈值：最后使用帧早于这个值的才算"闲置"。 */
 func coverTextureEvictionCutoff(nowFrame: Int64, idleFrames!: Int64 = COVER_TEXTURE_IDLE_FRAMES): Int64 {
     nowFrame - idleFrames
+}
+
+/** 简介折行缓存是否超上限（纯函数，便于单测）。 */
+func descriptionCacheOverCap(count: Int64, cap!: Int64 = WRAPPED_DESCRIPTION_CAP): Bool {
+    count > cap
+}
+
+/** 文本精确测量队列是否超上限（纯函数，便于单测）。 */
+func pendingTextMeasureOverCap(count: Int64, cap!: Int64 = PENDING_TEXT_MEASURE_CAP): Bool {
+    count > cap
 }
 
 /** 解码结果缓存是否超过上限（纯函数，便于单测）。 */
@@ -2702,6 +2718,25 @@ public class AppState {
     }
 
     /** 推进队列：本帧最多精确测量 2 段，且累计耗时超过 4ms 就停。 */
+    /**
+     * 文本测量队列超过上限时丢掉最旧的一半。
+     *
+     * 快速滚动/切页会瞬间排进大量"已经滚出屏幕"的精确测量任务；每帧只处理 2 个，
+     * 积压会一直占着 key/text 字符串。丢掉后如果这些文字再出现，`fittedText` 会重新排队。
+     */
+    private func trimPendingTextMeasuresIfNeeded(): Unit {
+        if (!pendingTextMeasureOverCap(Int64(pendingTextMeasures.size))) {
+            return
+        }
+        let dropCount = pendingTextMeasures.size / 2
+        var index: Int64 = 0
+        while (index < dropCount) {
+            let request = pendingTextMeasures.remove(at: 0)
+            pendingFittedText.remove(request.key)
+            index += 1
+        }
+    }
+
     private func pumpPendingTextMeasures(ctx: UiContext): Unit {
         if (pendingTextMeasures.isEmpty()) {
             return
@@ -2754,6 +2789,7 @@ public class AppState {
         // 2) 需要截断：先给估算结果，排队等精确测量
         let estimated = estimatedTruncate(text, limit, pointSize, bold)
         pendingFittedText[key] = estimated
+        trimPendingTextMeasuresIfNeeded()
         pendingTextMeasures.add(PendingTextMeasure(key, text, limit, pointSize, bold, family))
         estimated
     }
@@ -4528,6 +4564,10 @@ public class AppState {
         }
         let lines = wrapTextByWidth(ctx, text, max(80.0, width),
             selineTheme().fontBody, selineTheme().fontFamily)
+        // 上限保护：key 里带整段简介正文，长会话翻很多本书会一直涨
+        if (descriptionCacheOverCap(Int64(wrappedDescriptionCache.size))) {
+            wrappedDescriptionCache.clear()
+        }
         wrappedDescriptionCache[key] = lines
         lines
     }

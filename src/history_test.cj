@@ -2844,3 +2844,20 @@ func decodedImageAndQueueCaps(): Unit {
     @Expect(DECODED_IMAGE_CAP > 0, true)
     @Expect(IMAGE_QUEUE_CAP > IMAGE_FETCH_LIMIT, true)
 }
+
+@Test
+func textCacheCaps(): Unit {
+    // 简介折行缓存：等于上限不超
+    @Expect(descriptionCacheOverCap(0), false)
+    @Expect(descriptionCacheOverCap(WRAPPED_DESCRIPTION_CAP), false)
+    @Expect(descriptionCacheOverCap(WRAPPED_DESCRIPTION_CAP + 1), true)
+    @Expect(descriptionCacheOverCap(10, cap: 9), true)
+    // 文本测量队列：同上
+    @Expect(pendingTextMeasureOverCap(0), false)
+    @Expect(pendingTextMeasureOverCap(PENDING_TEXT_MEASURE_CAP), false)
+    @Expect(pendingTextMeasureOverCap(PENDING_TEXT_MEASURE_CAP + 1), true)
+    @Expect(pendingTextMeasureOverCap(3, cap: 2), true)
+    // 常量要合理（正数、别小到一屏就溢出）
+    @Expect(WRAPPED_DESCRIPTION_CAP >= 128, true)
+    @Expect(PENDING_TEXT_MEASURE_CAP >= 128, true)
+}

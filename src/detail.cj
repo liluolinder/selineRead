@@ -366,15 +366,91 @@ func bookInfoSection(state: AppState): Unit {
         .background(theme.palette.surfaceRaised, vp(10.0))
 }
 
+/**
+ * 书籍信息的一行（key/value），自绘。
+ *
+ * 原来是两个 `Label`（值还带 `.wrap()`）：书籍信息 10 行 → 20 个 Label，
+ * 每帧都要走一遍文本测量/折行，实测这一分段 31ms/帧（评论段才 18ms）。
+ * 和设置页 `SettingsRowText` 同一个病、同一个治法：自绘 + 折行结果按宽度缓存。
+ */
+class DetailInfoRowView <: Widget {
+    private let label: String
+    private let value: String
+    private var frame = Rect.zero()
+    private var cachedWidth: Float32 = -1.0
+    private var cachedLines = ArrayList<String>()
+
+    init(label: String, value: String) {
+        this.label = label
+        this.value = value
+        emit(this)
+    }
+
+    private func labelWidth(): Float32 {
+        72.0
+    }
+
+    private func gap(): Float32 {
+        SELINE_SPACE_SM
+    }
+
+    private func lineHeight(): Float32 {
+        selineTheme().fontBody + 6.0
+    }
+
+    private func valueLines(ctx: UiContext, width: Float32): ArrayList<String> {
+        // 值必须吃满剩余宽度才能折行：按单行测量会让长作者名越过卡片右缘
+        if (cachedWidth == width) {
+            return cachedLines
+        }
+        let theme = selineTheme()
+        cachedLines = wrapTextByWidth(ctx, value, max(40.0, width), theme.fontBody,
+            theme.fontFamily)
+        cachedWidth = width
+        cachedLines
+    }
+
+    public func measure(ctx: UiContext, available: Size): Size {
+        let width = available.w
+        let valueWidth = width - labelWidth() - gap()
+        let lines = valueLines(ctx, valueWidth)
+        Size(width, lineHeight() * Float32(max(1, Int64(lines.size))))
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        let theme = selineTheme()
+        let palette = theme.palette
+        let captionH = theme.fontCaption + 6.0
+        paintText(ctx.renderer, label, Rect(frame.x, frame.y, labelWidth(), captionH),
+            palette.textMuted, theme.fontCaption, family: theme.fontFamily)
+        let valueX = frame.x + labelWidth() + gap()
+        let valueWidth = frame.w - labelWidth() - gap()
+        let lines = valueLines(ctx, valueWidth)
+        let lineH = lineHeight()
+        var index: Int64 = 0
+        while (index < Int64(lines.size)) {
+            let y = frame.y + Float32(index) * lineH
+            paintText(ctx.renderer, lines[index], Rect(valueX, y, valueWidth, lineH),
+                palette.text, theme.fontBody, family: theme.fontFamily)
+            index += 1
+        }
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+}
+
 func detailInfoRow(label: String, value: String): Unit {
-    let theme = selineTheme()
-    HStack(spacing: vp(SELINE_SPACE_SM)) {
-        Label(label).fontSize(theme.fontCaption).muted().width(72.0)
-        // 值必须吃满剩余宽度才能折行：用 `Spacer()` 顶在右边时，长值
-        //（作者名一串）会按**单行**测量、直接越过卡片右缘。桌面窄列也会这样。
-        Label(if (value.isEmpty()) { "—" } else { value })
-            .fontSize(theme.fontBody).wrap().flex()
-    }.hug().fillWidth()
+    DetailInfoRowView(label, if (value.isEmpty()) { "—" } else { value })
 }
 
 /** 书籍评论（懒加载：切到本分段才请求）。 */

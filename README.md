@@ -2113,6 +2113,36 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 详情页「书籍信息」分段 31ms → 17ms（20 个 Label 每帧重折行）
+
+真机打开一本真实书的详情页量帧时间，发现**默认分段（书籍信息）31ms/帧**，
+而评论段 18ms、相关书籍段 20ms —— 慢的不是评论也不是封面。
+
+- 定位：`bookInfoSection` 有 10 行 key/value，每行是**两个 `Label`**（值还带 `.wrap()`）
+  → 每帧 20 个 Label 都要走一遍文本测量/折行；
+- 这是设置页早就治过的同一个病（`SettingsRowText` 的注释里写着"8 行 → 16 个 Label，37ms/帧"）；
+- 修法：同样的治法 —— 新增自绘的 `DetailInfoRowView`（label + 值折行结果按宽度缓存，
+  走 `wrapTextByWidth` 的全局缓存），`detailInfoRow()` 改成构造它。
+
+**实测（真实书籍详情页，不滚动，`--perf` 逐帧）**：
+
+| 分段 | 改前 median / p90 | 改后 median / p90 |
+| --- | --- | --- |
+| 书籍信息（默认） | 31 / 33ms | **17 / 19ms** |
+| 书籍评论（88 条） | 18 / 21ms | 18 / 21ms |
+| 相关书籍（24 本） | 20 / 25ms | 20 / 25ms |
+
+截图确认两列 key/value 布局、值折行、空值显示「—」都正常。
+
+### 顺带补的两个文本缓存上限
+
+| 容器 | 问题 | 修法 |
+| --- | --- | --- |
+| `wrappedDescriptionCache` | **完全没有上限**，key 里还带着整段简介正文 | 超过 `WRAPPED_DESCRIPTION_CAP=256` 整表清空 |
+| `pendingTextMeasures` / `pendingFittedText` | 快速滚动时精确测量任务积压，每帧只处理 2 个，队列会一直占着 key/text 字符串 | 超过 `PENDING_TEXT_MEASURE_CAP=256` 丢最旧的一半（同时清掉估算值，需要时重新排队） |
+
+判定同样抽成纯函数 + 单测。→ `cjpm test` **157/157**。
+
 ## 解码结果缓存 / 图片任务队列也补了上限
 
 顺着上一节的"资源生命周期"，又查了图片管线里另外两个**无上限**的容器：
