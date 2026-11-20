@@ -677,6 +677,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setDownloadConcurrency(wanted) })
         }
     }
+    let switchSiteEnv = probeEnv("SELINE_READ_SWITCH_SITE")
+    if (!switchSiteEnv.isEmpty()) {
+        // 验收：启动后换站（等价于网络设置里点某个镜像），验证 bootstrap 重建 + 列表重载
+        let _ = spawn {=>
+            sleep(8000 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("switch site probe: from=${state.activeSite.value} to=${switchSiteEnv}")
+                state.selectActiveSite(switchSiteEnv)
+            })
+        }
+    }
     if ((probeEnv("SELINE_READ_TEST_CONNECTION")) == "1") {
         // 验收：启动后自动跑一次连接测试（结果写在设置页 + 日志）
         let _ = spawn {=>

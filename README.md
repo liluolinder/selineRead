@@ -1023,6 +1023,25 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
   再对比改宽前后的截图（逐字节相同 → 说明宽度被父级约束，改 `.width()` 无效），
   因此没有留下无用的"响应式宽度"抽象。
 
+### 真实换站验收（新增 `SELINE_READ_SWITCH_SITE` 探针）+ 修一处文案
+
+「换站」是核心兜底能力（主站挂了换镜像），但一直没有端到端验收。新增探针：
+启动 8s 后调用 `selectActiveSite(<url>)`，等价于网络设置里点一个镜像。
+
+实测（`SELINE_READ_SWITCH_SITE=https://zh.eva101.ru`）：
+
+- 日志 `switch site probe: from=https://zh.friday101.ru to=https://zh.eva101.ru` →
+  `client rebuilt: site=https://zh.eva101.ru ...`（HTTP 客户端重建成功）；
+- `site changed: content reset` → 首页/收藏/书单/详情全部清空重拉；
+- 约 0.5s 后 `popular reloaded: 100 (个性化推荐) site=https://zh.friday101.ru`，
+  页面 `cells=100 loading=false`——**换站后书墙能正常恢复**，
+  且日志如实显示"最终服务请求的站点"（eva101 经种子站回退到 friday101，说明兜底链在工作）；
+- 换站那一帧 489ms（重建客户端 + 清空重拉，一次性成本，之后回到 17ms）。
+
+顺手修了设置页一处文案：外观卡片的 hint 原本是「跟随窗口，不需要重启」，
+但主题只有手动「深色/浅色」两档、没有"跟随系统/窗口"这回事 → 改成
+**「切换立即生效，不需要重启」**。
+
 ### 探针开关全部走 probeEnv + 回归验证「持久化真的恢复了」
 
 修完"debug 运行永不落盘"后又做了两件事：

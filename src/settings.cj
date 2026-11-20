@@ -266,7 +266,7 @@ func settingsSiteRow(state: AppState, site: String, isOfficial: Bool): Unit {
 
 /** 显示设置：深浅色 + 数据目录。 */
 func displaySettings(state: AppState): Unit {
-    settingsSection("moon", "外观", hint: "跟随窗口，不需要重启") {
+    settingsSection("moon", "外观", hint: "切换立即生效，不需要重启") {
         settingsRow("主题", detail: "深色更省眼；切换时从按钮位置向外辐射过渡") {
             SelineSegmented(["深色", "浅色"],
                 if (state.darkMode.value) { 0 } else { 1 },
