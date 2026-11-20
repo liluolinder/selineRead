@@ -723,6 +723,43 @@ func commentRow(comment: CommentCell): Unit {
 }
 
 /** 固定高度、可滚动的简介区：自己折行并处理滚轮，避免与页面 ScrollView 嵌套。 */
+/** 简介滚动条几何（相对 view 顶部）：`height == 0` 表示不需要滚动条。 */
+struct DescScrollThumb {
+    let y: Float32
+    let height: Float32
+
+    init(y: Float32, height: Float32) {
+        this.y = y
+        this.height = height
+    }
+}
+
+/** 滚动条最小高度：太短的滑块不好看也不好点。 */
+private let DESC_THUMB_MIN: Float32 = 20.0
+
+/**
+ * 算简介内部滚动条的滑块位置/高度（纯函数，便于单测）。
+ *
+ * 内容没超出就返回 0 高（不画）；超出时按比例算，并夹在 [0, viewHeight] 内。
+ */
+func descScrollThumb(viewHeight: Float32, contentHeight: Float32,
+    offset: Float32): DescScrollThumb {
+    if (viewHeight <= 0.0 || contentHeight <= viewHeight) {
+        return DescScrollThumb(0.0, 0.0)
+    }
+    let thumb = max(DESC_THUMB_MIN, viewHeight * viewHeight / contentHeight)
+    let clampedThumb = min(viewHeight, thumb)
+    let travel = viewHeight - clampedThumb
+    let maxOffset = contentHeight - viewHeight
+    let ratio = if (maxOffset <= 0.0) {
+        Float32(0.0)
+    } else {
+        // 字面量 0.0/1.0 会被推成 Float64，这里显式转 Float32（编译器会报分支类型不匹配）
+        max(Float32(0.0), min(Float32(1.0), offset / maxOffset))
+    }
+    DescScrollThumb(travel * ratio, clampedThumb)
+}
+
 class DescriptionScroll <: Widget {
     private let state: AppState
     private let viewHeight: Float32
@@ -780,6 +817,15 @@ class DescriptionScroll <: Widget {
             index += 1
         }
         ctx.renderer.popClip()
+        // 细滚动条：不画的话用户根本不知道这块能滚（实测有人以为简介被截断了）。
+        // 只占右侧 3px（文字区本来就留了 8px）。
+        let thumb = descScrollThumb(frame.h, frame.h + limit, offset)
+        if (thumb.height > 0.0) {
+            // 只画滑块不画轨道：深色主题下 surfaceSunken 比卡片底还亮，整条轨道反而像边框
+            let barX = frame.right() - 3.0
+            ctx.renderer.fill(Rect(barX, frame.y + thumb.y, 3.0, thumb.height),
+                theme.palette.textMuted)
+        }
     }
 
     public func handle(ctx: UiContext, event: UiEvent): Bool {

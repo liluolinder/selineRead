@@ -2020,3 +2020,24 @@ func downloadsJsonToleratesLegacyFields(): Unit {
     @Expect(loaded.records[0].taskId, "1-1")
     @Expect(loaded.records[0].totalBytes, 10)
 }
+
+@Test
+func descScrollThumbGeometry(): Unit {
+    // 内容没超出：不画（height = 0）
+    @Expect(descScrollThumb(100.0, 100.0, 0.0).height, 0.0)
+    @Expect(descScrollThumb(100.0, 50.0, 0.0).height, 0.0)
+    // 超出：滑块高度按比例（100*100/300 = 33.3）
+    let mid = descScrollThumb(100.0, 300.0, 100.0)
+    @Expect(mid.height > 30.0 && mid.height < 35.0, true)
+    // 顶部：y=0；底部：y + height == viewHeight（贴底）
+    @Expect(descScrollThumb(100.0, 300.0, 0.0).y, 0.0)
+    let bottom = descScrollThumb(100.0, 300.0, 200.0)
+    @Expect(bottom.y + bottom.height > 99.0, true)
+    @Expect(bottom.y + bottom.height < 101.0, true)
+    // 极端超长内容：滑块不小于最小高度
+    let huge = descScrollThumb(100.0, 100000.0, 0.0)
+    @Expect(huge.height >= 20.0, true)
+    // 偏移越界也夹回（不会把滑块画出去）
+    let over = descScrollThumb(100.0, 300.0, 9999.0)
+    @Expect(over.y + over.height <= 101.0, true)
+}
