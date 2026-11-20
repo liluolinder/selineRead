@@ -2113,6 +2113,32 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 封面纹理缓存原来"只增不减"（长会话慢性泄漏）
+
+**问题**：`coverTextures`（每张封面一张 GPU 纹理，约 0.3~0.5MB）**没有上限、没有淘汰**。
+短时间用不出来（一屏就十几张），但长时间浏览——首页/搜索/书单/账号页加起来——会一直涨，
+属于慢性显存泄漏。
+
+**修法**：
+
+- 记录每张纹理"最后一帧被画到屏幕"（`coverTextureLastUsed`，取纹理时更新）；
+- 超过 `COVER_TEXTURE_CAP = 160`（约 50~80MB）就按 LRU 淘汰：
+  先淘汰闲置超过 `COVER_TEXTURE_IDLE_FRAMES = 600`（约 10s）的；如果仍然超上限，
+  就按最久未用继续淘汰，保证**硬上限**；
+- 淘汰时 `texture.close()` 并把 URL 从 `pendingImages` 移除，下次需要可重新下载；
+- 判定抽成纯函数 `shouldEvictCoverTexture` / `coverTextureEvictionCutoff` + 单测；
+- 诊断行加了 `tex=<纹理数> dec=<待上传解码数>`，并把上限做成探针
+  `SELINE_READ_COVER_CAP`，方便把上限调小、几秒内验证淘汰。
+
+**实测（cap 调成 24，切 30 次页签逛完所有页面）**：
+
+```
+采样 1322 帧：tex 最大 = 24（正好等于上限，从未超过）
+日志：cover textures evicted: now=24 cap=24（多次）
+```
+
+不设上限时同一路径 tex 会随浏览持续增长。→ `cjpm test` **155/155**。
+
 ## 换站 / 换账号时的"状态残留"补齐
 
 这类 bug 只在真实操作序列里暴露：数据清了一半，另一半还留着上一站/上一个账号的。

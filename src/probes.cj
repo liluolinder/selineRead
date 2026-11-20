@@ -720,6 +720,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    let coverCapEnv = probeEnv("SELINE_READ_COVER_CAP")
+    if (!coverCapEnv.isEmpty()) {
+        // 验收：把封面纹理缓存上限调小，快速验证 LRU 淘汰（真实场景要翻几百本才到 160）
+        state.coverTextureCap = Int64.parse(coverCapEnv)
+        writeDebugLog("cover cap override: ${state.coverTextureCap}")
+    }
     let themeToggleEnv = probeEnv("SELINE_READ_THEME_TOGGLE_MS")
     if (!themeToggleEnv.isEmpty()) {
         // 验收：延时切主题（验径向过渡动画期间的帧耗时）

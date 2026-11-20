@@ -463,6 +463,22 @@ func imageWorkerWaitTimedOut(waitedMs: Int64, deadlineMs: Int64): Bool {
 }
 let IMAGE_FETCH_LIMIT: Int64 = 4
 
+/** 封面纹理缓存上限（张）。按 0.3~0.5MB/张算，160 张约 50~80MB。 */
+let COVER_TEXTURE_CAP: Int64 = 160
+
+/** 超过 CAP 时，淘汰"连续这么多帧没画过"的纹理（约 10 秒 @60fps）。 */
+let COVER_TEXTURE_IDLE_FRAMES: Int64 = 600
+
+/** 淘汰判定阈值：最后使用帧早于这个值的才算"闲置"。 */
+func coverTextureEvictionCutoff(nowFrame: Int64, idleFrames!: Int64 = COVER_TEXTURE_IDLE_FRAMES): Int64 {
+    nowFrame - idleFrames
+}
+
+/** 某张纹理是否该被 LRU 淘汰（纯函数，便于单测）。 */
+func shouldEvictCoverTexture(lastUsed: Int64, cutoff: Int64): Bool {
+    lastUsed < cutoff
+}
+
 /** 把 `ZlibClient` 装进不可变对象，方便后台闭包安全捕获。 */
 class ClientBox {
     let value: ZlibClient
@@ -2336,6 +2352,15 @@ public class AppState {
 
     /** URL → 已上传的纹理（UI 线程）。 */
     private let coverTextures = HashMap<String, SelineImageTexture>()
+    /**
+     * 每张封面纹理"最后一次被画到屏幕上"的帧号（LRU 淘汰依据）。
+     *
+     * 之前 `coverTextures` **没有上限也没有淘汰**：长会话里翻几百本书，
+     * 每张纹理按 RGBA 约 0.5MB 常驻显存 —— 属于慢性泄漏。
+     */
+    private let coverTextureLastUsed = HashMap<String, Int64>()
+    /** 纹理缓存上限；探针 `SELINE_READ_COVER_CAP` 可调小来验证淘汰逻辑。 */
+    public var coverTextureCap: Int64 = COVER_TEXTURE_CAP
     /** URL → 后台解好的像素，等 UI 线程上传。 */
     private let decodedImages = HashMap<String, DecodedImage>()
     /** URL → 是否已有后台任务在跑（防重复下载）。 */
@@ -3430,6 +3455,7 @@ public class AppState {
         writeDebugLog("shutdown: workers joined")
         writeDebugLog("shutdown: workers flagged")
         coverTextures.clear()
+        coverTextureLastUsed.clear()
         decodedImages.clear()
         pendingImages.clear()
         placeholderTexture = None
@@ -7731,6 +7757,7 @@ public class AppState {
             case None => ()
         }
         coverTextures.clear()
+        coverTextureLastUsed.clear()
         decodedImages.clear()
         pendingImages.clear()
         failedCovers.clear()
@@ -8425,9 +8452,24 @@ public class AppState {
         Option<String>.None
     }
 
-    /** 已建好的封面纹理。 */
+    /** 诊断用：当前缓存了多少张封面纹理（每张 ~0.5MB VRAM，看是否无上限增长）。 */
+    public func coverTextureCount(): Int64 {
+        Int64(coverTextures.size)
+    }
+
+    /** 诊断用：后台已解码、等待上传的图片数。 */
+    public func decodedImageCount(): Int64 {
+        Int64(decodedImages.size)
+    }
+
+    /** 已建好的封面纹理（顺带记下"这一帧还在用"，供 LRU 淘汰）。 */
     public func coverTexture(url: String): Option<SelineImageTexture> {
-        coverTextures.get(url)
+        match (coverTextures.get(url)) {
+            case Some(texture) =>
+                coverTextureLastUsed[url] = frameCounter
+                Some(texture)
+            case None => None
+        }
     }
 
     /*
@@ -8474,6 +8516,62 @@ public class AppState {
             case None => ()
         }
         coverTextures[url] = texture
+        coverTextureLastUsed[url] = frameCounter
+        pendingImages.remove(url)
+        evictCoverTexturesIfNeeded()
+    }
+
+    /**
+     * 封面纹理超过上限时按 LRU 淘汰（只淘汰"闲置了一会儿"的，避免刚画过的被踢掉导致闪烁）。
+     *
+     * 到上限时若没有闲置项（全都刚用过），就按最久未用淘汰，保证内存**有硬上限**。
+     */
+    private func evictCoverTexturesIfNeeded(): Unit {
+        if (Int64(coverTextures.size) <= coverTextureCap) {
+            return
+        }
+        let cutoff = coverTextureEvictionCutoff(frameCounter)
+        // 先删明显闲置的
+        let victims = ArrayList<String>()
+        for ((url, used) in coverTextureLastUsed) {
+            if (shouldEvictCoverTexture(used, cutoff)) {
+                victims.add(url)
+            }
+        }
+        for (url in victims) {
+            dropCoverTexture(url)
+        }
+        // 还是超上限：按最久未用继续删，直到回到上限
+        while (Int64(coverTextures.size) > coverTextureCap) {
+            var oldestUrl = ""
+            var oldestFrame = Int64.Max
+            for ((url, used) in coverTextureLastUsed) {
+                if (used < oldestFrame) {
+                    oldestFrame = used
+                    oldestUrl = url
+                }
+            }
+            if (oldestUrl.isEmpty()) {
+                return
+            }
+            dropCoverTexture(oldestUrl)
+        }
+        writeDebugLog("cover textures evicted: now=${coverTextures.size} cap=${coverTextureCap}")
+    }
+
+    /** 关闭并移除一张封面纹理（纹理归 chui managed resources，close 幂等）。 */
+    private func dropCoverTexture(url: String): Unit {
+        match (coverTextures.remove(url)) {
+            case Some(texture) =>
+                try {
+                    texture.close()
+                } catch (_: Exception) {
+                    ()
+                }
+            case None => ()
+        }
+        coverTextureLastUsed.remove(url)
+        // 允许下次需要时重新下载/解码
         pendingImages.remove(url)
     }
 

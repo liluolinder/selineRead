@@ -2816,3 +2816,19 @@ func siteAndAccountSwitchesClearScopedState(): Unit {
     @Expect(accState.isFavoriteSelected(7), false)
     @Expect(accState.loggedIn.value, false)
 }
+
+@Test
+func coverTextureEvictionPolicy(): Unit {
+    // 闲置判定：最后使用帧早于 cutoff 才淘汰
+    @Expect(shouldEvictCoverTexture(0, 100), true)
+    @Expect(shouldEvictCoverTexture(99, 100), true)
+    @Expect(shouldEvictCoverTexture(100, 100), false)
+    @Expect(shouldEvictCoverTexture(101, 100), false)
+    // cutoff = now - idleFrames
+    @Expect(coverTextureEvictionCutoff(1000), 400)
+    @Expect(coverTextureEvictionCutoff(1000, idleFrames: 100), 900)
+    @Expect(coverTextureEvictionCutoff(50, idleFrames: 600), -550)
+    // 默认上限是个合理的正数（160 张 ≈ 50~80MB）
+    @Expect(COVER_TEXTURE_CAP > 0, true)
+    @Expect(COVER_TEXTURE_IDLE_FRAMES > 0, true)
+}
