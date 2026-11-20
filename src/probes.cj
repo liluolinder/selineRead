@@ -673,6 +673,31 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.settingsScroll.value = target })
         }
     }
+    let cycleDetailEnv = getVariable("SELINE_READ_CYCLE_DETAIL") ?? ""
+    if (!cycleDetailEnv.isEmpty()) {
+        // 泄漏验收：反复「打开详情 → 等一会儿 → 关闭」，外部采样内存看是否单调增长
+        let cycles = Int64.parse(cycleDetailEnv)
+        let cycleMs = Int64.parse(getVariable("SELINE_READ_CYCLE_MS") ?? "900")
+        let _ = spawn {=>
+            sleep(6000 * Duration.millisecond)
+            var i: Int64 = 0
+            while (i < cycles) {
+                // 注意：闭包里不能捕获上面的可变循环变量 i（仓颉会报
+                // "lambda capturing mutable variables needs to be called directly"）
+                let openOne = {=>
+                    if (!state.popular.value.isEmpty()) {
+                        state.openPopularForTest(0)
+                    }
+                }
+                app.postToUi(openOne)
+                sleep(cycleMs * Duration.millisecond)
+                app.postToUi({=> state.closeDetail() })
+                sleep(300 * Duration.millisecond)
+                i += 1
+            }
+            app.postToUi({=> writeDebugLog("cycle detail: done ${cycles} cycles") })
+        }
+    }
     if ((getVariable("SELINE_READ_SCAN_DIR_SHOT") ?? "") == "1") {
         // 截图用：造一个临时下载目录（2 个电子书 + 1 张图），扫描登记后停在下载页
         let scanDir = Path(getVariable("TEMP") ?? ".").join("seline-scan-probe")
