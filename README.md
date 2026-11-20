@@ -319,6 +319,26 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 其余分段也补上 15s 超时看门狗（详情/评论/相关/书单详情/网站下载记录）
+
+搜索补完看门狗后顺手审计了所有"加载中"状态：`detailLoading` / `commentsLoading` /
+`detailRelatedLoading` / `booklistLoading` / `serverDownloadsLoading` 都是**挂住就永远转骨架**，
+失败才会出错误卡（站点偶发挂住时错误根本不会来）。
+
+- 统一 `startSectionWatchdog(kind, generation)` + `handleSectionTimeout()`：
+  15s 未回就停转圈、写一条带「重试」的错误（复用已有错误卡片）；
+- 五处请求入口（详情/评论/相关/书单详情/网站下载记录）各挂一个；
+- **代次检查**：期间换书/换书单/换页就什么都不做，不会误伤新请求；
+- **晚到结果**：各自成功路径里清掉对应错误（`commentsError` / `booklistError` /
+  `detailRelatedError` / `serverDownloadsError` / `detailError`），
+  不会出现"一边有内容一边挂红色超时提示"。
+
+验证：
+- 单测 `sectionTimeoutWatchdog`（评论/相关/书单/下载记录超时生效、代次不符不动、
+  没打开详情页时不误伤、未知 kind 不崩）→ `cjpm test` **133/133**；
+- 冒烟巡检 **21/21 步**、0 异常，正常加载期间日志里 `timeout` 行数为 **0**（没有误报）；
+- 真实打开详情（`KINDLE_BUTTON` 探针）正常渲染，无异常。
+
 ## 搜索加 15s 超时看门狗（站点偶发"请求挂住"时页面会一直转圈）
 
 真实数据跑搜索时抓到一次：日志里 `submitSearch: '三体'` 之后 `page=search … loading=true`

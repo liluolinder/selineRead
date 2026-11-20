@@ -1155,6 +1155,7 @@ public class AppState {
         serverDownloadsGeneration += 1
         let generation = serverDownloadsGeneration
         serverDownloadsLoading.value = true
+        startSectionWatchdog("serverDownloads", generation)
         if (reset) {
             serverDownloadsError.value = ""
         }
@@ -1177,6 +1178,7 @@ public class AppState {
                     serverDownloadsNextPage.value = if (hasMore) { target + 1 } else { 0 }
                     serverDownloadsLoaded = true
                     serverDownloadsLoading.value = false
+                    serverDownloadsError.value = ""
                     // 该接口不带封面时画的是占位图：记一下空封面数量，排查"为什么全是默认图"
                     var emptyCovers: Int64 = 0
                     for (cell in cells) {
@@ -3280,6 +3282,59 @@ public class AppState {
 
 
     /** 回车提交搜索。 */
+    /** 详情各分段请求的超时秒数（评论/相关/书单详情/网站下载记录）。 */
+    private let SECTION_TIMEOUT_MS: Int64 = 15000
+
+    /** 起一个分段超时看门狗（到点调 handleSectionTimeout，代次检查在回调里）。 */
+    private func startSectionWatchdog(kind: String, generation: Int64): Unit {
+        let _ = spawn {=>
+            sleep(SECTION_TIMEOUT_MS * Duration.millisecond)
+            postToUi({=> handleSectionTimeout(kind, generation) })
+        }
+    }
+
+    /**
+     * 分段请求超时回调（公开便于单测）。
+     *
+     * 站点偶发挂住时，评论/相关/书单详情/网站下载记录都会永远转骨架——
+     * 超时后停转圈并给一条带「重试」的错误，晚到的结果会把这个错误清掉。
+     */
+    public func handleSectionTimeout(kind: String, generation: Int64): Unit {
+        match (kind) {
+            case "detail" =>
+                if (detailOpen.value && generation == detailGeneration && detailLoading.value) {
+                    detailLoading.value = false
+                    detailError.value = "详情加载超时（15 秒无响应），点「重试」"
+                    writeDebugLog("detail load timeout")
+                }
+            case "comments" =>
+                if (generation == detailGeneration && commentsLoading.value) {
+                    commentsLoading.value = false
+                    commentsError.value = "加载评论超时（15 秒无响应）"
+                    writeDebugLog("comments load timeout")
+                }
+            case "related" =>
+                if (generation == detailGeneration && detailRelatedLoading.value) {
+                    detailRelatedLoading.value = false
+                    detailRelatedError.value = "相关书籍加载超时（15 秒无响应）"
+                    writeDebugLog("related load timeout")
+                }
+            case "booklist" =>
+                if (generation == booklistGeneration && booklistLoading.value) {
+                    booklistLoading.value = false
+                    booklistError.value = "加载书单内容超时（15 秒无响应）"
+                    writeDebugLog("booklist detail timeout")
+                }
+            case "serverDownloads" =>
+                if (generation == serverDownloadsGeneration && serverDownloadsLoading.value) {
+                    serverDownloadsLoading.value = false
+                    serverDownloadsError.value = "加载网站下载记录超时（15 秒无响应）"
+                    writeDebugLog("server downloads timeout")
+                }
+            case _ => ()
+        }
+    }
+
     /** 搜索超时秒数：站点偶发"请求挂住"，没有看门狗就一直转圈。 */
     private let SEARCH_TIMEOUT_MS: Int64 = 15000
 
@@ -3977,6 +4032,8 @@ public class AppState {
         }
         // 详情页首帧来自列表项，网络数据随后补上（不阻塞 UI）
         let generation = detailGeneration
+        // 详情请求挂住时别一直转骨架：15s 看门狗
+        startSectionWatchdog("detail", generation)
         let id = cell.id
         let hash = cell.hash
         match (cell.info) {
@@ -4012,6 +4069,7 @@ public class AppState {
         }
         match (payload.info) {
             case Some(info) =>
+                detailError.value = ""
                 applyBookInfo(info)
             case None =>
                 detailError.value = "加载详情失败：${payload.error}"
@@ -4292,6 +4350,7 @@ public class AppState {
         writeDebugLog("loadRelated: id=${id} gen=${generation}")
         detailRelatedLoading.value = true
         detailRelatedError.value = ""
+        startSectionWatchdog("related", generation)
         let _ = spawn {=>
             try {
                 let briefs = BookApi.similar(clientBox.value, id, hash)
@@ -4305,6 +4364,7 @@ public class AppState {
                     writeDebugLog("related loaded: count=${cells.size}")
                     detailRelatedLoaded = true
                     detailRelatedLoading.value = false
+                    detailRelatedError.value = ""
                 })
             } catch (failure: ZlibError) {
                 postToUi({=>
@@ -4710,6 +4770,7 @@ public class AppState {
         let site = currentSite()
         let generation = booklistGeneration
         booklistLoading.value = true
+        startSectionWatchdog("booklist", generation)
         let _ = spawn {=>
             let payload = BooklistBooksPayload.load(clientBox.value, readlistId, page, site)
             postToUi({=> applyBooklistBooks(payload, page, generation) })
@@ -4728,6 +4789,7 @@ public class AppState {
             writeDebugLog("booklist detail failed: page=${page} ${payload.error}")
             return
         }
+        booklistError.value = ""
         if (page <= 1) {
             booklistBooks.value = payload.cells
         } else {
@@ -5908,6 +5970,7 @@ public class AppState {
         let generation = detailGeneration
         commentsLoading.value = true
         commentsError.value = ""
+        startSectionWatchdog("comments", generation)
         let _ = spawn {=>
             let payload = CommentsPayload.load(clientBox.value, bookId, offset)
             postToUi({=> applyComments(payload, reset, generation) })
@@ -5948,6 +6011,8 @@ public class AppState {
             commentsError.value = "加载评论失败：${payload.error}"
             return
         }
+        // 看门狗可能已经报过"超时"：结果晚到时把那条错误清掉
+        commentsError.value = ""
         if (reset) {
             comments.value = payload.cells
             commentsVisible.value = 20

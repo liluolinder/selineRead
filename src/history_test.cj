@@ -2261,3 +2261,45 @@ func searchTimeoutWatchdog(): Unit {
     @Expect(more.searchLoadingMore.value, false)
     @Expect(more.searchHasMore.value, false)
 }
+
+@Test
+func sectionTimeoutWatchdog(): Unit {
+    // 评论：还在转圈 + 代次一致 -> 停转圈 + 给错误
+    let state = AppState(persist: false)
+    state.commentsLoading.value = true
+    state.handleSectionTimeout("comments", 0)
+    @Expect(state.commentsLoading.value, false)
+    @Expect(state.commentsError.value.contains("超时"), true)
+    // 代次不一致（换了书）：不碰新书的状态
+    let stale = AppState(persist: false)
+    stale.commentsLoading.value = true
+    stale.handleSectionTimeout("comments", 99)
+    @Expect(stale.commentsLoading.value, true)
+    @Expect(stale.commentsError.value, "")
+    // 相关书籍
+    let related = AppState(persist: false)
+    related.detailRelatedLoading.value = true
+    related.handleSectionTimeout("related", 0)
+    @Expect(related.detailRelatedLoading.value, false)
+    @Expect(related.detailRelatedError.value.contains("超时"), true)
+    // 书单详情
+    let booklist = AppState(persist: false)
+    booklist.booklistOpen.value = true
+    booklist.booklistLoading.value = true
+    booklist.handleSectionTimeout("booklist", 0)
+    @Expect(booklist.booklistLoading.value, false)
+    @Expect(booklist.booklistError.value.contains("超时"), true)
+    // 网站下载记录
+    let downloads = AppState(persist: false)
+    downloads.serverDownloadsLoading.value = true
+    downloads.handleSectionTimeout("serverDownloads", 0)
+    @Expect(downloads.serverDownloadsLoading.value, false)
+    @Expect(downloads.serverDownloadsError.value.contains("超时"), true)
+    // 详情：没打开详情页时不动（避免误伤别的页面）
+    let closed = AppState(persist: false)
+    closed.detailLoading.value = true
+    closed.handleSectionTimeout("detail", 0)
+    @Expect(closed.detailLoading.value, true)
+    // 未知 kind：空操作不崩
+    closed.handleSectionTimeout("unknown", 0)
+}
