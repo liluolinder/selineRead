@@ -2832,3 +2832,15 @@ func coverTextureEvictionPolicy(): Unit {
     @Expect(COVER_TEXTURE_CAP > 0, true)
     @Expect(COVER_TEXTURE_IDLE_FRAMES > 0, true)
 }
+
+@Test
+func decodedImageAndQueueCaps(): Unit {
+    // 上限判定：等于上限不算超（避免刚好 32 张就白丢一张）
+    @Expect(decodedImagesOverCap(0), false)
+    @Expect(decodedImagesOverCap(DECODED_IMAGE_CAP), false)
+    @Expect(decodedImagesOverCap(DECODED_IMAGE_CAP + 1), true)
+    @Expect(decodedImagesOverCap(5, cap: 4), true)
+    // 常量本身要合理（正数、队列比并发大）
+    @Expect(DECODED_IMAGE_CAP > 0, true)
+    @Expect(IMAGE_QUEUE_CAP > IMAGE_FETCH_LIMIT, true)
+}

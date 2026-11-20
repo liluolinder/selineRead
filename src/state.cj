@@ -466,12 +466,23 @@ let IMAGE_FETCH_LIMIT: Int64 = 4
 /** 封面纹理缓存上限（张）。按 0.3~0.5MB/张算，160 张约 50~80MB。 */
 let COVER_TEXTURE_CAP: Int64 = 160
 
+/** 后台解码好、还没被画到屏幕的图片上限（张，每张几百 KB）。 */
+let DECODED_IMAGE_CAP: Int64 = 32
+
+/** 图片任务队列上限：超出就丢掉最旧的（并清掉它的 pending 标记，之后可见时能重新请求）。 */
+let IMAGE_QUEUE_CAP: Int64 = 64
+
 /** 超过 CAP 时，淘汰"连续这么多帧没画过"的纹理（约 10 秒 @60fps）。 */
 let COVER_TEXTURE_IDLE_FRAMES: Int64 = 600
 
 /** 淘汰判定阈值：最后使用帧早于这个值的才算"闲置"。 */
 func coverTextureEvictionCutoff(nowFrame: Int64, idleFrames!: Int64 = COVER_TEXTURE_IDLE_FRAMES): Int64 {
     nowFrame - idleFrames
+}
+
+/** 解码结果缓存是否超过上限（纯函数，便于单测）。 */
+func decodedImagesOverCap(count: Int64, cap!: Int64 = DECODED_IMAGE_CAP): Bool {
+    count > cap
 }
 
 /** 某张纹理是否该被 LRU 淘汰（纯函数，便于单测）。 */
@@ -2363,6 +2374,13 @@ public class AppState {
     public var coverTextureCap: Int64 = COVER_TEXTURE_CAP
     /** URL → 后台解好的像素，等 UI 线程上传。 */
     private let decodedImages = HashMap<String, DecodedImage>()
+    /**
+     * `decodedImages` 的插入顺序（FIFO 淘汰用）。
+     *
+     * 这些像素只等"被画到屏幕上"就取出即删；但如果用户快速滚走/切页，
+     * 解码结果就永远没人取 —— 每张几百 KB，长会话会积成可观的内存。
+     */
+    private let decodedImageOrder = ArrayList<String>()
     /** URL → 是否已有后台任务在跑（防重复下载）。 */
     private let pendingImages = HashMap<String, Bool>()
     /** 下载/解码失败的 URL：不再重试，避免每帧重复请求（只在重试次数用尽后才写入）。 */
@@ -3457,6 +3475,7 @@ public class AppState {
         coverTextures.clear()
         coverTextureLastUsed.clear()
         decodedImages.clear()
+        decodedImageOrder.clear()
         pendingImages.clear()
         placeholderTexture = None
         // 不在这里 close 网络客户端：有在途图片请求时 LinderHttp 的
@@ -7759,6 +7778,7 @@ public class AppState {
         coverTextures.clear()
         coverTextureLastUsed.clear()
         decodedImages.clear()
+        decodedImageOrder.clear()
         pendingImages.clear()
         failedCovers.clear()
         coverFailureCounts.clear()
@@ -8507,6 +8527,24 @@ public class AppState {
         }
     }
 
+    /** 记住一张解码结果，并按上限淘汰最旧的（没人来取的老结果先丢，需要时重新解码）。 */
+    private func rememberDecodedImage(url: String, image: DecodedImage): Unit {
+        if (decodedImages.contains(url)) {
+            decodedImages[url] = image
+            return
+        }
+        decodedImages[url] = image
+        decodedImageOrder.add(url)
+        while (decodedImagesOverCap(Int64(decodedImages.size), cap: DECODED_IMAGE_CAP)) {
+            if (decodedImageOrder.isEmpty()) {
+                return
+            }
+            let oldest = decodedImageOrder.remove(at: 0)
+            // 顺序表里可能有"已经被 take 走"的陈旧条目，跳过即可
+            let _ = decodedImages.remove(oldest)
+        }
+    }
+
     /** 记住新纹理（同时清掉下载标记）。 */
     public func rememberCoverTexture(url: String, texture: SelineImageTexture): Unit {
         // 纹理的生命周期归 chui 的 managed resources：它在 window.close() **之前**
@@ -8606,6 +8644,19 @@ public class AppState {
     private func enqueueImageJob(job: ImageJob): Unit {
         startImageWorkers()
         synchronized(imageQueueLock) {
+            while (Int64(imageQueue.size) >= IMAGE_QUEUE_CAP) {
+                let dropped = imageQueue[0]
+                imageQueue.remove(at: 0)
+                // 丢掉的任务要"解除占位"，否则它的 url 永远标记为 pending、再也不会重试
+                pendingImages.remove(dropped.url)
+                match (dropped.kind) {
+                    case ImageJobKind.FetchAndDecode =>
+                        if (activeFetches > 0) {
+                            activeFetches -= 1
+                        }
+                    case _ => ()
+                }
+            }
             imageQueue.add(job)
         }
     }
@@ -8693,7 +8744,7 @@ public class AppState {
         }
         match (result) {
             case Some(image) =>
-                decodedImages[job.url] = image
+                rememberDecodedImage(job.url, image)
             case None =>
                 noteCoverFailure(job.url)
         }
@@ -8703,7 +8754,7 @@ public class AppState {
     private func finishImageDecode(job: ImageJob, decoded: ?DecodedImage): Unit {
         match (decoded) {
             case Some(image) =>
-                decodedImages[job.url] = image
+                rememberDecodedImage(job.url, image)
                 pendingImages.remove(job.url)
             case None =>
                 pendingImages.remove(job.url)
