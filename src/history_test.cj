@@ -2689,3 +2689,18 @@ func downloadLogPathIsStable(): Unit {
     // 纯函数：连调两次必须一致（不要带时间戳/随机数）
     @Expect(downloadLogPath(), path)
 }
+
+@Test
+func favoritesEmptyStateNeedsClientReady(): Unit {
+    // 正常空态：客户端就绪 + 加载完 + 没错误 → 显示「还没有收藏」
+    @Expect(favoritesShowsEmptyState(false, 0, false, true, false), true)
+    // 断网/启动期（客户端未就绪）：只显示骨架，不能同时冒出「还没有收藏」
+    @Expect(favoritesShowsEmptyState(false, 0, false, false, false), false)
+    // 有错误：走错误卡片
+    @Expect(favoritesShowsEmptyState(false, 0, true, true, false), false)
+    // 加载中 / 强制骨架：骨架态
+    @Expect(favoritesShowsEmptyState(true, 0, false, true, false), false)
+    @Expect(favoritesShowsEmptyState(false, 0, false, true, true), false)
+    // 有收藏：正常网格
+    @Expect(favoritesShowsEmptyState(false, 3, false, true, false), false)
+}

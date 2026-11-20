@@ -1862,6 +1862,19 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+### 收藏页断网时同时显示「骨架」和「还没有收藏」（假信息）
+
+离线截图发现的渲染矛盾：收藏页在**客户端未就绪**时画 12 张骨架，
+但下面又同时冒出「还没有收藏」——用户会以为"收藏被清空了"。
+
+原因：骨架分支是 `!isClientReady()`，而空态是**另一条独立的 `if`**，
+两个条件同时成立就都画了（首页/书单页是 if/else 链所以没这个问题）。
+
+修复：抽出纯函数 `favoritesShowsEmptyState(loading, itemCount, hasError, clientReady,
+forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/148** 覆盖
+断网空态 / 错误态 / 加载中 / 强制骨架 / 有收藏 5 种组合。
+复测离线截图：只剩骨架，不再出现「还没有收藏」。
+
 ### 设置 → 下载说明：补上「打开下载日志 / 复制路径」
 
 设置页一直写着"失败原因会写进 `~/.seline-app/SelineRead/download-log.log`"，

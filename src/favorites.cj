@@ -11,6 +11,18 @@ package seline_read
 import chui.*
 import seline_ui.*
 
+/**
+ * 「还没有收藏」空态是否该显示（纯函数，便于单测）。
+ *
+ * 踩过的坑：骨架分支是 `!isClientReady()`，而空态是**另一条独立的 if**，
+ * 两个条件同时成立时页面会同时画出 12 张骨架 + 「还没有收藏」——
+ * 断网/启动期用户会以为"收藏被清空了"。所以空态必须要求客户端就绪。
+ */
+func favoritesShowsEmptyState(loading: Bool, itemCount: Int64, hasError: Bool,
+    clientReady: Bool, forceSkeleton: Bool): Bool {
+    !loading && itemCount == 0 && !hasError && clientReady && !forceSkeleton
+}
+
 func favoritesPage(state: AppState): Unit {
     state.ensureFavoritesLoaded()
     // 未登录/失败/空态都放在同一个滚动容器里（与书单页一致），任何状态下都能滚动。
@@ -62,8 +74,9 @@ func favoritesPage(state: AppState): Unit {
                             }
                         })
                     }
-                    if (!state.favoritesLoading.value && state.favorites.value.isEmpty() &&
-                        state.favoritesError.value.isEmpty()) {
+                    if (favoritesShowsEmptyState(state.favoritesLoading.value,
+                        Int64(state.favorites.value.size), !state.favoritesError.value.isEmpty(),
+                        state.isClientReady(), state.forceSkeleton.value)) {
                         emptyBlock("star", "还没有收藏", "在 Z-Library 网页端收藏书籍后会显示在这里")
                     } else if (!state.favoritesLoading.value && !state.favorites.value.isEmpty() &&
                         state.visibleFavorites().isEmpty()) {
