@@ -298,11 +298,16 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
         let searchScrollEnv = getVariable("SELINE_READ_SEARCH_SCROLL") ?? ""
         if (!scrollAfterEnv.isEmpty() && !searchScrollEnv.isEmpty()) {
+            // 支持 "9000,15000" 连续滚多次：搜索结果分页要滚到底才触发，
+            // 一次滚动只能触发一页（内容变高后要再滚一次才知道有没有下一页）
             let delayMs = Int64.parse(scrollAfterEnv)
-            let value = Float32.parse(searchScrollEnv)
+            let steps = parseScrollSteps(searchScrollEnv)
             let _ = spawn {=>
                 sleep(delayMs * Duration.millisecond)
-                state.postScrollForTest(state.searchScroll, value)
+                for (step in steps) {
+                    state.postScrollForTest(state.searchScroll, step)
+                    sleep(1200 * Duration.millisecond)
+                }
             }
         }
         let homeScrollEnv = getVariable("SELINE_READ_HOME_SCROLL") ?? ""
@@ -637,6 +642,18 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.settingsScroll.value = target })
             sleep(900 * Duration.millisecond)
             app.postToUi({=> state.settingsScroll.value = target })
+        }
+    }
+    if ((getVariable("SELINE_READ_SEARCH_TIMEOUT_SHOT") ?? "") == "1") {
+        // 截图用：模拟"搜索 15s 没回来"（看门狗触发后的页面：骨架停 + 红色超时提示）
+        let _ = spawn {=>
+            sleep(6000 * Duration.millisecond)
+            app.postToUi({=>
+                state.searchText.value = "三体"
+                state.lastKeyword.value = "三体"
+                state.forceSearchTimeoutForShot()
+                writeDebugLog("search timeout shot: error='${state.error.value}'")
+            })
         }
     }
     if ((getVariable("SELINE_READ_COPY_DIAG") ?? "") == "1") {

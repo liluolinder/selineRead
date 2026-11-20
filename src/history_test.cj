@@ -2222,3 +2222,42 @@ func clipboardRetryBackoffAndFallback(): Unit {
     @Expect(read, "diagnostics fallback test")
     remove(Path(path))
 }
+
+@Test
+func parseScrollStepsSplitsValues(): Unit {
+    let steps = parseScrollSteps("9000,15000, 3000")
+    @Expect(steps.size, 3)
+    @Expect(steps[0], 9000.0)
+    @Expect(steps[1], 15000.0)
+    @Expect(steps[2], 3000.0)
+    // 空串 / 垃圾值被忽略
+    @Expect(parseScrollSteps("").size, 0)
+    @Expect(parseScrollSteps("abc,").size, 0)
+}
+
+@Test
+func searchTimeoutWatchdog(): Unit {
+    let state = AppState(persist: false)
+    // 首屏：还在 loading 且代次一致 -> 停转圈 + 给可见错误
+    state.searchHasMore.value = true
+    state.forceSearchTimeoutForShot()
+    @Expect(state.loading.value, false)
+    @Expect(state.searchHasMore.value, false)
+    @Expect(state.error.value.contains("搜索超时"), true)
+    // 代次不一致（期间换了关键词）：不碰新搜索的状态
+    let fresh = AppState(persist: false)
+    fresh.loading.value = true
+    fresh.handleSearchTimeout(99)
+    @Expect(fresh.loading.value, true)
+    @Expect(fresh.error.value, "")
+    // 超时后又晚到结果：成功路径要清掉那条"搜索超时"，不能一边显示结果一边报错
+    state.clearSearchError()
+    @Expect(state.error.value, "")
+    // 加载更多超时：关掉"还有更多"，避免滚到底反复请求
+    let more = AppState(persist: false)
+    more.searchLoadingMore.value = true
+    more.searchHasMore.value = true
+    more.handleSearchMoreTimeout(0)
+    @Expect(more.searchLoadingMore.value, false)
+    @Expect(more.searchHasMore.value, false)
+}

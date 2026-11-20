@@ -1024,6 +1024,22 @@ private func logSmokeStep(progress: SmokeTourProgress, title: String): Unit {
     writeDebugLog("smoke: step ${progress.step} ${title}")
 }
 
+/** 把 `"9000,15000"` 这种滚动脚本解析成步骤列表（探针一次只能设一个滚动值时用它连续滚）。 */
+func parseScrollSteps(text: String): ArrayList<Float32> {
+    let steps = ArrayList<Float32>()
+    for (part in text.split(",")) {
+        let trimmed = part.trimAscii()
+        if (trimmed.isEmpty()) {
+            continue
+        }
+        match (Float32.tryParse(trimmed)) {
+            case Some(value) => steps.add(value)
+            case None => ()
+        }
+    }
+    steps
+}
+
 /** 剪贴板写入重试次数（Windows 上剪贴板常被别的程序短暂占用，实测会失败）。 */
 let CLIPBOARD_RETRY_ATTEMPTS: Int64 = 5
 
@@ -3264,6 +3280,61 @@ public class AppState {
 
 
     /** 回车提交搜索。 */
+    /** 搜索超时秒数：站点偶发"请求挂住"，没有看门狗就一直转圈。 */
+    private let SEARCH_TIMEOUT_MS: Int64 = 15000
+
+    /**
+     * 搜索首屏超时回调（抽成公开方法便于单测）。
+     *
+     * 只有"还是同一个搜索代次、而且确实还在 loading"才生效：期间换了关键词（代次变了）
+     * 或结果已经回来（loading=false）就什么都不做。
+     */
+    public func handleSearchTimeout(generation: Int64): Unit {
+        if (!shouldFireListTimeout(generation, searchGeneration, loading.value)) {
+            return
+        }
+        loading.value = false
+        searchHasMore.value = false
+        error.value = "搜索超时（15 秒无响应），按 Enter 重试"
+        writeDebugLog("search timeout: generation=${generation}")
+    }
+
+    /** 验收用：按当前搜索代次触发一次超时（截图验证错误横幅）。 */
+    public func forceSearchTimeoutForShot(): Unit {
+        loading.value = true
+        handleSearchTimeout(searchGeneration)
+    }
+
+    /** 首屏结果到达时清掉看门狗/上次失败留下的错误（抽成方法便于单测）。 */
+    public func clearSearchError(): Unit {
+        error.value = ""
+    }
+
+    /** 「加载更多」超时回调：关掉转圈和"还有更多"，避免滚到底反复请求。 */
+    public func handleSearchMoreTimeout(generation: Int64): Unit {
+        if (generation != searchGeneration || !searchLoadingMore.value) {
+            return
+        }
+        searchLoadingMore.value = false
+        searchHasMore.value = false
+        showToastNow("加载更多超时，稍后再试", kind: ToastKind.Error)
+        writeDebugLog("search more timeout: generation=${generation}")
+    }
+
+    /** 起一个超时看门狗（到点调对应回调；代次检查在回调里做）。 */
+    private func startSearchWatchdog(generation: Int64, more: Bool): Unit {
+        let _ = spawn {=>
+            sleep(SEARCH_TIMEOUT_MS * Duration.millisecond)
+            postToUi({=>
+                if (more) {
+                    handleSearchMoreTimeout(generation)
+                } else {
+                    handleSearchTimeout(generation)
+                }
+            })
+        }
+    }
+
     public func submitSearch(): Unit {
         let keyword = searchText.value.trimAscii()
         // 把筛选一起打日志：验证"配置里的筛选真的传给了接口"只能靠这一行
@@ -3315,6 +3386,8 @@ public class AppState {
         searchLoadingMore.value = false
         loading.value = true
         error.value = ""
+        // 站点偶发挂住：15s 还没回来就停转圈并给提示（否则页面永远转）
+        startSearchWatchdog(generation, false)
         let _ = spawn {=>
             try {
                 let page = SearchApi.search(clientBox.value, keyword, limit: 20,
@@ -3338,6 +3411,9 @@ public class AppState {
                     lastKeyword.value = keyword
                     status.value = "搜索「${keyword}」：共 ${formatCount(page.pagination.totalItems)} 条"
                     loading.value = false
+                    // 结果晚到（看门狗已经报过"超时"）时要把那条错误清掉，
+                    // 否则页面一边显示结果一边挂着红色超时提示
+                    clearSearchError()
                 })
             } catch (failure: ZlibError) {
                 postToUi({=>
@@ -3373,6 +3449,7 @@ public class AppState {
         let generation = searchGeneration
         let nextPage = searchPage + 1
         searchLoadingMore.value = true
+        startSearchWatchdog(generation, true)
         let _ = spawn {=>
             try {
                 // 分页必须沿用首页那组筛选，否则第二页会变成"默认条件"的结果
@@ -3401,6 +3478,8 @@ public class AppState {
                         results.value.add(cell)
                     }
                     status.value = "搜索「${keyword}」：已加载 ${results.value.size} 本"
+                    writeDebugLog("search page ${nextPage}: +${cells.size} 累计 ${results.value.size}" +
+                        " total=${searchTotal.value} more=${searchHasMore.value}")
                 })
             } catch (failure: ZlibError) {
                 postToUi({=>

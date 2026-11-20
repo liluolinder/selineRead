@@ -319,6 +319,28 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 搜索加 15s 超时看门狗（站点偶发"请求挂住"时页面会一直转圈）
+
+真实数据跑搜索时抓到一次：日志里 `submitSearch: '三体'` 之后 `page=search … loading=true`
+**连续 1400 帧（约 23 秒）不掉**，页面一直转圈、没有任何错误提示——收藏和书单早就有 15s
+看门狗，**搜索一直漏着**。
+
+- 首屏：`submitSearch()` 里起 `startSearchWatchdog()`，15s 还没回来就
+  `loading=false` + `error="搜索超时（15 秒无响应），按 Enter 重试"`，
+  页面走现有错误卡片（带「重试」）；
+- 加载更多：同样 15s 超时，关掉"还有更多"并提示，避免滚到底反复请求；
+- 代次检查（`shouldFireListTimeout`）：期间换了关键词 / 结果已回来就什么都不做；
+- **晚到结果**：看门狗报超时后结果才回来时，成功路径会 `clearSearchError()` 清掉那条错误，
+  不会出现"一边有结果一边挂红色超时提示"。
+
+验证：单测 `searchTimeoutWatchdog`（超时生效 / 代次不符不动 / 加载更多超时 / 晚到结果清错误）
+→ `cjpm test` **132/132**；`SELINE_READ_SEARCH_TIMEOUT_SHOT=1` 截图确认页面是
+「搜索失败 / 搜索超时（15 秒无响应），按 Enter 重试 / 重试按钮」；
+真实搜索正常返回时不误报（`共 500 条 · 已加载 20 本` 正常显示）。
+
+顺带把 `SELINE_READ_SEARCH_SCROLL` 改成支持逗号分隔多步（`"9000,9000,9000"`），
+每步间隔 1.2s——搜索结果分页要滚到底才触发，一次滚动只能触发一页。
+
 ## 剪贴板失败不再白复制：递增退避重试 + 诊断信息落文件
 
 实测发现 Windows 上剪贴板经常被别的程序短暂占住，`SDL_SetClipboardText` 直接报
