@@ -319,6 +319,33 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 真实下载端到端验收（用户同意后真实下了 1 本书）
+
+下载是核心功能，但一直只用假数据验证。用户同意消耗 1 次额度后，真实跑通了整条链路：
+
+- 探针 `SELINE_READ_AUTO_DOWNLOAD=1`：等首屏就绪 → 打开热门第 1 本详情 →
+  每 3 秒检查一次详情/格式是否就绪 → 触发下载（只在还没有下载任务时触发，避免重复）；
+- 日志确认：`openBook: 6070294` → `detail: fetch required` → `download start: 6070294-1` →
+  **`download complete`** + toast「下载完成」；
+- 落盘：`C:\Users\liluo\Downloads\SelineRead\蛤蟆先生…(z-library.sk, 1lib.sk, z-lib.sk)…epub`
+  **211,708 字节**，文件头 `PK`（合法 EPUB/zip）；
+- `downloads.json`：1 条记录，`status=已完成`，`totalBytes = downloadedBytes = 211708`，路径正确；
+- 下载页截图：封面缩略图 + 标题 + 「已完成」+ 进度 206 KB/206 KB + 打开/文件夹/删除；
+- 服务端确认：下一次启动 `profile ok: 今日 1/10` —— **服务器也认为今天用掉了 1 次额度**，
+  说明"取链接→下载"确实是真实计费路径，不是本地假成功；
+- 网站下载记录 `total=103` 没有 +1：`/user/book/downloaded` 似乎是"加入过下载列表的书"，
+  eapi 下载不一定立刻进该列表（服务端语义，不是客户端能控制的），如实记录。
+
+**顺手修了两个真实数据才暴露的问题**：
+
+1. `downloads.json` 里的 `finishedAt` 字段**从来没被赋值过**（永远是 0，序列化出去误导人）——
+   直接删掉；补了单测证明旧文件里带 `finishedAt` 也能正常读取（CJson 忽略未知字段，
+   不会因为删字段把用户历史整份丢掉）；
+2. 下载日志 `download-log.log` **无限增长**（实测已 93 KB）——加 512KB 上限，
+   下次打开下载日志时超限就清空（`shouldRotateDownloadLog()` 纯函数 + 单测）。
+
+→ `cjpm test` **121/121**。
+
 ## 手机端逐页复验 + 修 FAKE_SEARCH 探针（之前假搜索结果根本看不到）
 
 继续 390×844 真实/假数据巡检：账号页（配额 0/10、网站下载记录 24 本两列网格）、
@@ -897,6 +924,7 @@ $env:SELINE_READ_BADGE_UNSAVE="9100"         # 配合 SAVED_BADGE：移除某本
 $env:SELINE_READ_KINDLE_BUTTON="1"            # 假装已绑定 Kindle 邮箱并打开详情（看 Kindle 按钮）
 $env:SELINE_READ_KINDLE_MENU="1"              # 假装绑定邮箱 + 打开详情 + 打开下载菜单
 $env:SELINE_READ_HISTORY_SELECT="1"           # 种 3 条搜索历史并选中第一项（看键盘选中底色）
+$env:SELINE_READ_AUTO_DOWNLOAD="1"            # 真实下载验收：打开热门第 1 本并触发下载（消耗 1 次额度！）
 $env:SELINE_READ_SHORTCUT_HELP="1"            # 打开快捷键帮助面板（验证行数/滚动）
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 

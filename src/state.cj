@@ -796,6 +796,23 @@ func downloadLogPath(): String {
 
 private var downloadLogReady = false
 
+/** 下载日志超过这个体积就在下次打开时清空（避免几年攒成几十 MB）。 */
+let DOWNLOAD_LOG_MAX_BYTES: Int64 = 512 * 1024
+
+/** 下载日志是否该轮转（纯函数，便于单测）。 */
+func shouldRotateDownloadLog(sizeBytes: Int64): Bool {
+    sizeBytes > DOWNLOAD_LOG_MAX_BYTES
+}
+
+/** 文件大小；不存在/读失败按 0（日志轮转只是尽力而为，不因读不到就报错）。 */
+func fileSizeOrZero(path: String): Int64 {
+    try {
+        Int64(File.readFrom(Path(path)).size)
+    } catch (_: Exception) {
+        0
+    }
+}
+
 /** 打开下载日志（幂等）。顺便把 HTTP 超时调大：默认 60 秒对几十 MB 的书太短。 */
 public func ensureDownloadLog(): Unit {
     if (downloadLogReady) {
@@ -804,6 +821,10 @@ public func ensureDownloadLog(): Unit {
     downloadLogReady = true
     try {
         ensureAppDataDir()
+        // 超过上限先清空（日志里最有用的是最近几次下载的排查信息）
+        if (shouldRotateDownloadLog(fileSizeOrZero(downloadLogPath()))) {
+            File.writeTo(Path(downloadLogPath()), Array<Byte>())
+        }
         let file = File(Path(downloadLogPath()), OpenMode.Append)
         DownloadLogger.sink = file
         DownloadLogger.level = LogLevel.INFO

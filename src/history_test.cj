@@ -1986,3 +1986,37 @@ func mouseBackClosesTopLayer(): Unit {
     @Expect(backKey, true)
     @Expect(state2.searchHistoryOpen.value, false)
 }
+
+@Test
+func downloadLogRotationRules(): Unit {
+    @Expect(shouldRotateDownloadLog(0), false)
+    @Expect(shouldRotateDownloadLog(DOWNLOAD_LOG_MAX_BYTES), false)
+    @Expect(shouldRotateDownloadLog(DOWNLOAD_LOG_MAX_BYTES + 1), true)
+    // 不存在的文件按 0 处理
+    @Expect(fileSizeOrZero(Path("target").join("no-such-download-log.log").toString()), 0)
+}
+
+@Test
+func downloadsJsonToleratesLegacyFields(): Unit {
+    // 旧版本写过 finishedAt（现在已删除）：CJson 必须忽略未知字段，不能把整份历史丢掉
+    let path = Path("target").join("test-downloads-legacy.json").toString()
+    let legacy = """
+{
+  "records": [
+    {
+      "taskId": "1-1",
+      "title": "旧记录",
+      "status": "已完成",
+      "totalBytes": 10,
+      "downloadedBytes": 10,
+      "finishedAt": 1700000000000
+    }
+  ]
+}
+"""
+    File.writeTo(Path(path), legacy.toArray())
+    let loaded = readDownloadsFile(path)
+    @Expect(loaded.records.size, 1)
+    @Expect(loaded.records[0].taskId, "1-1")
+    @Expect(loaded.records[0].totalBytes, 10)
+}

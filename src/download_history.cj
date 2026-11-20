@@ -35,8 +35,6 @@ public class DownloadRecord {
     public var status: String = ""
     public var totalBytes: Int64 = 0
     public var downloadedBytes: Int64 = 0
-    /** 结束时间（Unix 毫秒），列表按它从新到旧展示。 */
-    public var finishedAt: Int64 = 0
 }
 
 /** 下载历史文件（`downloads.json`）。 */

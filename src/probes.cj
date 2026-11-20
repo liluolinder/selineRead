@@ -135,6 +135,28 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.openDownloadMenu() })
         }
     }
+    if ((getVariable("SELINE_READ_AUTO_DOWNLOAD") ?? "") == "1") {
+        // 端到端下载验收（会消耗账号 1 次下载额度）：打开热门第一本书的详情，等详情+格式
+        // 就绪后触发下载，然后日志/落盘/downnloads.json/配额都由既有代码路径写
+        // 时间要够：首屏书墙实测 ~6s；详情接口有时要十几秒才能回来。
+        // 打开详情后每 3 秒试一次下载，只在"详情已就绪 + 还没下过"时触发（避免重复任务）。
+        let _ = spawn {=>
+            sleep(10000 * Duration.millisecond)
+            app.postToUi({=> state.openPopularForTest(0) })
+            var attempt: Int64 = 0
+            while (attempt < 12) {
+                sleep(3000 * Duration.millisecond)
+                app.postToUi({=>
+                    if (!state.detailLoading.value && state.detailId.value > 0 &&
+                        !state.detailHash.value.isEmpty() &&
+                        state.downloadItems.value.isEmpty()) {
+                        state.downloadBook()
+                    }
+                })
+                attempt += 1
+            }
+        }
+    }
     if ((getVariable("SELINE_READ_KINDLE_BUTTON") ?? "") == "1") {
         // screenshot: pretend a Kindle email is bound, then open a book detail
         let _ = spawn {=>
