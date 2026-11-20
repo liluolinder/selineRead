@@ -972,7 +972,7 @@ func networkSettings(state: AppState): Unit {
         selineDivider()
         HStack(spacing: vp(SELINE_SPACE_SM)) {
             SelineButton("重新拉取站点", {=> state.refreshSiteNow()}, glyph: "refresh",
-                kind: SelineButtonKind.Ghost, compact: true)
+                kind: SelineButtonKind.Ghost, compact: true, busy: state.siteRefreshBusy.value)
             Label("状态：${state.status.value}").fontSize(theme.fontCaption).muted()
             Spacer()
         }.hug().fillWidth()

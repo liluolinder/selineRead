@@ -1023,6 +1023,24 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
   再对比改宽前后的截图（逐字节相同 → 说明宽度被父级约束，改 `.width()` 无效），
   因此没有留下无用的"响应式宽度"抽象。
 
+### 「重新拉取站点」不再冻住界面（实测原来一帧 13.9 秒！）
+
+顺着换站验收继续查「网络设置 → 重新拉取站点」，发现 `refreshSiteNow()` 里的
+**`client.refreshSite(force: true)` 是网络调用却直接跑在 UI 线程上**：
+
+- 加探针 `SELINE_READ_REFRESH_SITE=1` 实测：点下去之后出现 **`FRAME tick=510 ms=13871`**
+  ——界面直接冻了 **13.9 秒**（等种子站响应/超时），期间点不动也画不动；
+- 改成后台线程：`spawn` 里跑 `refreshSite`，结果回 UI（`applySiteRefreshResult`）再做
+  `adoptRefreshedSite()` / 提示 / 按站点重拉；
+- 新增 `siteRefreshBusy`：按钮显示忙碌态、**防重复点击**（`siteRefreshBlockReason()` 纯函数有单测：
+  官方地址 / 没配种子站 / 正在刷新 三种拒绝原因）；
+- 刷新期间状态文字变成「正在向种子站请求新的域名…」。
+
+复测（同样的探针）：**最大帧 13871ms → 420ms**（且 420ms 是启动首帧），
+日志 `refresh site probe: begin` → `refresh site probe: returned`（立刻返回）→
+数秒后后台完成 `site refresh ok: '…friday101' -> '…friday101' moved=false`，
+界面全程可交互。→ `cjpm test` **139/139**。
+
 ### 真实换站验收（新增 `SELINE_READ_SWITCH_SITE` 探针）+ 修一处文案
 
 「换站」是核心兜底能力（主站挂了换镜像），但一直没有端到端验收。新增探针：

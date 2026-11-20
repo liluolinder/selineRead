@@ -2460,3 +2460,27 @@ func probeEnvMarksOnlyWhenSet(): Unit {
     // 说明：std.env 只有 getVariable（没有 setVariable），所以"设置了探针"的分支
     // 只能靠真机环境变量验证（见 README「验收开关」的运行方式），这里只锁未设置的行为。
 }
+
+@Test
+func siteRefreshPrecheck(): Unit {
+    // 可以执行
+    @Expect(siteRefreshBlockReason(false, true, false).isNone(), true)
+    // 官方地址不支持
+    let official = siteRefreshBlockReason(true, true, false)
+    @Expect(official.isSome(), true)
+    @Expect(official.getOrThrow().contains("官方地址"), true)
+    // 没种子站
+    let noSeed = siteRefreshBlockReason(false, false, false)
+    @Expect(noSeed.isSome(), true)
+    @Expect(noSeed.getOrThrow().contains("种子站"), true)
+    // 正在刷新：防重复点
+    let busy = siteRefreshBlockReason(false, true, true)
+    @Expect(busy.isSome(), true)
+    @Expect(busy.getOrThrow().contains("正在刷新"), true)
+    // 官方地址上点刷新：直接给提示、不建客户端、不进后台（单测不碰网络）
+    let state = AppState(persist: false)
+    state.activeSite.value = OFFICIAL_SITES[0]
+    state.refreshSiteNow()
+    @Expect(state.siteRefreshBusy.value, false)
+    @Expect(state.networkMessage.value.contains("官方地址"), true)
+}

@@ -1051,6 +1051,22 @@ func shouldAutoScanDownloads(historyCount: Int64, downloadDir: String,
     !alreadyScanned && historyCount <= 0 && !downloadDir.isEmpty()
 }
 
+/**
+ * 「重新拉取站点」的前置检查（纯函数，便于单测）：返回不能执行的原因，`None` 表示可以执行。
+ */
+func siteRefreshBlockReason(official: Bool, seedConfigured: Bool, busy: Bool): ?String {
+    if (busy) {
+        return Some("正在刷新站点，请稍候")
+    }
+    if (official) {
+        return Some("官方地址不支持自动换站：请改选其它官方地址，或使用「自定义站 + 种子站」")
+    }
+    if (!seedConfigured) {
+        return Some("没有配置种子站，无法自动换站")
+    }
+    None
+}
+
 /** 剪贴板写入重试次数（Windows 上剪贴板常被别的程序短暂占用，实测会失败）。 */
 let CLIPBOARD_RETRY_ATTEMPTS: Int64 = 5
 
@@ -1764,6 +1780,8 @@ public class AppState {
     public let downloadFilter = State<Int64>(0)
     /** 本次运行是否已自动扫过下载目录（避免每次 profile 刷新都扫一遍）。 */
     private var autoScanDone = false
+    /** 「重新拉取站点」进行中（网络调用在后台线程，按钮显示忙碌态）。 */
+    public let siteRefreshBusy = State<Bool>(false)
     /** 「扫描目录」进行中（后台枚举文件，按钮显示忙碌态、防重复点）。 */
     public let downloadScanBusy = State<Bool>(false)
     /** 待确认删除的下载记录 taskId（空串 = 没弹确认框）。 */
@@ -5581,36 +5599,52 @@ public class AppState {
 
     /** 「重新拉取站点」：走种子站换新地址，成功后覆盖自定义站点（仅自定义站可用）。 */
     public func refreshSiteNow(): Unit {
-        if (activeSiteIsOfficial()) {
-            networkMessage.value = "官方地址不支持自动换站：请改选其它官方地址，或使用「自定义站 + 种子站」"
-            return
+        match (siteRefreshBlockReason(activeSiteIsOfficial(), !effectiveSeedSite().isEmpty(),
+            siteRefreshBusy.value)) {
+            case Some(reason) =>
+                networkMessage.value = reason
+                return
+            case None => ()
         }
-        if (effectiveSeedSite().isEmpty()) {
-            networkMessage.value = "没有配置种子站，无法自动换站"
-            return
-        }
-        // 重建一次：确保客户端里的种子站就是配置里的最新值
+        // 重建一次：确保客户端里的种子站就是配置里的最新值（只是建对象，不发请求）
         rebuildClientForActiveSite()
-        match (this.client) {
-            case Some(box) =>
-                let before = box.value.currentSiteUrl()
-                let refreshed = try {
-                    box.value.refreshSite(force: true)
-                } catch (_: ZlibError) {
-                    false
-                }
-                if (refreshed) {
-                    let moved = box.value.currentSiteUrl() != before
-                    adoptRefreshedSite()
-                    networkMessage.value = "站点已更新：${box.value.currentSiteUrl()}"
-                    // 换到了不同的域名：按站点取的数据全部重拉
-                    if (moved) {
-                        reloadContentForSiteChange()
-                    }
-                } else {
-                    networkMessage.value = "当前站和种子站都不可用，刷新失败"
-                }
-            case None => networkMessage.value = "客户端未就绪"
+        let box = match (this.client) {
+            case Some(value) => value
+            case None =>
+                networkMessage.value = "客户端未就绪"
+                return
+        }
+        // `refreshSite` 是网络调用（要访问种子站，超时按秒算）：
+        // 以前直接在 UI 线程上跑，实测把界面冻了 **13.9 秒**（一帧 ms=13871）。
+        siteRefreshBusy.value = true
+        networkMessage.value = "正在向种子站请求新域名…"
+        let before = box.value.currentSiteUrl()
+        let _ = spawn {=>
+            let refreshed = try {
+                box.value.refreshSite(force: true)
+            } catch (_: ZlibError) {
+                false
+            }
+            postToUi({=> applySiteRefreshResult(box, before, refreshed) })
+        }
+    }
+
+    /** 站点刷新结果回 UI 线程处理（后台网络完成后调用）。 */
+    private func applySiteRefreshResult(box: ClientBox, before: String,
+        refreshed: Bool): Unit {
+        siteRefreshBusy.value = false
+        if (!refreshed) {
+            networkMessage.value = "当前站和种子站都不可用，刷新失败"
+            writeDebugLog("site refresh failed (busy cleared)")
+            return
+        }
+        let moved = box.value.currentSiteUrl() != before
+        adoptRefreshedSite()
+        networkMessage.value = "站点已更新：${box.value.currentSiteUrl()}"
+        writeDebugLog("site refresh ok: '${before}' -> '${box.value.currentSiteUrl()}' moved=${moved}")
+        // 换到了不同的域名：按站点取的数据全部重拉
+        if (moved) {
+            reloadContentForSiteChange()
         }
     }
 

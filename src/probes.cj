@@ -677,6 +677,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setDownloadConcurrency(wanted) })
         }
     }
+    if ((probeEnv("SELINE_READ_REFRESH_SITE")) == "1") {
+        // 验收：启动后点一次「重新拉取站点」（原来这个网络调用在 UI 线程上，会卡住整帧）
+        let _ = spawn {=>
+            sleep(9000 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("refresh site probe: begin")
+                state.refreshSiteNow()
+                writeDebugLog("refresh site probe: returned")
+            })
+        }
+    }
     let switchSiteEnv = probeEnv("SELINE_READ_SWITCH_SITE")
     if (!switchSiteEnv.isEmpty()) {
         // 验收：启动后换站（等价于网络设置里点某个镜像），验证 bootstrap 重建 + 列表重载
