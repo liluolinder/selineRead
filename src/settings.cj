@@ -1107,13 +1107,16 @@ func downloadToolbar(state: AppState): Unit {
                     SelineButton("清空记录", {=> state.askClearFinishedDownloads()},
                         glyph: "trash", kind: SelineButtonKind.Ghost, compact: true)
                 }
+            } else {
+                // 手机 320 宽时「扫描 + 排序：最近添加 + 清空记录」一行放不下
+                // （实测清空记录被窗口右边缘切掉），所以扫描放第一行右侧、排序清空放第二行。
+                SelineButton("扫描", {=> state.scanDownloadDirForLocalFiles()},
+                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
             }
         }.hug().fillWidth()
         if (isMobileLayout()) {
             HStack(spacing: vp(SELINE_SPACE_SM)) {
                 Spacer()
-                SelineButton("扫描", {=> state.scanDownloadDirForLocalFiles()},
-                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
                 SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                     glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
                 if (hasFinished) {

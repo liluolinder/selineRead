@@ -114,7 +114,15 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
             shotPath = arg[7..]
         }
         if (arg.startsWith("--tab=")) {
-            initialTab = Int64.parse(arg[6..])
+            let parsed = Int64.parse(arg[6..])
+            // 越界的页签会被 setRootTab 悄悄夹回首页（实测 --tab=8 截图白跑一次）：
+            // 这里直接告警并忽略，日志里能看出是参数写错了而不是程序坏了
+            if (parsed < 0 || parsed > TAB_ACCOUNT) {
+                writeDebugLog("ignore --tab=${parsed}: only 0..${TAB_ACCOUNT} are valid")
+                initialTab = 0
+            } else {
+                initialTab = parsed
+            }
         }
         // 验收用：启动后直接执行一次搜索
         if (arg.startsWith("--search=")) {
