@@ -271,6 +271,10 @@ func appShell(state: AppState): Unit {
     if (!state.pendingDeleteTaskId.value.isEmpty()) {
         deleteDownloadDialog(state)
     }
+    // 清理未完成下载（.tmp 续存点）确认框
+    if (state.partialCleanConfirmOpen.value) {
+        partialCleanDialog(state)
+    }
     // 清空下载记录确认框（只清记录、不删文件）
     if (state.clearRecordsConfirmOpen.value) {
         clearRecordsDialog(state)

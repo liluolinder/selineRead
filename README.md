@@ -1862,6 +1862,33 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+## 设置 → 下载设置：「未完成下载」可一键清理
+
+**为什么需要**：`selineDownload` 的断点续传把半成品放在下载目录下的 `<文件名>.tmp/`
+（`state.json` + 分片）。下载完成才改名成正式文件；但**停止 / 中断的下载会把这个目录留在那里**，
+用户看到一堆 `.tmp` 目录，既不知道是垃圾也不知道能不能删。
+
+实现：
+
+- `download_history.cj`：`isPartialDownloadDirName` / `partialDownloadDirsFrom` /
+  `directorySizeBytes`（递归）/ `partialDownloadSummary` / `removePartialDownloadDir` /
+  `removeAllPartialDownloads`；
+- 设置页新增「未完成下载」分区：进页面后台扫一次（**只统计不删**），显示
+  `N 个 · X MB` + 「清理」按钮（忙碌态）；点清理弹**二次确认**（说明"已下载好的书不受影响"）；
+  确认后后台删除并自动重扫，toast 报告删了几个；
+- 日志：`partial downloads scanned: count=.. bytes=..`、
+  `partial downloads cleaned: removed=.. failed=.. left=..`。
+
+**实测**（在真实下载目录里造一个 2KB 的假续存点）：
+
+| 步骤 | 结果 |
+| --- | --- |
+| 进入下载设置 | 截图显示「未完成下载 · 1 个 · 2 KB」，日志 `scanned: count=1 bytes=2048` ✓ |
+| 点「清理」→ 确认 | `removed=1 failed=0 left=0`；假 `.tmp` 目录消失，**真实的书（蛤蟆先生….epub）原样保留** ✓ |
+
+`cjpm test` 新增 2 个用例（141/141）：目录名判定 + 递归大小统计 + 嵌套目录删除 +
+"正常文件不误删/不误算"，以及清理流程（没有半成品时不弹框、有则弹框可取消、确认后关框）。
+
 ## 手机布局（390x844）性能 + release 构建冒烟
 
 **手机窄窗滚动**（390x844，同样方法：`--perf` 逐帧 + 滚动窗口统计）：

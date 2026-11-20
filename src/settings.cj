@@ -959,6 +959,51 @@ func removeAccountDialog(state: AppState): Unit {
     }.fillWidth().fillHeight()
 }
 
+/** 「未完成下载」一行的文案；扫描中由按钮 busy 表示，这里只给数字。 */
+func partialDownloadSummaryLabel(state: AppState): String {
+    if (state.partialDownloadScanBusy.value) {
+        return "正在统计…"
+    }
+    if (!state.partialDownloadScanDone.value) {
+        return "尚未统计"
+    }
+    "${state.partialDownloadCount.value} 个 · ${formatBytes(state.partialDownloadBytes.value)}"
+}
+
+/** 「清理未完成下载」确认弹窗：删的是半成品目录，必须二次确认。 */
+func partialCleanDialog(state: AppState): Unit {
+    let theme = selineTheme()
+    let palette = theme.palette
+    ZStack {
+        DialogScrim({=> state.cancelCleanPartialDownloads()})
+        VStack(spacing: vp(0.0)) {
+            Spacer()
+            HStack(spacing: vp(0.0)) {
+                Spacer()
+                VStack(spacing: vp(SELINE_SPACE_MD)) {
+                    Label("清理未完成下载？").fontSize(theme.fontHeading).bold()
+                    Label("会删除下载目录里的 ${state.partialDownloadCount.value} 个 .tmp 续存点" +
+                        "（共 ${formatBytes(state.partialDownloadBytes.value)}）。")
+                        .fontSize(theme.fontBody).wrap()
+                    Label("已经下载好的书不受影响；这些半成品删掉后，下次下载从头开始。")
+                        .fontSize(theme.fontCaption).muted().wrap()
+                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                        Spacer()
+                        SelineButton("取消", {=> state.cancelCleanPartialDownloads()},
+                            kind: SelineButtonKind.Ghost, compact: true)
+                        SelineButton("清理", {=> state.confirmCleanPartialDownloads()},
+                            glyph: "trash", kind: SelineButtonKind.Danger, compact: true)
+                    }.hug().fillWidth()
+                }.hug().width(420.0)
+                    .padding(24.0, 22.0, 24.0, 22.0)
+                    .background(palette.surfaceRaised, vp(16.0))
+                Spacer()
+            }.hug().fillWidth()
+            Spacer()
+        }.fillWidth().fillHeight()
+    }.fillWidth().fillHeight()
+}
+
 func downloadSettings(state: AppState): Unit {
     let theme = selineTheme()
     let palette = theme.palette
@@ -1011,6 +1056,33 @@ func downloadSettings(state: AppState): Unit {
             }.hug().fillWidth()
         }
         settingsHint("about", "封面缓存在临时目录（%TEMP%\\SelineRead\\covers）：删掉只影响下次加载速度。")
+    }
+    settingsSection("trash", "未完成下载", hint: "半成品可清理") {
+        // 进本页时后台数一次（只统计，不删任何东西）
+        state.ensurePartialDownloadsScanned()
+        if (isMobileLayout()) {
+            VStack(spacing: vp(SELINE_SPACE_SM)) {
+                Label(partialDownloadSummaryLabel(state))
+                    .fontSize(theme.fontBody).muted()
+                HStack(spacing: vp(SELINE_SPACE_SM)) {
+                    SelineButton("清理", {=> state.askCleanPartialDownloads()}, glyph: "trash",
+                        kind: SelineButtonKind.Ghost, compact: true,
+                        busy: state.partialDownloadScanBusy.value)
+                    Spacer()
+                }.hug().fillWidth()
+            }.hug().fillWidth()
+        } else {
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                Label(partialDownloadSummaryLabel(state))
+                    .fontSize(theme.fontBody).muted()
+                Spacer()
+                SelineButton("清理", {=> state.askCleanPartialDownloads()}, glyph: "trash",
+                    kind: SelineButtonKind.Ghost, compact: true,
+                    busy: state.partialDownloadScanBusy.value)
+            }.hug().fillWidth()
+        }
+        settingsHint("about", "停止 / 中断的下载会在下载目录留下 .tmp 续存点；" +
+            "清理后下次从头下载，已下载好的书不受影响。")
     }
     settingsSection("warn", "下载说明", hint: "zlib 链接的限制") {
         settingsHint("warn", "zlib 的下载链接不支持 Range / 多线程，所以是单线程下载。")

@@ -12,7 +12,7 @@ package seline_read
 
 // 宏生成的 fromJsonValue/toJsonValue 会引用 HashMap，所以这里两个集合都要导入。
 import std.collection.{ArrayList, HashMap}
-import std.fs.{Directory, File, Path, exists}
+import std.fs.{Directory, File, Path, exists, remove}
 import std.sort.sort
 // CJson 宏生成的 fromJsonValue / toJsonValue 直接用 JsonValue / JsonObject 等类型。
 import stdx.encoding.json.*
@@ -134,6 +134,106 @@ func localDownloadItemsFromDir(dir: String, knownPaths: ArrayList<String>): Arra
         items.add(item)
     }
     items
+}
+
+/**
+ * 未完成下载的续存点目录后缀。
+ *
+ * `selineDownload` 断点续传会把半成品放在 `<文件名>.tmp/`（里面有 state.json + 分片），
+ * 下载完成才改名成正式文件；**停止/中断的下载会把这个目录留在下载目录里**。
+ * 用户看到一堆 `.tmp` 目录会以为是垃圾也不知道能不能删 —— 设置页提供「清理」。
+ */
+let PARTIAL_DOWNLOAD_SUFFIX = ".tmp"
+
+/** 目录名是不是未完成下载的续存点（`.tmp` 结尾，大小写不敏感）。 */
+func isPartialDownloadDirName(name: String): Bool {
+    !name.isEmpty() && name.toAsciiLower().endsWith(PARTIAL_DOWNLOAD_SUFFIX)
+}
+
+/** 递归统计目录占用字节数（读不到的子项按 0 算，不抛错）。 */
+func directorySizeBytes(dir: String): Int64 {
+    if (dir.isEmpty() || !exists(Path(dir))) {
+        return 0
+    }
+    let infos = try {
+        Directory.readFrom(Path(dir))
+    } catch (_: Exception) {
+        return 0
+    }
+    var total: Int64 = 0
+    for (info in infos) {
+        let full = Path(dir).join(info.name).toString()
+        if (info.isDirectory()) {
+            total += directorySizeBytes(full)
+        } else {
+            total += info.size
+        }
+    }
+    total
+}
+
+/** 下载目录里所有未完成下载的续存点目录（绝对路径）。 */
+func partialDownloadDirsFrom(dir: String): ArrayList<String> {
+    let found = ArrayList<String>()
+    if (dir.isEmpty() || !exists(Path(dir))) {
+        return found
+    }
+    let infos = try {
+        Directory.readFrom(Path(dir))
+    } catch (_: Exception) {
+        return found
+    }
+    for (info in infos) {
+        if (info.isDirectory() && isPartialDownloadDirName(info.name)) {
+            found.add(Path(dir).join(info.name).toString())
+        }
+    }
+    // 目录顺序不保证，这里不排序：调用方只用来数个数/算大小/删除
+    found
+}
+
+/** 未完成下载的 (个数, 总字节数)。 */
+func partialDownloadSummary(dir: String): (Int64, Int64) {
+    var count: Int64 = 0
+    var bytes: Int64 = 0
+    for (path in partialDownloadDirsFrom(dir)) {
+        count += 1
+        bytes += directorySizeBytes(path)
+    }
+    (count, bytes)
+}
+
+/** 删除一个重续存点目录；删不掉返回 false（比如文件被占用）。 */
+func removePartialDownloadDir(path: String): Bool {
+    if (path.isEmpty()) {
+        return false
+    }
+    try {
+        remove(Path(path), recursive: true)
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
+
+/**
+ * 删掉下载目录里所有 `.tmp` 续存点，返回 (删掉个数, 失败个数)。
+ *
+ * 抽成普通函数而不是写在 `spawn` 里：仓颉的**逃逸闭包不能捕获可变变量**
+ * （`var removed += 1` 会报 "lambda capturing mutable variables needs to be called directly"），
+ * 所以计数放在这里用局部 var，闭包里只拿返回值。
+ */
+func removeAllPartialDownloads(dir: String): (Int64, Int64) {
+    var removed: Int64 = 0
+    var failed: Int64 = 0
+    for (path in partialDownloadDirsFrom(dir)) {
+        if (removePartialDownloadDir(path)) {
+            removed += 1
+        } else {
+            failed += 1
+        }
+    }
+    (removed, failed)
 }
 
 /** 一条下载记录（`downloads.json` 的列表项）。 */

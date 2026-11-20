@@ -2484,3 +2484,89 @@ func siteRefreshPrecheck(): Unit {
     @Expect(state.siteRefreshBusy.value, false)
     @Expect(state.networkMessage.value.contains("官方地址"), true)
 }
+
+@Test
+func partialDownloadDirHelpers(): Unit {
+    // 目录名判定：只认 .tmp 结尾（大小写不敏感），普通文件/空串不算
+    @Expect(isPartialDownloadDirName("book.epub.tmp"), true)
+    @Expect(isPartialDownloadDirName("BOOK.EPUB.TMP"), true)
+    @Expect(isPartialDownloadDirName("book.epub"), false)
+    @Expect(isPartialDownloadDirName(""), false)
+
+    let dir = Path("target").join("partial-test")
+    try {
+        Directory.create(dir, recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    // 清掉上一次跑的残留
+    for (path in partialDownloadDirsFrom(dir.toString())) {
+        removePartialDownloadDir(path)
+    }
+    let realFile = dir.join("real.epub").toString()
+    try {
+        remove(Path(realFile))
+    } catch (_: Exception) {
+        ()
+    }
+    // a.epub.tmp/state.json = 10 字节；b.epub.tmp/part=10 + b.epub.tmp/sub/more=2
+    let a = dir.join("a.epub.tmp")
+    try {
+        Directory.create(a, recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    File.writeTo(a.join("state.json"), "0123456789".toArray())
+    let b = dir.join("b.epub.tmp")
+    try {
+        Directory.create(b.join("sub"), recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    File.writeTo(b.join("part.bin"), "0123456789".toArray())
+    File.writeTo(b.join("sub").join("more"), "01".toArray())
+    // 正常文件（不是 .tmp）：不能算进"未完成下载"，清理时也不能删
+    File.writeTo(Path(realFile), "abc".toArray())
+
+    @Expect(partialDownloadDirsFrom(dir.toString()).size, 2)
+    let (count, bytes) = partialDownloadSummary(dir.toString())
+    @Expect(count, 2)
+    @Expect(bytes, 22)
+    // 空目录/不存在的目录：不抛错
+    @Expect(partialDownloadDirsFrom("").size, 0)
+    @Expect(partialDownloadDirsFrom("target/not-exists-dir").size, 0)
+    let (zeroCount, zeroBytes) = partialDownloadSummary("")
+    @Expect(zeroCount, 0)
+    @Expect(zeroBytes, 0)
+
+    // 清理：删掉 2 个续存点，正常文件保留
+    let (removed, failed) = removeAllPartialDownloads(dir.toString())
+    @Expect(removed, 2)
+    @Expect(failed, 0)
+    @Expect(partialDownloadDirsFrom(dir.toString()).size, 0)
+    @Expect(exists(Path(realFile)), true)
+    @Expect(removePartialDownloadDir(""), false)
+}
+
+@Test
+func partialDownloadCleanFlow(): Unit {
+    @Expect(shouldScanPartialDownloads(false, false), true)
+    @Expect(shouldScanPartialDownloads(true, false), false)
+    @Expect(shouldScanPartialDownloads(false, true), false)
+
+    let state = AppState(persist: false)
+    // 没有半成品时点「清理」：不应该弹框
+    state.askCleanPartialDownloads()
+    @Expect(state.partialCleanConfirmOpen.value, false)
+    // 有半成品：弹框 → 可以取消
+    state.partialDownloadCount.value = 3
+    state.partialDownloadBytes.value = 2048
+    state.askCleanPartialDownloads()
+    @Expect(state.partialCleanConfirmOpen.value, true)
+    state.cancelCleanPartialDownloads()
+    @Expect(state.partialCleanConfirmOpen.value, false)
+    // 再弹再确认：弹框立刻关（删除在后台线程，单测不等线程结束）
+    state.askCleanPartialDownloads()
+    state.confirmCleanPartialDownloads()
+    @Expect(state.partialCleanConfirmOpen.value, false)
+}

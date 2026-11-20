@@ -692,6 +692,18 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setDownloadConcurrency(wanted) })
         }
     }
+    if ((probeEnv("SELINE_READ_CLEAN_PARTIAL_DOWNLOADS")) == "1") {
+        // 验收：启动 8s 后点一次「清理未完成下载」（含确认），验证 .tmp 续存点真的被删
+        let _ = spawn {=>
+            sleep(8000 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("clean partial probe: ask (count=${state.partialDownloadCount.value})")
+                state.askCleanPartialDownloads()
+                writeDebugLog("clean partial probe: confirm (open=${state.partialCleanConfirmOpen.value})")
+                state.confirmCleanPartialDownloads()
+            })
+        }
+    }
     let themeToggleEnv = probeEnv("SELINE_READ_THEME_TOGGLE_MS")
     if (!themeToggleEnv.isEmpty()) {
         // 验收：延时切主题（验径向过渡动画期间的帧耗时）

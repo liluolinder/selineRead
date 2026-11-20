@@ -1046,6 +1046,11 @@ func parseScrollSteps(text: String): ArrayList<Float32> {
  * 场景：`downloads.json` 被删/损坏、或用户在旧版本里下过书 —— 下载页空着，
  * 但文件其实都在目录里。历史为空且设了下载目录就自动登记一次，省得用户自己点。
  */
+/** 进入下载设置时是否该后台扫一次未完成下载（纯函数，便于单测）。 */
+func shouldScanPartialDownloads(scanned: Bool, busy: Bool): Bool {
+    !scanned && !busy
+}
+
 func shouldAutoScanDownloads(historyCount: Int64, downloadDir: String,
     alreadyScanned: Bool): Bool {
     !alreadyScanned && historyCount <= 0 && !downloadDir.isEmpty()
@@ -2179,6 +2184,13 @@ public class AppState {
     /* ---- 下载 ---- */
     /** 下载目录（`%USERPROFILE%/Downloads/SelineRead`）。 */
     public let downloadDir = State<String>("")
+    /** 设置 → 下载设置：「未完成下载」（`.tmp` 续存点）的统计结果。 */
+    public let partialDownloadCount = State<Int64>(0)
+    public let partialDownloadBytes = State<Int64>(0)
+    public let partialDownloadScanBusy = State<Bool>(false)
+    public let partialDownloadScanDone = State<Bool>(false)
+    /** 「清理未完成下载」确认框。 */
+    public let partialCleanConfirmOpen = State<Bool>(false)
     public let downloads = State<ArrayList<DownloadEntry>>(ArrayList<DownloadEntry>())
     public let downloading = State<Bool>(false)
     /** 下载按钮弹出的「版本选择」菜单是否打开。 */
@@ -3167,6 +3179,65 @@ public class AppState {
      *
      * 必须在 `attach()` 之后调用：`postToUi` 在 app 未 attach 时会静默丢弃动作。
      */
+    /* -------------------------------------------------- 未完成下载 */
+
+    /** 首次进「下载设置」时后台数一下未完成下载的续存点（只统计，不删）。 */
+    public func ensurePartialDownloadsScanned(): Unit {
+        if (!shouldScanPartialDownloads(partialDownloadScanDone.value,
+            partialDownloadScanBusy.value)) {
+            return
+        }
+        partialDownloadScanBusy.value = true
+        let dir = downloadDir.value
+        let _ = spawn {=>
+            let (count, bytes) = partialDownloadSummary(dir)
+            postToUi({=> applyPartialDownloadSummary(count, bytes) })
+        }
+    }
+
+    /** 后台扫描结果回到 UI 线程。 */
+    public func applyPartialDownloadSummary(count: Int64, bytes: Int64): Unit {
+        partialDownloadCount.value = count
+        partialDownloadBytes.value = bytes
+        partialDownloadScanBusy.value = false
+        partialDownloadScanDone.value = true
+        writeDebugLog("partial downloads scanned: count=${count} bytes=${bytes}")
+    }
+
+    /** 「清理」按钮：确实有东西才弹确认框。 */
+    public func askCleanPartialDownloads(): Unit {
+        if (partialDownloadCount.value <= 0) {
+            return
+        }
+        partialCleanConfirmOpen.value = true
+    }
+
+    public func cancelCleanPartialDownloads(): Unit {
+        partialCleanConfirmOpen.value = false
+    }
+
+    /** 确认清理：删掉 `.tmp` 续存点目录，清完重扫一次让界面数字归零。 */
+    public func confirmCleanPartialDownloads(): Unit {
+        partialCleanConfirmOpen.value = false
+        let dir = downloadDir.value
+        partialDownloadScanBusy.value = true
+        let _ = spawn {=>
+            let (removed, failed) = removeAllPartialDownloads(dir)
+            let (count, bytes) = partialDownloadSummary(dir)
+            postToUi({=>
+                applyPartialDownloadSummary(count, bytes)
+                let text = if (failed > 0) {
+                    "已清理 ${removed} 个未完成下载（${failed} 个删不掉，可能被占用）"
+                } else {
+                    "已清理 ${removed} 个未完成下载"
+                }
+                showToastNow(text, kind: ToastKind.Info)
+                writeDebugLog("partial downloads cleaned: removed=${removed} " +
+                    "failed=${failed} left=${count}")
+            })
+        }
+    }
+
     public func autoScanDownloadDirOnce(): Unit {
         if (!shouldAutoScanDownloads(Int64(downloadItems.value.size), downloadDir.value,
             autoScanDone)) {
