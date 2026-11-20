@@ -1862,6 +1862,20 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+### 启动失败不再伪装成「正常退出」
+
+两处加固（都源自上一轮那个 SDL 异常的调查）：
+
+1. **恢复最大化加保护**：`applySavedWindowState` 里的 `app.toggleMaximizeWindow()`
+   原来没有 try/catch，窗口句柄异常会让整个 UI 线程被外层 catch 结束；
+   现在只记 `window maximize failed: ...`，启动继续。
+2. **异常退出给非 0 退出码**：UI 线程外层 catch 原来只写日志、`main` 仍返回 0，
+   于是"启动失败/中途崩"和"用户正常关窗"从外部看一模一样（自动化脚本也分不清）。
+   现在置 `uiThreadFailed = true` 并 `return 1`。
+
+验证：正常启动（截图后自动退出）仍是 **exitCode=0**；
+`--gpu-driver=<不存在的驱动>` 这种"软失败"SDL 会自己回退，进程照常运行（也符合预期）。
+
 ### 边缘光标循环被一次 SDL 异常打死（启动期竞态）
 
 **现象**：连续启动 6 次，有 **4 次**在 stderr 打印

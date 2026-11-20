@@ -216,6 +216,9 @@ class FrameTraceState {
 /** 帧耗时统计（`--perf` 时启用）：用于证明/回归性能优化。 */
 
 
+/** UI 线程异常结束（启动失败或中途崩溃）：用于给进程一个非 0 退出码。 */
+var uiThreadFailed = false
+
 main(args: Array<String>): Int64 {
     let options = parseLaunchOptions(args)
     // GC 阈值放宽到 1GB。
@@ -375,8 +378,13 @@ main(args: Array<String>): Int64 {
         terminateSelf(0)
         } catch (failure: Exception) {
             writeDebugLog("ui thread failed: ${failure.message}")
+            uiThreadFailed = true
         }
     })
+    // UI 线程异常返回非 0：否则"启动失败/中途崩"和"用户正常关窗"从外部看一模一样
+    if (uiThreadFailed) {
+        return 1
+    }
     0
 }
 
@@ -498,8 +506,13 @@ func applySavedWindowState(app: DesktopApp, options: LaunchOptions): Unit {
     }
     let saved = readWindowSettings()
     if (saved.maximized) {
-        app.toggleMaximizeWindow()
-        writeDebugLog("window maximized (restored)")
+        try {
+            app.toggleMaximizeWindow()
+            writeDebugLog("window maximized (restored)")
+        } catch (failure: Exception) {
+            // 恢复最大化失败不该拖垮整个启动流程（外层 catch 会直接结束 UI 线程）
+            writeDebugLog("window maximize failed: ${failure.message}")
+        }
     }
 }
 
