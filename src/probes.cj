@@ -464,6 +464,33 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         let comments = Int64.parse(detailOnlyProbe)
         state.seedDetailWithCommentsForTest(count: comments, descriptionParagraphs: paras)
     }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "account") {
+        // 账号页滚动压测（账号卡 + 网站下载记录，之前没覆盖）
+        state.setRootTab(TAB_ACCOUNT)
+        let accountSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(accountSteps, target: "account")
+    }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "booklistdetail") {
+        // 书单详情滚动压测（种子书单详情）
+        state.seedBooklistDetailForTest()
+        let bldSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(bldSteps, target: "booklistdetail")
+    }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "home") {
+        // 显式点名首页（平时不指定 target 时默认就是首页）
+        let homeSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(homeSteps, target: "home")
+    }
+    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "settings") {
+        // 设置页滚动压测（行多且每行带按钮）：之前没覆盖过，实测切页时 30ms/帧
+        state.setRootTab(TAB_SETTINGS)
+        let settingsTabEnv = getVariable("SELINE_READ_SETTINGS_TAB") ?? ""
+        if (!settingsTabEnv.isEmpty()) {
+            state.selectSettingsTab(Int64.parse(settingsTabEnv))
+        }
+        let settingsSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        state.startScrollPerfForTest(settingsSteps, target: "settings")
+    }
     if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "detail") {
         // 详情页滚动压测：40 条评论把页面撑高，配合 --perf 看帧时间
         // 简介段数可用 SELINE_READ_DETAIL_DESC_PARAS 控制（0 = 短简介，用来分离排版成本）

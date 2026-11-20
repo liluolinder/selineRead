@@ -7107,6 +7107,8 @@ public class AppState {
                     postToUi({=> downloadsScroll.value = downloadsScroll.value + 12.0 })
                 } else if (target == "booklists") {
                     postToUi({=> booklistsScroll.value = booklistsScroll.value + 12.0 })
+                } else if (target == "settings") {
+                    postToUi({=> settingsScroll.value = settingsScroll.value + 12.0 })
                 } else if (target == "account") {
                     postToUi({=> accountScroll.value = accountScroll.value + 12.0 })
                 } else if (target == "booklistdetail") {
