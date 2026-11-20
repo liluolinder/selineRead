@@ -1178,7 +1178,10 @@ public class AppState {
         }
         let clientBox = match (this.client) {
             case Some(value) => value
-            case None => return
+            case None =>
+                // 别静默 return：否则账号页会显示"没有下载记录"，和真实原因（没连上）不符
+                serverDownloadsError.value = "客户端未就绪"
+                return
         }
         let target = if (reset) { 1 } else { serverDownloadsNextPage.value }
         if (target <= 0) {
@@ -6204,7 +6207,12 @@ public class AppState {
         }
         let clientBox = match (this.client) {
             case Some(value) => value
-            case None => return
+            case None =>
+                // 和「相关书籍」保持一致：没客户端 ≠ 这本书没有评论。
+                // 之前直接 return，UI 会显示"还没有评论"（假信息），用户以为评论被清了。
+                commentsError.value = "客户端未就绪"
+                commentsLoading.value = false
+                return
         }
         let offset = if (reset) { 0 } else { comments.value.size }
         let generation = detailGeneration

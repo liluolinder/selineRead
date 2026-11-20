@@ -2048,9 +2048,10 @@ func sectionRetryClearsErrors(): Unit {
     state.detailId.value = 123
     state.commentsError.value = "加载评论失败：500"
     state.detailRelatedError.value = "相关书籍加载失败"
-    // 重试会先清错误（没有客户端时不会再写入错误，页面回到"空/骨架"而不是一直挂着错误行）
+    // 重试会先清错误、再重新走加载：没有客户端时给「客户端未就绪」，
+    // 而不是转回"还没有评论"（那会让用户以为评论真的没了）
     state.retryComments()
-    @Expect(state.commentsError.value, "")
+    @Expect(state.commentsError.value, "客户端未就绪")
     @Expect(state.comments.value.isEmpty(), true)
     state.retryRelated()
     // 没有客户端时重试会重新走加载并给出"客户端未就绪"，关键是旧错误已被清掉、列表已清空
@@ -2640,4 +2641,28 @@ func partialScanInvalidationOnDownloadChange(): Unit {
     @Expect(state.partialDownloadScanDone.value, true)
     @Expect(state.partialDownloadCount.value, 0)
     @Expect(state.partialDownloadBytes.value, 0)
+}
+
+@Test
+func clientNotReadyShowsErrorNotEmpty(): Unit {
+    let state = AppState(persist: false)
+    // 没客户端（断网/启动期）：评论不能假装"还没有评论"
+    state.detailId.value = 111
+    state.commentsError.value = ""
+    state.loadComments(true)
+    @Expect(state.commentsError.value, "客户端未就绪")
+    @Expect(state.commentsLoading.value, false)
+    @Expect(state.comments.value.isEmpty(), true)
+    // 重试时清掉错误再重新判断（仍然没客户端 → 还是错误态，不会变回"还没有评论"）
+    state.retryComments()
+    @Expect(state.commentsError.value, "客户端未就绪")
+    // 网站下载记录：未登录 → 明确提示登录；已登录但客户端没就绪 → 提示客户端未就绪
+    state.loggedIn.value = false
+    state.serverDownloadsError.value = ""
+    state.loadServerDownloads()
+    @Expect(state.serverDownloadsError.value, "登录后查看网站下载记录")
+    state.loggedIn.value = true
+    state.serverDownloadsError.value = ""
+    state.loadServerDownloads()
+    @Expect(state.serverDownloadsError.value, "客户端未就绪")
 }
