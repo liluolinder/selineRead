@@ -319,6 +319,22 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 验证「主题/缩放/窗口大小」持久化 + 修"验收跑一次就改掉用户窗口大小"
+
+用 user32 把窗口挪到 1000x700@(120,80) 再 `WM_CLOSE` 优雅关闭，验证持久化链路：
+
+- 退出后 `config.json`：`display.theme=light`、`display.uiScale=1.25`、
+  `window = 800x560 @ (180,120)`（**逻辑像素** = 物理 / 1.25，尺寸换算正确）；
+- 重启日志：`config loaded: dark=false` → `window zoom: 1.250000` →
+  `window fit: ... -> 800.000000x560.000000` → `window position restored: (180, 120)`，
+  即主题 / 缩放 / 尺寸 / 位置全部恢复 ✓（验完 config 已还原到原 SHA）。
+
+**顺手修了一个"自己踩自己"的坑**：验收探针（任意 `SELINE_READ_*`）跑起来的窗口
+以前退出时也会把窗口几何写进用户 config——为了截图临时跑一次，用户下次启动窗口大小就变了
+（`--shot` / `--window=` 已有保护，但探针没有）。现在 `applyDebugProbes()` 会标记
+`probeRunActive`，退出时 `saveWindowGeometry()` 直接跳过并记
+`window geometry skipped: probe run`；实测配置窗口字段保持 `0x0 / hasPos=false` 不变。
+
 ## 真实搜索筛选复验 + 下载并发设置持久化
 
 - **搜索筛选**（真实站点）：`SELINE_READ_SEARCH_FILTERS="|chinese|epub|2000|2010"` +

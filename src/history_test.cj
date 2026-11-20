@@ -2172,3 +2172,11 @@ func globalShortcutsDispatch(): Unit {
     })
     @Expect(repeatHandled, false)
 }
+
+@Test
+func probeRunMarksGeometrySkip(): Unit {
+    // 单测进程里 applyDebugProbes 不会跑，但标记函数可以单独验证
+    @Expect(probeRunActive, false)
+    markProbeRunActive()
+    @Expect(probeRunActive, true)
+}

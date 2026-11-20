@@ -41,3 +41,16 @@ class WindowGeometryTracker {
 
 /** 全局唯一快照（帧回调和退出逻辑共享）。 */
 let windowGeometry = WindowGeometryTracker()
+
+/**
+ * 本次是不是"验收探针"运行（任意 SELINE_READ_* 开关生效）。
+ *
+ * 探针会改主题/缩放/假数据，退出时如果照常保存窗口几何，就会把用户的窗口大小写坏
+ * （实测：为了截图临时跑一次，用户下次启动窗口就变了）。标记之后退出时跳过几何保存。
+ */
+var probeRunActive = false
+
+/** 探针入口调用一次（debug 构建才编译进去）。 */
+func markProbeRunActive(): Unit {
+    probeRunActive = true
+}

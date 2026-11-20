@@ -58,6 +58,8 @@ class PerfStats {
  */
 @When[debug]
 func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp): Unit {
+    // 只要有探针入口被调用过就标记：退出时不覆盖用户的窗口几何
+    markProbeRunActive()
         if ((getVariable("SELINE_READ_SKELETON") ?? "") == "1") {
             state.forceSkeleton.value = true
         }

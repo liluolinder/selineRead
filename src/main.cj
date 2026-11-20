@@ -506,6 +506,11 @@ func saveWindowGeometry(app: DesktopApp, options: LaunchOptions): Unit {
     if (!options.shotPath.isEmpty() || options.windowExplicit || options.plainWindow) {
         return
     }
+    // 验收探针运行不是"用户正常使用"：别把临时窗口大小/位置写给用户
+    if (probeRunActive) {
+        writeDebugLog("window geometry skipped: probe run")
+        return
+    }
     try {
         // 窗口已经关掉、SDL 视频子系统已释放：只能读每帧抄下来的快照
         let live = windowGeometry
