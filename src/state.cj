@@ -1040,6 +1040,17 @@ func parseScrollSteps(text: String): ArrayList<Float32> {
     steps
 }
 
+/**
+ * 启动时是否该自动扫一次下载目录（纯函数，便于单测）。
+ *
+ * 场景：`downloads.json` 被删/损坏、或用户在旧版本里下过书 —— 下载页空着，
+ * 但文件其实都在目录里。历史为空且设了下载目录就自动登记一次，省得用户自己点。
+ */
+func shouldAutoScanDownloads(historyCount: Int64, downloadDir: String,
+    alreadyScanned: Bool): Bool {
+    !alreadyScanned && historyCount <= 0 && !downloadDir.isEmpty()
+}
+
 /** 剪贴板写入重试次数（Windows 上剪贴板常被别的程序短暂占用，实测会失败）。 */
 let CLIPBOARD_RETRY_ATTEMPTS: Int64 = 5
 
@@ -1751,6 +1762,8 @@ public class AppState {
     public let downloadSort = State<Int64>(0)
     /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
     public let downloadFilter = State<Int64>(0)
+    /** 本次运行是否已自动扫过下载目录（避免每次 profile 刷新都扫一遍）。 */
+    private var autoScanDone = false
     /** 「扫描目录」进行中（后台枚举文件，按钮显示忙碌态、防重复点）。 */
     public let downloadScanBusy = State<Bool>(false)
     /** 待确认删除的下载记录 taskId（空串 = 没弹确认框）。 */
@@ -3131,6 +3144,36 @@ public class AppState {
     }
 
     /** 窗口建立后挂上；之后后台结果才回得来。 */
+    /**
+     * 下载历史为空但下载目录里有书（记录被删/损坏、或别的程序下的）时，后台自动登记一次。
+     *
+     * 必须在 `attach()` 之后调用：`postToUi` 在 app 未 attach 时会静默丢弃动作。
+     */
+    public func autoScanDownloadDirOnce(): Unit {
+        if (!shouldAutoScanDownloads(Int64(downloadItems.value.size), downloadDir.value,
+            autoScanDone)) {
+            return
+        }
+        autoScanDone = true
+        let dir = downloadDir.value
+        let _ = spawn {=>
+            let found = localDownloadItemsFromDir(dir, ArrayList<String>())
+            postToUi({=>
+                if (found.isEmpty()) {
+                    return
+                }
+                for (item in found) {
+                    downloadItems.value.add(item)
+                }
+                downloadsTick.value += 1
+                persistDownloadHistory()
+                showToastNow("已自动登记下载目录里的 ${found.size} 个文件",
+                    kind: ToastKind.Info)
+                writeDebugLog("auto scan download dir: registered ${found.size} files")
+            })
+        }
+    }
+
     public func attach(app: DesktopApp): Unit {
         this.app = app
         if (offlineMode()) {
@@ -5218,6 +5261,9 @@ public class AppState {
         seedDefaultSitesIfNeeded()
         // 下载历史最后载：它要读 downloadDir 之外的自己的文件
         loadDownloadHistory()
+        // 自动扫目录不能在这里做：此时 `app` 还没 attach，postToUi 投回的结果会被丢掉
+        // （实测：spawn 里 found=1，UI 回调一行日志都没有）。见 attach()。
+
         writeDebugLog("config loaded: dark=${darkMode.value} sites=${customSites.value.size} " +
             "seed=${seedSite.value} active=${activeSite.value}")
     }
@@ -6500,7 +6546,13 @@ public class AppState {
         }
         downloadsTick.value += 1
         persistDownloadHistory()
-        showToastNow("已登记 ${found.size} 个下载文件", kind: ToastKind.Success)
+        let capped = found.size > DOWNLOAD_HISTORY_CAP
+        let hint = if (capped) {
+            "（历史只保留最近 ${DOWNLOAD_HISTORY_CAP} 条）"
+        } else {
+            ""
+        }
+        showToastNow("已登记 ${found.size} 个下载文件${hint}", kind: ToastKind.Success)
         writeDebugLog("scan download dir: imported ${found.size} files from ${dir}")
     }
 

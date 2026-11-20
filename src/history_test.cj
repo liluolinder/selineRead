@@ -2437,3 +2437,26 @@ func applyDownloadScanResultMerges(): Unit {
     @Expect(state.downloadItems.value.size, 1)
     @Expect(state.downloadItems.value[0].title, "a")
 }
+
+@Test
+func autoScanDecisionRules(): Unit {
+    // 历史为空 + 设了目录 + 还没扫过 -> 扫
+    @Expect(shouldAutoScanDownloads(0, "D:/books", false), true)
+    // 有历史就不自动扫（不能每次启动都去读目录）
+    @Expect(shouldAutoScanDownloads(1, "D:/books", false), false)
+    // 没设目录
+    @Expect(shouldAutoScanDownloads(0, "", false), false)
+    // 本次运行已经扫过
+    @Expect(shouldAutoScanDownloads(0, "D:/books", true), false)
+}
+
+@Test
+func probeEnvMarksOnlyWhenSet(): Unit {
+    // 没设置：返回默认值、不标记
+    probeUsedInThisRun = false
+    @Expect(probeEnv("SELINE_READ_NO_SUCH_PROBE_ENV_XYZ"), "")
+    @Expect(probeEnv("SELINE_READ_NO_SUCH_PROBE_ENV_XYZ", fallback: "40"), "40")
+    @Expect(probeUsedInThisRun, false)
+    // 说明：std.env 只有 getVariable（没有 setVariable），所以"设置了探针"的分支
+    // 只能靠真机环境变量验证（见 README「验收开关」的运行方式），这里只锁未设置的行为。
+}

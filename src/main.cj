@@ -310,6 +310,8 @@ main(args: Array<String>): Int64 {
             writeDebugLog("window icon: asset missing")
         }
         state.attach(app)
+        // 下载历史为空但目录里有书：app 就绪后自动登记一次（postToUi 需要 app）
+        state.autoScanDownloadDirOnce()
 
         // 窗口摆到主显示器可用区域正中（以前由系统默认放在右下角）
         centerWindowOnDisplay(app, options)

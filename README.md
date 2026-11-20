@@ -1023,6 +1023,32 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
   再对比改宽前后的截图（逐字节相同 → 说明宽度被父级约束，改 `.width()` 无效），
   因此没有留下无用的"响应式宽度"抽象。
 
+### 下载历史为空时启动自动登记目录里的书 + 修「debug 运行永不落盘」
+
+**新功能**：`downloads.json` 为空/丢失但下载目录里有书时，启动后**自动登记一次**
+（后台扫、结果回 UI 合并、提示「已自动登记下载目录里的 N 个文件」），用户不用自己点「扫描目录」。
+只在"历史为空 + 设了下载目录 + 本次运行还没扫过"时触发一次（纯函数 `shouldAutoScanDownloads` 有单测）。
+
+**过程中抓到两个真 bug**：
+
+1. **自动扫描的 UI 回调被静默丢弃**：第一次把自动扫描放在 `loadConfig()` 里，
+   日志显示 `spawn started`、`found=1`，但 `postToUi({...})` 里的日志一行都没有——
+   原因是 `loadConfig()` 时 `app` 还没 `attach()`，`postToUi` 遇到 `app == None` 直接丢弃动作。
+   → 改成 `attach()` 之后再调 `autoScanDownloadDirOnce()`。
+2. **debug 构建永不落盘**（上一轮引入的回归）：`applyDebugProbes()` 开头无条件
+   `markProbeRunActive()`，而 debug 构建每次都会调这个函数——等于"任何 debug 运行都是探针运行"，
+   `saveUserConfig()` / `persistDownloadHistory()` 全被跳过。
+   → 改成 `probeEnv()` 助手：**真的读到非空的 `SELINE_READ_*` 才算探针运行**，函数末尾再标记。
+
+验证（两条路径都跑）：
+
+| 场景 | 结果 |
+| --- | --- |
+| 无探针的普通 debug 运行 | 自动登记 1 个文件、`downloads.json` records=**1**（照常持久化）✓ |
+| 带探针运行（`FORCE_TAB=0`） | `downloads.json` records=**0**（跳过写盘，不污染用户数据）✓ |
+
+→ `cjpm test` **138/138**（新增 `autoScanDecisionRules`、`probeEnvMarksOnlyWhenSet`）。
+
 ### 「扫描目录」改后台线程（3000 个文件时原来卡 225ms 一帧）
 
 扫描目录要在 UI 线程上枚举文件 + 读每个文件的大小。造 3000 个 epub 实测：

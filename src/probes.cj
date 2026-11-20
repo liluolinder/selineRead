@@ -15,6 +15,28 @@ import std.env.getVariable
 import std.fs.{Directory, File, Path}
 import chui.*
 import seline_ui.*
+/**
+ * 读一个验收探针的环境变量。
+ *
+ * 只要任意探针真的被设置过就标记 `probeUsedInThisRun` —— 探针运行不应该写用户
+ * config/downloads（见 shouldSkipConfigWrite），但**普通 debug 运行（一个探针都没设）必须照常持久化**。
+ * 之前的实现是在 applyDebugProbes 开头无条件 markProbeRunActive()，结果 debug 构建
+ * 永远不写配置（实测：debug 下自动登记完 1 个文件，downloads.json 还是空的）。
+ */
+var probeUsedInThisRun = false
+
+/** 读探针环境变量；非空即认为"这是探针运行"。 */
+func probeEnv(name: String, fallback!: String = ""): String {
+    let value = getVariable(name) ?? ""
+    if (!value.isEmpty()) {
+        probeUsedInThisRun = true
+    }
+    if (value.isEmpty()) {
+        return fallback
+    }
+    value
+}
+
 class PerfStats {
     let enabled: Bool
     var frames: Int64 = 0
@@ -60,22 +82,22 @@ class PerfStats {
  */
 @When[debug]
 func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp): Unit {
-    // 只要有探针入口被调用过就标记：退出时不覆盖用户的窗口几何、不写用户 config
-    markProbeRunActive()
+    // 探针是否真的被设置过在函数末尾判断（probeEnv 会置 probeUsedInThisRun）：
+    // 不能在这里无条件标记，否则 debug 构建连正常使用的配置都不落盘
     // 持久化验收（主题/缩放/并发等要落盘的探针）显式放行 config 写入
-    if ((getVariable("SELINE_READ_ALLOW_CONFIG_WRITE") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_ALLOW_CONFIG_WRITE")) == "1") {
         allowProbeConfigWrites()
     }
-        if ((getVariable("SELINE_READ_SKELETON") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_SKELETON")) == "1") {
             state.forceSkeleton.value = true
         }
         // 验收：启动即为浅色（并可选触发一次辐射切换）
-        if ((getVariable("SELINE_READ_LIGHT") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_LIGHT")) == "1") {
             state.darkMode.value = false
             setSelineTheme(SelineTheme.light())
             app.setTheme(selineChuiTheme())
         }
-        let themeMs = getVariable("SELINE_READ_TOGGLE_THEME_MS") ?? ""
+        let themeMs = probeEnv("SELINE_READ_TOGGLE_THEME_MS")
         if (!themeMs.isEmpty()) {
             let _ = spawn {=>
                 sleep(Int64.parse(themeMs) * Duration.millisecond)
@@ -92,7 +114,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 验收开关必须在 attach 之后：后台结果靠 `postToUi` 回投，
         // 窗口没建好时那条通道会直接丢弃。
         // 验收开关：--search= 或环境变量 SELINE_READ_SEARCH（中文参数在子系统下可能传不进来）
-        let envKeyword = getVariable("SELINE_READ_SEARCH") ?? ""
+        let envKeyword = probeEnv("SELINE_READ_SEARCH")
         if (!options.searchKeyword.isEmpty() || !envKeyword.isEmpty()) {
             let keyword = if (!options.searchKeyword.isEmpty()) {
                 options.searchKeyword
@@ -102,13 +124,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             state.searchText.value = keyword
             state.submitSearch()
             // 验收：延迟 500ms 再搜 B，验证 A 的迟到结果会被丢弃
-            let clearMs = getVariable("SELINE_READ_CLEAR_SEARCH_MS") ?? ""
+            let clearMs = probeEnv("SELINE_READ_CLEAR_SEARCH_MS")
             if (!clearMs.isEmpty()) {
                 state.scheduleClearSearchForTest(Int64.parse(clearMs))
             }
-            let raceB = getVariable("SELINE_READ_SEARCH_RACE_B") ?? ""
+            let raceB = probeEnv("SELINE_READ_SEARCH_RACE_B")
             if (!raceB.isEmpty()) {
-                let delayMs = Int64.parse(getVariable("SELINE_READ_SEARCH_RACE_DELAY_MS") ?? "500")
+                let delayMs = Int64.parse(probeEnv("SELINE_READ_SEARCH_RACE_DELAY_MS", fallback: "500"))
                 state.scheduleSearchForTest(raceB, delayMs)
             }
         }
@@ -126,11 +148,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         if (options.openDownloadMenu) {
             state.openDownloadMenu()
         }
-        let openMenuMs = getVariable("SELINE_READ_OPEN_DL_MENU_AFTER_MS") ?? ""
+        let openMenuMs = probeEnv("SELINE_READ_OPEN_DL_MENU_AFTER_MS")
         if (!openMenuMs.isEmpty()) {
             state.scheduleOpenDownloadMenuForTest(Int64.parse(openMenuMs))
         }
-        if ((getVariable("SELINE_READ_KINDLE_MENU") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_KINDLE_MENU")) == "1") {
         // screenshot: bind a kindle email, open a detail and open the download menu
         let _ = spawn {=>
             sleep(4000 * Duration.millisecond)
@@ -143,7 +165,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.openDownloadMenu() })
         }
     }
-    if ((getVariable("SELINE_READ_AUTO_DOWNLOAD") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_AUTO_DOWNLOAD")) == "1") {
         // 端到端下载验收（会消耗账号 1 次下载额度）：打开热门第一本书的详情，等详情+格式
         // 就绪后触发下载，然后日志/落盘/downnloads.json/配额都由既有代码路径写
         // 时间要够：首屏书墙实测 ~6s；详情接口有时要十几秒才能回来。
@@ -165,10 +187,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
     }
-    if ((getVariable("SELINE_READ_KINDLE_BUTTON") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_KINDLE_BUTTON")) == "1") {
         // screenshot: pretend a Kindle email is bound, then open a book detail
         // KINDLE_SECTION：详情打开后再切分段（DETAIL_SECTION 探针 2.5s 就切了，会被 openBook 覆盖）
-        let kindleSectionEnv = getVariable("SELINE_READ_KINDLE_SECTION") ?? ""
+        let kindleSectionEnv = probeEnv("SELINE_READ_KINDLE_SECTION")
         let _ = spawn {=>
             sleep(4000 * Duration.millisecond)
             app.postToUi({=>
@@ -184,21 +206,21 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
     }
-    let popularIndexEnv = getVariable("SELINE_READ_OPEN_POPULAR_INDEX") ?? ""
+    let popularIndexEnv = probeEnv("SELINE_READ_OPEN_POPULAR_INDEX")
         if (!popularIndexEnv.isEmpty()) {
             let index = Int64.parse(popularIndexEnv)
             state.whenClientReady({=> state.openPopularForTest(index) })
         }
         // 验收用：延时展开/收起侧栏（动画观测）
-        let railToggleMs = getVariable("SELINE_READ_RAIL_TOGGLE_MS") ?? ""
+        let railToggleMs = probeEnv("SELINE_READ_RAIL_TOGGLE_MS")
         if (!railToggleMs.isEmpty()) {
             state.scheduleRailToggleForTest(Int64.parse(railToggleMs))
         }
-        let searchIndexEnv = getVariable("SELINE_READ_OPEN_SEARCH_INDEX") ?? ""
+        let searchIndexEnv = probeEnv("SELINE_READ_OPEN_SEARCH_INDEX")
         if (!searchIndexEnv.isEmpty()) {
             state.openSearchResultForTest(Int64.parse(searchIndexEnv))
         }
-        let favIndexEnv = getVariable("SELINE_READ_OPEN_FAVORITE_INDEX") ?? ""
+        let favIndexEnv = probeEnv("SELINE_READ_OPEN_FAVORITE_INDEX")
         if (!favIndexEnv.isEmpty()) {
             state.openFavoriteForTest(Int64.parse(favIndexEnv))
         }
@@ -211,20 +233,20 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                 }
             }
         }
-        if ((getVariable("SELINE_READ_FAKE_LOGGED_IN") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_FAKE_LOGGED_IN")) == "1") {
             state.loggedIn.value = true
             writeDebugLog("test: fake logged in")
         }
-        let clickDownloadMs = getVariable("SELINE_READ_CLICK_DOWNLOAD_MS") ?? ""
+        let clickDownloadMs = probeEnv("SELINE_READ_CLICK_DOWNLOAD_MS")
         if (!clickDownloadMs.isEmpty()) {
             state.scheduleClickDownloadForTest(Int64.parse(clickDownloadMs))
         }
-        let downloadBookMs = getVariable("SELINE_READ_DOWNLOAD_BOOK_MS") ?? ""
+        let downloadBookMs = probeEnv("SELINE_READ_DOWNLOAD_BOOK_MS")
         if (!downloadBookMs.isEmpty()) {
             state.scheduleDownloadBookForTest(Int64.parse(downloadBookMs))
         }
         // 验收用：SELINE_READ_TOAST_TEST=info|success|error，启动后弹一条对应语义的 toast
-        let toastTest = getVariable("SELINE_READ_TOAST_TEST") ?? ""
+        let toastTest = probeEnv("SELINE_READ_TOAST_TEST")
         if (!toastTest.isEmpty()) {
             let (text, kind) = match (toastTest) {
                 case "success" => ("已加入下载队列（5731855-1）", ToastKind.Success)
@@ -233,63 +255,63 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
             state.startToastLoopForTest(text, kind: kind)
         }
-        let favoriteMs = getVariable("SELINE_READ_FAVORITE_MS") ?? ""
+        let favoriteMs = probeEnv("SELINE_READ_FAVORITE_MS")
         if (!favoriteMs.isEmpty()) {
             state.scheduleToggleFavoriteForTest(Int64.parse(favoriteMs))
         }
-        let favorite2Ms = getVariable("SELINE_READ_FAVORITE2_MS") ?? ""
+        let favorite2Ms = probeEnv("SELINE_READ_FAVORITE2_MS")
         if (!favorite2Ms.isEmpty()) {
             state.scheduleToggleFavoriteForTest(Int64.parse(favorite2Ms))
         }
-        if ((getVariable("SELINE_READ_TEST_DL_TWICE") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_TEST_DL_TWICE")) == "1") {
             // 验收：未登录连点两次下载，应该弹两次 toast
             state.downloadBook()
             state.downloadBook()
         }
-        if ((getVariable("SELINE_READ_TEST_DL") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_TEST_DL")) == "1") {
             state.runDownloadSelfTest()
         }
-        let fakeAccounts = getVariable("SELINE_READ_FAKE_ACCOUNTS") ?? ""
+        let fakeAccounts = probeEnv("SELINE_READ_FAKE_ACCOUNTS")
         if (!fakeAccounts.isEmpty()) {
             state.forceFakeAccountsForShot(fakeAccounts == "dialog")
         }
-        let forceErrorsMode = getVariable("SELINE_READ_FORCE_ERRORS") ?? ""
+        let forceErrorsMode = probeEnv("SELINE_READ_FORCE_ERRORS")
         if (!forceErrorsMode.isEmpty()) {
             state.forceErrorStatesForShot(forceErrorsMode)
         }
-        if ((getVariable("SELINE_READ_TEST_MOCK_RACE") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_TEST_MOCK_RACE")) == "1") {
             state.runMockRaceSelfTest()
         }
-        if ((getVariable("SELINE_READ_FAKE_SEARCH") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_FAKE_SEARCH")) == "1") {
             state.forceFakeSearchForShot()
             // 只塞 results 不够：页面按 lastKeyword 分流，不标关键词会继续显示首页书墙
             state.markFakeSearchPageForShot("fake")
         }
-        if ((getVariable("SELINE_READ_TEST_STALE") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_TEST_STALE")) == "1") {
             state.runStalePayloadSelfTest()
             state.runSearchPagingOfflineTest()
         }
-        if ((getVariable("SELINE_READ_TEST_RACE") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_TEST_RACE")) == "1") {
             state.runDetailRaceSelfTest()
         }
-        let searchPagingKeyword = getVariable("SELINE_READ_TEST_SEARCH_PAGING") ?? ""
+        let searchPagingKeyword = probeEnv("SELINE_READ_TEST_SEARCH_PAGING")
         if (!searchPagingKeyword.isEmpty()) {
             state.runSearchPagingSelfTest(searchPagingKeyword)
         }
-        if ((getVariable("SELINE_READ_TEST_NAV") ?? "") == "1") {
+        if ((probeEnv("SELINE_READ_TEST_NAV")) == "1") {
             state.runNavStackSelfTest()
         }
-        let settingsTabEnv = getVariable("SELINE_READ_SETTINGS_TAB") ?? ""
+        let settingsTabEnv = probeEnv("SELINE_READ_SETTINGS_TAB")
         if (!settingsTabEnv.isEmpty()) {
             state.selectSettingsTab(Int64.parse(settingsTabEnv))
         }
         // 验收：各页面滚动位置（截图用）
-        let detailScrollEnv = getVariable("SELINE_READ_DETAIL_SCROLL") ?? ""
+        let detailScrollEnv = probeEnv("SELINE_READ_DETAIL_SCROLL")
         if (!detailScrollEnv.isEmpty()) {
             state.detailScroll.value = Float32.parse(detailScrollEnv)
         }
-        let scrollAfterEnv = getVariable("SELINE_READ_SCROLL_AFTER_MS") ?? ""
-        let scrollValueEnv = getVariable("SELINE_READ_DETAIL_SCROLL") ?? "0"
+        let scrollAfterEnv = probeEnv("SELINE_READ_SCROLL_AFTER_MS")
+        let scrollValueEnv = probeEnv("SELINE_READ_DETAIL_SCROLL", fallback: "0")
         if (!scrollAfterEnv.isEmpty()) {
             let delayMs = Int64.parse(scrollAfterEnv)
             let value = Float32.parse(scrollValueEnv)
@@ -298,7 +320,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                 state.postDetailScrollForTest(value)
             }
         }
-        let searchScrollEnv = getVariable("SELINE_READ_SEARCH_SCROLL") ?? ""
+        let searchScrollEnv = probeEnv("SELINE_READ_SEARCH_SCROLL")
         if (!scrollAfterEnv.isEmpty() && !searchScrollEnv.isEmpty()) {
             // 支持 "9000,15000" 连续滚多次：搜索结果分页要滚到底才触发，
             // 一次滚动只能触发一页（内容变高后要再滚一次才知道有没有下一页）
@@ -312,25 +334,25 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                 }
             }
         }
-        let homeScrollEnv = getVariable("SELINE_READ_HOME_SCROLL") ?? ""
+        let homeScrollEnv = probeEnv("SELINE_READ_HOME_SCROLL")
         if (!homeScrollEnv.isEmpty()) {
             state.homeScroll.value = Float32.parse(homeScrollEnv)
         }
-        let openRelatedMs = getVariable("SELINE_READ_OPEN_RELATED_MS") ?? ""
+        let openRelatedMs = probeEnv("SELINE_READ_OPEN_RELATED_MS")
         if (!openRelatedMs.isEmpty()) {
             state.scheduleOpenFirstRelatedForTest(Int64.parse(openRelatedMs))
         }
-        let backMs = getVariable("SELINE_READ_BACK_MS") ?? ""
+        let backMs = probeEnv("SELINE_READ_BACK_MS")
         if (!backMs.isEmpty()) {
             state.scheduleCloseDetailForTest(Int64.parse(backMs))
         }
         // 验收：简介滚动偏移（验证固定高度内的滚动）
-        let descOffset = getVariable("SELINE_READ_DESC_OFFSET") ?? ""
+        let descOffset = probeEnv("SELINE_READ_DESC_OFFSET")
         if (!descOffset.isEmpty()) {
             state.detailDescriptionOffset.value = Float32.parse(descOffset)
         }
         // 验收：直接切到详情页某个分段（0 信息 / 1 评论 / 2 相关）
-        let detailSectionEnv = getVariable("SELINE_READ_DETAIL_SECTION") ?? ""
+        let detailSectionEnv = probeEnv("SELINE_READ_DETAIL_SECTION")
         if (!detailSectionEnv.isEmpty()) {
             // 延迟切：openBook resets section to 0, so switching at startup is overwritten
             state.postDetailSectionForTest(Int64.parse(detailSectionEnv))
@@ -338,7 +360,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 验收：手机详情页分段（0 信息 / 1 简介 / 2 评论 / 3 相关）
         // 延迟到详情数据加载完之后再切：`openBook` 会重置分段状态，
         // 启动期立刻切会被覆盖回 0（实测）。
-        let mobileSectionEnv = getVariable("SELINE_READ_MOBILE_DETAIL_SECTION") ?? ""
+        let mobileSectionEnv = probeEnv("SELINE_READ_MOBILE_DETAIL_SECTION")
         if (!mobileSectionEnv.isEmpty()) {
             state.postMobileDetailSectionForTest(Int64.parse(mobileSectionEnv))
         }
@@ -356,11 +378,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
     // 验收：搜索历史（种入 + 打开面板；截图用，不写盘）
-    let seedHistory = getVariable("SELINE_READ_SEARCH_HISTORY_SEED") ?? ""
+    let seedHistory = probeEnv("SELINE_READ_SEARCH_HISTORY_SEED")
     if (!seedHistory.isEmpty()) {
         state.seedSearchHistoryForTest(seedHistory)
     }
-    if ((getVariable("SELINE_READ_HISTORY_SELECT") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_HISTORY_SELECT")) == "1") {
         // screenshot: open the search-history panel with a keyboard selection highlight
         let _ = spawn {=>
             sleep(2500 * Duration.millisecond)
@@ -371,10 +393,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_OPEN_SEARCH_HISTORY") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_OPEN_SEARCH_HISTORY")) == "1") {
         state.openSearchHistoryForTest()
     }
-    let noteProbe = getVariable("SELINE_READ_ACCOUNT_NOTE") ?? ""
+    let noteProbe = probeEnv("SELINE_READ_ACCOUNT_NOTE")
     if (!noteProbe.isEmpty()) {
         // 验收：种两个假账号（其中一个带备注），可选打开备注对话框
         // 探针在其它文件里，ArrayList 要显式导入；fakeClientReady 是 private，
@@ -390,7 +412,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
     }
-    if ((getVariable("SELINE_READ_SCROLL_TOP") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SCROLL_TOP")) == "1") {
         // 验收：收藏页 24 本 + 滚到 600 → 右下角应出现「回到顶部」按钮
         state.seedFavoritesForTest(count: 24)
         state.setRootTab(1)
@@ -403,7 +425,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_MAXIMIZE") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_MAXIMIZE")) == "1") {
         // 验收：1.2s 最大化（圆角应归零）→ 3.2s 还原（圆角应恢复 12）
         let _ = spawn {=>
             sleep(1200 * Duration.millisecond)
@@ -418,7 +440,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    let uiScaleEnv = getVariable("SELINE_READ_UI_SCALE") ?? ""
+    let uiScaleEnv = probeEnv("SELINE_READ_UI_SCALE")
     if (!uiScaleEnv.isEmpty()) {
         // 验收：设置界面缩放（立即 setWindowScaling + 落盘）
         let wanted = Float64.parse(uiScaleEnv)
@@ -436,7 +458,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    let badgeUnsaveEnv = getVariable("SELINE_READ_BADGE_UNSAVE") ?? ""
+    let badgeUnsaveEnv = probeEnv("SELINE_READ_BADGE_UNSAVE")
     if (!badgeUnsaveEnv.isEmpty()) {
         // 视觉验证：把某本书从"已收藏 id"集合里移除，看卡片星标是否立刻消失
         let _ = spawn {=>
@@ -447,89 +469,89 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_SAVED_BADGE") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SAVED_BADGE")) == "1") {
         // 验收「已收藏」星标：收藏 24 本（id 9100..9123），搜索结果用同一批 id → 全部带星
         state.seedFavoritesForTest(count: 24)
         state.forceFakeSearchForShot(count: 20, idsFrom: 9100)
         state.markFakeSearchPageForShot("三体")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "downloads") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "downloads") {
         // 下载页滚动压测：需要先种足够多记录（SELINE_READ_DOWNLOADS_SEED=63）
         state.setRootTab(3)
-        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let steps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(steps, target: "downloads")
     }
-    let detailOnlyProbe = getVariable("SELINE_READ_DETAIL_ONLY") ?? ""
+    let detailOnlyProbe = probeEnv("SELINE_READ_DETAIL_ONLY")
     if (!detailOnlyProbe.isEmpty()) {
         // 验收：只打开假详情、不滚动（量"详情页本身每帧成本"）
-        let paras = Int64.parse(getVariable("SELINE_READ_DETAIL_DESC_PARAS") ?? "0")
+        let paras = Int64.parse(probeEnv("SELINE_READ_DETAIL_DESC_PARAS", fallback: "0"))
         let comments = Int64.parse(detailOnlyProbe)
         state.seedDetailWithCommentsForTest(count: comments, descriptionParagraphs: paras)
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "account") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "account") {
         // 账号页滚动压测（账号卡 + 网站下载记录，之前没覆盖）
         state.setRootTab(TAB_ACCOUNT)
-        let accountSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let accountSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(accountSteps, target: "account")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "booklistdetail") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "booklistdetail") {
         // 书单详情滚动压测（种子书单详情）
         state.seedBooklistDetailForTest()
-        let bldSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let bldSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(bldSteps, target: "booklistdetail")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "home") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "home") {
         // 显式点名首页（平时不指定 target 时默认就是首页）
-        let homeSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let homeSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(homeSteps, target: "home")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "settings") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "settings") {
         // 设置页滚动压测（行多且每行带按钮）：之前没覆盖过，实测切页时 30ms/帧
         state.setRootTab(TAB_SETTINGS)
-        let settingsTabEnv = getVariable("SELINE_READ_SETTINGS_TAB") ?? ""
+        let settingsTabEnv = probeEnv("SELINE_READ_SETTINGS_TAB")
         if (!settingsTabEnv.isEmpty()) {
             state.selectSettingsTab(Int64.parse(settingsTabEnv))
         }
-        let settingsSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let settingsSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(settingsSteps, target: "settings")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "detail") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "detail") {
         // 详情页滚动压测：40 条评论把页面撑高，配合 --perf 看帧时间
         // 简介段数可用 SELINE_READ_DETAIL_DESC_PARAS 控制（0 = 短简介，用来分离排版成本）
-        let descParas = Int64.parse(getVariable("SELINE_READ_DETAIL_DESC_PARAS") ?? "0")
-        let commentCount = Int64.parse(getVariable("SELINE_READ_DETAIL_COMMENTS") ?? "20")
+        let descParas = Int64.parse(probeEnv("SELINE_READ_DETAIL_DESC_PARAS", fallback: "0"))
+        let commentCount = Int64.parse(probeEnv("SELINE_READ_DETAIL_COMMENTS", fallback: "20"))
         state.seedDetailWithCommentsForTest(count: commentCount,
             descriptionParagraphs: descParas)
-        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let steps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(steps, target: "detail")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "search") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "search") {
         // 搜索结果页滚动压测：默认 60 条假结果（必须比视口高，否则滚动被正常夹住）；
         // SELINE_READ_FAKE_COUNT 可加大量（测虚拟化：500 条时帧时间应基本不变）
-        let fakeCount = Int64.parse(getVariable("SELINE_READ_FAKE_COUNT") ?? "60")
+        let fakeCount = Int64.parse(probeEnv("SELINE_READ_FAKE_COUNT", fallback: "60"))
         state.forceFakeSearchForShot(count: fakeCount)
         state.markFakeSearchPageForShot("三体")
-        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let steps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(steps, target: "search")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "booklists") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "booklists") {
         // 书单页滚动压测：默认 40 张卡（每张 3 个封面 + 标题/作者/简介）
-        let blCount = Int64.parse(getVariable("SELINE_READ_BOOKLISTS_COUNT") ?? "40")
+        let blCount = Int64.parse(probeEnv("SELINE_READ_BOOKLISTS_COUNT", fallback: "40"))
         state.seedBooklistsForTest(count: blCount)
         state.setRootTab(TAB_BOOKLISTS)
-        let blSteps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let blSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(blSteps, target: "booklists")
     }
-    if ((getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "") == "favorites") {
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "favorites") {
         // 收藏页滚动压测：24 张卡（要比视口高才有得滚），配合 --perf 看帧时间
         state.seedFavoritesForTest(count: 24)
         state.setRootTab(1)
-        let steps = Int64.parse(getVariable("SELINE_READ_SCROLL_PERF") ?? "180")
+        let steps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(steps, target: "favorites")
     }
-    let scrollPerf = getVariable("SELINE_READ_SCROLL_PERF") ?? ""
+    let scrollPerf = probeEnv("SELINE_READ_SCROLL_PERF")
     // 指定了 TARGET 时跳过首页压测：两个滚动循环同时跑会互相叠加帧负载，测出来的不是单页数据
-    let hasScrollTarget = !(getVariable("SELINE_READ_SCROLL_PERF_TARGET") ?? "").isEmpty()
+    let hasScrollTarget = !(probeEnv("SELINE_READ_SCROLL_PERF_TARGET")).isEmpty()
     if (!scrollPerf.isEmpty() && !hasScrollTarget) {
         let steps = if (scrollPerf == "1") {
             180
@@ -540,7 +562,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     }
     // 验收：直接驱动 Esc / 刷新逻辑（真实的键→widget 派发由外部 OS 级按键测试覆盖，
     // DesktopApp 不暴露合成键盘事件的公开 API，见 README「验收开关」说明）。
-    let shortcutTest = getVariable("SELINE_READ_SHORTCUT_TEST") ?? ""
+    let shortcutTest = probeEnv("SELINE_READ_SHORTCUT_TEST")
     if (!shortcutTest.isEmpty()) {
         let _ = spawn {=>
             sleep(2500 * Duration.millisecond)
@@ -558,7 +580,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_COPY_BOOK_LINK") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_COPY_BOOK_LINK")) == "1") {
         // 验证卡片「复制链接」真的写进剪贴板（PowerShell Get-Clipboard 可查）
         state.forceFakeSearchForShot()
         state.markFakeSearchPageForShot("三体")
@@ -567,7 +589,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.copyBookLink(state.results.value[0]) })
         }
     }
-    let booklistSearchEnv = getVariable("SELINE_READ_BOOKLIST_SEARCH") ?? ""
+    let booklistSearchEnv = probeEnv("SELINE_READ_BOOKLIST_SEARCH")
     if (!booklistSearchEnv.isEmpty()) {
         // Real-network check: search booklists through the title-bar search box
         // (submitSearch routes to booklists when the booklists tab is active).
@@ -582,18 +604,18 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
     }
 
-    let booklistQueryEnv = getVariable("SELINE_READ_BOOKLIST_QUERY") ?? ""
+    let booklistQueryEnv = probeEnv("SELINE_READ_BOOKLIST_QUERY")
     if (!booklistQueryEnv.isEmpty()) {
         // 验收：书单页带搜索词（假书单 + 工具条上的"书单搜索：…"提示）
         state.booklistQuery.value = booklistQueryEnv
         state.searchText.value = booklistQueryEnv
         state.seedBooklistsForTest()
     }
-    if ((getVariable("SELINE_READ_BOOKLIST_DETAIL") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_BOOKLIST_DETAIL")) == "1") {
         // 验收：离线打开一份假书单详情（截「在网页打开」入口用）
         state.seedBooklistDetailForTest()
     }
-    if ((getVariable("SELINE_READ_SCROLL_RESTORE") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SCROLL_RESTORE")) == "1") {
         // 验收：列表滚动位置在「进详情 → 返回」「切页签再回来」两次跳转后是否还保持
         // 24 本：内容必须比视口高，否则滚动位置会被正常地夹到 0（量不出东西）
         state.seedFavoritesForTest(count: 24)
@@ -631,7 +653,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_FAVORITES_SELECT") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_FAVORITES_SELECT")) == "1") {
         // 验收：收藏页多选模式（离线种子），并选中前两本
         state.seedFavoritesForTest()
         state.enterFavoritesSelectMode()
@@ -640,12 +662,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             state.toggleFavoriteSelected(state.favorites.value[1].id)
         }
     }
-    let downloadQueryEnv = getVariable("SELINE_READ_DOWNLOAD_QUERY") ?? ""
+    let downloadQueryEnv = probeEnv("SELINE_READ_DOWNLOAD_QUERY")
     if (!downloadQueryEnv.isEmpty()) {
         // 验收：下载页按书名过滤（配合 SELINE_READ_DOWNLOADS_SEED）
         state.downloadQuery.value = downloadQueryEnv
     }
-    let concurrencyEnv = getVariable("SELINE_READ_DOWNLOAD_CONCURRENCY") ?? ""
+    let concurrencyEnv = probeEnv("SELINE_READ_DOWNLOAD_CONCURRENCY")
     if (!concurrencyEnv.isEmpty()) {
         // 验收：设置并发档位（会写 config.json，也会调库的 setMaxConnectionsPerHost）
         let wanted = Int64.parse(concurrencyEnv)
@@ -654,14 +676,14 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setDownloadConcurrency(wanted) })
         }
     }
-    if ((getVariable("SELINE_READ_TEST_CONNECTION") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_TEST_CONNECTION")) == "1") {
         // 验收：启动后自动跑一次连接测试（结果写在设置页 + 日志）
         let _ = spawn {=>
             sleep(1200 * Duration.millisecond)
             app.postToUi({=> state.testSiteConnection() })
         }
     }
-    let settingsScrollEnv = getVariable("SELINE_READ_SETTINGS_SCROLL") ?? ""
+    let settingsScrollEnv = probeEnv("SELINE_READ_SETTINGS_SCROLL")
     if (!settingsScrollEnv.isEmpty()) {
         // 验收：设置页滚到指定位置（截图看下半部分的小节；越界会自动夹到最大值）
         let target = Float32.parse(settingsScrollEnv)
@@ -673,11 +695,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.settingsScroll.value = target })
         }
     }
-    let cycleDetailEnv = getVariable("SELINE_READ_CYCLE_DETAIL") ?? ""
+    let cycleDetailEnv = probeEnv("SELINE_READ_CYCLE_DETAIL")
     if (!cycleDetailEnv.isEmpty()) {
         // 泄漏验收：反复「打开详情 → 等一会儿 → 关闭」，外部采样内存看是否单调增长
         let cycles = Int64.parse(cycleDetailEnv)
-        let cycleMs = Int64.parse(getVariable("SELINE_READ_CYCLE_MS") ?? "900")
+        let cycleMs = Int64.parse(probeEnv("SELINE_READ_CYCLE_MS", fallback: "900"))
         let _ = spawn {=>
             sleep(6000 * Duration.millisecond)
             var i: Int64 = 0
@@ -698,10 +720,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> writeDebugLog("cycle detail: done ${cycles} cycles") })
         }
     }
-    if ((getVariable("SELINE_READ_SCAN_DIR_SHOT") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SCAN_DIR_SHOT")) == "1") {
         // 截图用：造一个临时下载目录（2 个电子书 + 1 张图），扫描登记后停在下载页
         // SELINE_READ_SCAN_DIR=已有目录 时直接扫那个目录（压测大目录用）
-        let overrideDir = getVariable("SELINE_READ_SCAN_DIR") ?? ""
+        let overrideDir = probeEnv("SELINE_READ_SCAN_DIR")
         let scanDir = if (!overrideDir.isEmpty()) {
             Path(overrideDir)
         } else {
@@ -728,7 +750,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_SEARCH_TIMEOUT_SHOT") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SEARCH_TIMEOUT_SHOT")) == "1") {
         // 截图用：模拟"搜索 15s 没回来"（看门狗触发后的页面：骨架停 + 红色超时提示）
         let _ = spawn {=>
             sleep(6000 * Duration.millisecond)
@@ -740,14 +762,14 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_COPY_DIAG") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_COPY_DIAG")) == "1") {
         // 验证「复制诊断信息」真的写进了系统剪贴板（PowerShell Get-Clipboard 可查）
         let _ = spawn {=>
             sleep(1200 * Duration.millisecond)
             app.postToUi({=> state.copyDiagnostics() })
         }
     }
-    let bookMenuProbe = getVariable("SELINE_READ_BOOK_MENU") ?? ""
+    let bookMenuProbe = probeEnv("SELINE_READ_BOOK_MENU")
     if (bookMenuProbe == "1") {
         // 用假搜索结果摆出卡片，再在卡片上弹右键菜单（断网可跑）
         state.forceFakeSearchForShot()
@@ -757,7 +779,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.openBookMenuForTest(0, 560.0, 300.0) })
         }
     }
-    let fakeSearchMode = getVariable("SELINE_READ_FAKE_SEARCH_PAGE") ?? ""
+    let fakeSearchMode = probeEnv("SELINE_READ_FAKE_SEARCH_PAGE")
     if (fakeSearchMode == "1") {
         // 离线截图搜索结果页（筛选条 + 假书卡），不依赖网络
         state.forceFakeSearchForShot()
@@ -767,27 +789,27 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.forceFakeSearchForShot(empty: true)
         state.markFakeSearchPageForShot("三体")
     }
-    if ((getVariable("SELINE_READ_SHORTCUT_HELP") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SHORTCUT_HELP")) == "1") {
         let _ = spawn {=>
             sleep(1200 * Duration.millisecond)
             app.postToUi({=> state.toggleShortcutHelp() })
         }
     }
-    if ((getVariable("SELINE_READ_DELETABLE_DOWNLOAD") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_DELETABLE_DOWNLOAD")) == "1") {
         state.seedDeletableDownloadForTest()
     }
-    if ((getVariable("SELINE_READ_ASK_DELETE") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_ASK_DELETE")) == "1") {
         // 延迟到窗口建好：直接展开"删除下载文件"确认框（截图/验收用）
         let _ = spawn {=>
             sleep(1200 * Duration.millisecond)
             app.postToUi({=> state.askDeleteDownloadedFile("9999-1") })
         }
     }
-    if ((getVariable("SELINE_READ_CLIENT_STALL_TEST") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_CLIENT_STALL_TEST")) == "1") {
         state.markClientStalledForTest()
     }
     // 验收：书单排序（popular / newest）
-    let openBooklistEnv = getVariable("SELINE_READ_OPEN_BOOKLIST_INDEX") ?? ""
+    let openBooklistEnv = probeEnv("SELINE_READ_OPEN_BOOKLIST_INDEX")
     if (!openBooklistEnv.isEmpty()) {
         // Real-network check: booklists are lazy-loaded; wait long enough then open index n.
         // (A polling loop needs a mutable counter, which escaping closures cannot capture.)
@@ -805,7 +827,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                         "but only ${state.booklists.value.size} loaded")
                 }
             })
-            let moreMs = getVariable("SELINE_READ_BOOKLIST_MORE_MS") ?? ""
+            let moreMs = probeEnv("SELINE_READ_BOOKLIST_MORE_MS")
             if (!moreMs.isEmpty()) {
                 sleep(Int64.parse(moreMs) * Duration.millisecond)
                 app.postToUi({=>
@@ -821,17 +843,17 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
     }
-    if ((getVariable("SELINE_READ_BOOKLISTS_MINE") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_BOOKLISTS_MINE")) == "1") {
         // Real-network check: switch to "my booklists" (requires restored login)
         state.setBooklistsScope(1)
     }
 
-    let booklistOrderEnv = getVariable("SELINE_READ_BOOKLIST_ORDER") ?? ""
+    let booklistOrderEnv = probeEnv("SELINE_READ_BOOKLIST_ORDER")
     if (!booklistOrderEnv.isEmpty()) {
         state.seedBooklistOrderForTest(booklistOrderEnv)
     }
     // 验收：搜索筛选（种入 + 展开面板；配合 SELINE_READ_SEARCH 看搜索结果页）
-    let searchFilters = getVariable("SELINE_READ_SEARCH_FILTERS") ?? ""
+    let searchFilters = probeEnv("SELINE_READ_SEARCH_FILTERS")
     if (!searchFilters.isEmpty()) {
         let parts = searchFilters.split("|")
         state.seedSearchFiltersForTest(searchFilters)
@@ -840,7 +862,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             state.setSearchYearTexts(parts[3], if (parts.size >= 5) { parts[4] } else { "" })
         }
     }
-    let searchAuthorEnv = getVariable("SELINE_READ_SEARCH_AUTHOR") ?? ""
+    let searchAuthorEnv = probeEnv("SELINE_READ_SEARCH_AUTHOR")
     if (!searchAuthorEnv.isEmpty()) {
         // Real-network check: same path the clickable author link uses
         let _ = spawn {=>
@@ -849,7 +871,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
     }
 
-    let homeSearchEnv = getVariable("SELINE_READ_HOME_SEARCH") ?? ""
+    let homeSearchEnv = probeEnv("SELINE_READ_HOME_SEARCH")
     if (!homeSearchEnv.isEmpty()) {
         // Real-network check: the title-bar search is context aware (booklists tab searches
         // booklists). Force the home tab first, then search books with the active filters.
@@ -865,21 +887,21 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
     }
 
-    if ((getVariable("SELINE_READ_OPEN_SEARCH_FILTER") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_OPEN_SEARCH_FILTER")) == "1") {
         state.openSearchFilterForTest()
     }
-    let favoritesFilter = getVariable("SELINE_READ_FAVORITES_FILTER") ?? ""
+    let favoritesFilter = probeEnv("SELINE_READ_FAVORITES_FILTER")
     if (!favoritesFilter.isEmpty()) {
         state.setFavoritesFilter(favoritesFilter)
     }
-    if ((getVariable("SELINE_READ_FAVORITES_SEED") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_FAVORITES_SEED")) == "1") {
         state.seedFavoritesForTest()
     }
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
-    if ((getVariable("SELINE_READ_SMOKE_TOUR") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SMOKE_TOUR")) == "1") {
         state.runSmokeTourForTest()
     }
-    if ((getVariable("SELINE_READ_PROFILE_EDIT") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_PROFILE_EDIT")) == "1") {
         // Screenshot check: account page with the profile-edit dialog open
         writeDebugLog("probe: profile edit requested")
         let _ = spawn {=>
@@ -895,7 +917,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
     }
 
-    if ((getVariable("SELINE_READ_SERVER_DOWNLOADS") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_SERVER_DOWNLOADS")) == "1") {
         // Real-network check: server-side download history on the account page
         let _ = spawn {=>
             sleep(3500 * Duration.millisecond)
@@ -906,7 +928,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         }
     }
 
-    let forceTabEnv = getVariable("SELINE_READ_FORCE_TAB") ?? ""
+    let forceTabEnv = probeEnv("SELINE_READ_FORCE_TAB")
     if (!forceTabEnv.isEmpty()) {
         // 截图用：--tab=0 和"没指定"在命令行里分不开（会恢复上次页签），
         // 需要可靠地停在某个页签时用这个探针。
@@ -916,7 +938,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setRootTab(Int64.parse(forceTabEnv)) })
         }
     }
-    let prefsEnv = getVariable("SELINE_READ_VIEW_PREFS") ?? ""
+    let prefsEnv = probeEnv("SELINE_READ_VIEW_PREFS")
     if (!prefsEnv.isEmpty()) {
         if (prefsEnv == "set") {
             // 改视图偏好（会写 config.json）→ 重启后应保持
@@ -928,21 +950,21 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             "downloadSort=${state.downloadSort.value} " +
             "downloadFilter=${state.downloadFilter.value}")
     }
-    let dlScrollEnv = getVariable("SELINE_READ_DOWNLOAD_SCROLL") ?? ""
+    let dlScrollEnv = probeEnv("SELINE_READ_DOWNLOAD_SCROLL")
     if (!dlScrollEnv.isEmpty()) {
         // 截图用：把下载列表滚到指定位置（验证窗口化后占位高度正确、没有空洞/错位）
         state.downloadsScroll.value = Float32.parse(dlScrollEnv)
     }
-    let dlFilterEnv = getVariable("SELINE_READ_DOWNLOAD_FILTER") ?? ""
+    let dlFilterEnv = probeEnv("SELINE_READ_DOWNLOAD_FILTER")
     if (!dlFilterEnv.isEmpty()) {
         // 诊断：下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
         state.downloadFilter.value = Int64.parse(dlFilterEnv)
     }
-    if ((getVariable("SELINE_READ_ACTIVE_DOWNLOAD") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_ACTIVE_DOWNLOAD")) == "1") {
         // 截图用：种一条"下载中"的假任务，验证右下角全局进度胶囊
         state.seedActiveDownloadForTest()
     }
-    if ((getVariable("SELINE_READ_REMOVE_ACCOUNT") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_REMOVE_ACCOUNT")) == "1") {
         // screenshot only: open the delete-account confirmation (never confirm it)
         let _ = spawn {=>
             sleep(2000 * Duration.millisecond)
@@ -954,7 +976,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    if ((getVariable("SELINE_READ_CLEAR_RECORDS") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_CLEAR_RECORDS")) == "1") {
         // 截图用：种入下载记录并打开「清空记录」确认框
         state.seedDownloadHistoryForTest(extraCount: 6)
         state.setRootTab(TAB_DOWNLOADS)
@@ -963,7 +985,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.askClearFinishedDownloads() })
         }
     }
-    let badgeEnv = getVariable("SELINE_READ_ACCOUNT_BADGE") ?? ""
+    let badgeEnv = probeEnv("SELINE_READ_ACCOUNT_BADGE")
     if (!badgeEnv.isEmpty()) {
         // 截图用：强制账号状态徽标（真实账号是普通已验证用户，平时不显示徽标）
         let _ = spawn {=>
@@ -981,7 +1003,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
-    let downloadsSeedEnv = getVariable("SELINE_READ_DOWNLOADS_SEED") ?? ""
+    let downloadsSeedEnv = probeEnv("SELINE_READ_DOWNLOADS_SEED")
     if (!downloadsSeedEnv.isEmpty() && downloadsSeedEnv != "1") {
         // 验收：种入指定条数（压测下载页很多记录时的帧成本）
         state.seedDownloadHistoryForTest(extraCount: Int64.parse(downloadsSeedEnv))
@@ -989,8 +1011,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if (downloadsSeedEnv == "1") {
         state.seedDownloadHistoryForTest()
     }
-    if ((getVariable("SELINE_READ_DOWNLOADS_PERSIST") ?? "") == "1") {
+    if ((probeEnv("SELINE_READ_DOWNLOADS_PERSIST")) == "1") {
         state.persistDownloadsForTest()
+    }
+    // 只有真的设置过探针才算"探针运行"：普通 debug 运行要照常持久化配置/下载历史
+    if (probeUsedInThisRun) {
+        markProbeRunActive()
     }
 }
 
