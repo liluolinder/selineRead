@@ -2666,3 +2666,15 @@ func clientNotReadyShowsErrorNotEmpty(): Unit {
     state.loadServerDownloads()
     @Expect(state.serverDownloadsError.value, "站点未连接，请检查网络后重试")
 }
+
+@Test
+func resizeCursorLoopGivesUpRules(): Unit {
+    // 偶发失败（窗口还没就绪）不该退出：下一轮恢复后继续工作
+    @Expect(resizeCursorLoopGivesUp(1), false)
+    @Expect(resizeCursorLoopGivesUp(3), false)
+    @Expect(resizeCursorLoopGivesUp(100), false)
+    // 连续失败太多次（窗口销毁/句柄不可用）才放弃，避免空转
+    @Expect(resizeCursorLoopGivesUp(101), true)
+    @Expect(resizeCursorLoopGivesUp(101, maxFailures: 50), true)
+    @Expect(resizeCursorLoopGivesUp(50, maxFailures: 50), false)
+}

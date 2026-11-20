@@ -748,50 +748,82 @@ func readToastSeverity(kind: ToastKind): SelineToastSeverity {
  * 陈旧坐标。`Mouse.globalState()` 是桌面坐标，配合窗口位置/DPI 缩放换算成
  * 窗口内逻辑坐标，任何情况下都准。切换用 `DesktopApp.useBaseCursor`（SDL 光标）。
  */
+/**
+ * 一次「窗口边缘光标」采样。
+ *
+ * 可能抛异常：窗口还没建好 / 正在销毁时 SDL 会报 `Invalid window`。
+ * 抽成独立函数是为了让调用方能在循环里套 try —— 以前整段没有保护，
+ * 启动瞬间一次 `SDL_GetWindowPosition failed: Invalid window` 就把这个 30ms 循环
+ * 线程**打死**，之后整个会话都不再切换边缘光标（实测 6 次启动里 4 次出现该异常）。
+ */
+func resizeCursorTick(app: DesktopApp): Unit {
+    let scale = resizeDisplayScale
+    let windowPos = app.windowPosition()
+    // 每 30ms 抄一次窗口几何：退出时窗口已销毁，只能靠这份快照保存设置
+    windowGeometry.capture(app, resizeWindowWidth, resizeWindowHeight)
+    let global = Mouse.globalState()
+    let lx = (global.x - Float32(windowPos.x)) / scale
+    let ly = (global.y - Float32(windowPos.y)) / scale
+    let inside = lx >= Float32(0.0) && lx <= resizeWindowWidth &&
+        ly >= Float32(0.0) && ly <= resizeWindowHeight
+    var mode: Int64 = 0
+    if (inside) {
+        let nearLeft = lx <= RESIZE_EDGE_BAND
+        let nearRight = resizeWindowWidth - lx <= RESIZE_EDGE_BAND
+        let nearTop = ly <= RESIZE_EDGE_BAND
+        let nearBottom = resizeWindowHeight - ly <= RESIZE_EDGE_BAND
+        if (nearLeft || nearRight) {
+            mode = 1
+        } else if (nearTop || nearBottom) {
+            mode = 2
+        }
+    }
+    if (mode == resizeCursorMode) {
+        return
+    }
+    resizeCursorMode = mode
+
+    let target = mode
+    app.postToUi({=>
+        if (target == 1) {
+            app.useBaseCursor(SystemCursor.EwResize)
+        } else if (target == 2) {
+            app.useBaseCursor(SystemCursor.NsResize)
+        } else {
+            app.useBaseCursor(SystemCursor.Default)
+        }
+    })
+}
+
+/** 边缘光标循环连续失败多少次后放弃（纯函数，便于单测）。 */
+func resizeCursorLoopGivesUp(failures: Int64, maxFailures!: Int64 = 100): Bool {
+    failures > maxFailures
+}
+
 func startResizeCursorLoop(state: AppState): Unit {
     let app = state.window()
     let _ = spawn {=>
+        var failures: Int64 = 0
         while (true) {
             sleep(30 * Duration.millisecond)
             if (resizeWindowWidth <= Float32(1.0) || resizeWindowHeight <= Float32(1.0)) {
                 continue
             }
-            let scale = resizeDisplayScale
-            let windowPos = app.windowPosition()
-            // 每 30ms 抄一次窗口几何：退出时窗口已销毁，只能靠这份快照保存设置
-            windowGeometry.capture(app, resizeWindowWidth, resizeWindowHeight)
-            let global = Mouse.globalState()
-            let lx = (global.x - Float32(windowPos.x)) / scale
-            let ly = (global.y - Float32(windowPos.y)) / scale
-            let inside = lx >= Float32(0.0) && lx <= resizeWindowWidth &&
-                ly >= Float32(0.0) && ly <= resizeWindowHeight
-            var mode: Int64 = 0
-            if (inside) {
-                let nearLeft = lx <= RESIZE_EDGE_BAND
-                let nearRight = resizeWindowWidth - lx <= RESIZE_EDGE_BAND
-                let nearTop = ly <= RESIZE_EDGE_BAND
-                let nearBottom = resizeWindowHeight - ly <= RESIZE_EDGE_BAND
-                if (nearLeft || nearRight) {
-                    mode = 1
-                } else if (nearTop || nearBottom) {
-                    mode = 2
+            try {
+                resizeCursorTick(app)
+                failures = 0
+            } catch (failure: Exception) {
+                failures += 1
+                // 只记前 3 次，避免刷爆日志
+                if (failures <= 3) {
+                    writeDebugLog("resize cursor loop failed: ${failure.message}")
+                }
+                // 连续失败太多次说明窗口已经销毁 / 句柄不可用：退出线程，别空转
+                if (resizeCursorLoopGivesUp(failures)) {
+                    writeDebugLog("resize cursor loop: give up after ${failures} failures")
+                    return
                 }
             }
-            if (mode == resizeCursorMode) {
-                continue
-            }
-            resizeCursorMode = mode
-
-            let target = mode
-            app.postToUi({=>
-                if (target == 1) {
-                    app.useBaseCursor(SystemCursor.EwResize)
-                } else if (target == 2) {
-                    app.useBaseCursor(SystemCursor.NsResize)
-                } else {
-                    app.useBaseCursor(SystemCursor.Default)
-                }
-            })
         }
     }
 }

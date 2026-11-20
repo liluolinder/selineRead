@@ -1862,6 +1862,28 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+### 边缘光标循环被一次 SDL 异常打死（启动期竞态）
+
+**现象**：连续启动 6 次，有 **4 次**在 stderr 打印
+`An exception has occurred: SDL_GetWindowPosition failed: Invalid window`。
+
+**影响**：`startResizeCursorLoop` 是 30ms 轮询：读窗口位置 → 判断鼠标是否在窗口边缘 →
+切换 EW/NS 光标。整段**没有 try/catch**，启动瞬间窗口句柄还没就绪时抛的那一次异常
+直接把循环线程打死 —— 之后整个会话窗口边缘都不会再变成"左右/上下调整"光标（静默失效）。
+
+**修复**：
+
+- 把单次采样抽成 `resizeCursorTick(app)`（可能抛），循环里套 `try/catch`：
+  偶发失败只记日志、下一轮重试；连续失败 >100 次（窗口已销毁）才退出，避免空转；
+- 放弃判定抽成纯函数 `resizeCursorLoopGivesUp()` 并加单测（偶发/阈值边界）。
+
+**复测**（同样启动 6 次）：stderr 里 `Invalid window` 异常 **4/6 → 0/6**；
+其中一次被 catch 到并记录 `resize cursor loop failed: ...`，循环继续工作。
+→ `cjpm test` **146/146**。
+
+> 仍未覆盖：被强杀后 700ms 内立刻重启，有约 1/5 概率窗口创建失败、进程直接退出
+> （正常关闭再打开 6/6 正常）。这属于"杀进程"这种非用户流程，暂未加重试逻辑规避。
+
 ### 错误行文案从「客户端未就绪」改成用户能懂的话
 
 上一轮给评论/网站下载记录补错误态时沿用了内部说法「客户端未就绪」——这是**开发者术语**，
