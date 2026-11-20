@@ -51,6 +51,8 @@ private func diagPageName(state: AppState): String {
 
 /** 会话开始标记：日志里从这里往后就是本次手动测试。 */
 public func diagSessionStart(): Unit {
+    // 日志跨会话一直追加（每次运行十几 KB），太大先清空，只留最近的排查信息
+    rotateDebugLogIfLarge()
     writeDebugLog("=== DIAG SESSION START ===")
 }
 

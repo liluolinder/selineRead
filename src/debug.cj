@@ -18,6 +18,27 @@ public func debugLogPath(): String {
     Path(temp).join("seline_read_debug.log").toString()
 }
 
+/** 调试日志超过这个体积就在下次启动时清空（跨会话会一直追加，实测每次运行 +13KB）。 */
+let DEBUG_LOG_MAX_BYTES: Int64 = 1024 * 1024
+
+/** 调试日志是否该在会话开始时清空（纯函数，便于单测）。 */
+func shouldRotateDebugLog(sizeBytes: Int64): Bool {
+    sizeBytes > DEBUG_LOG_MAX_BYTES
+}
+
+/** 太大就清空（失败静默：清不掉也只是日志大一点）。 */
+func rotateDebugLogIfLarge(): Unit {
+    try {
+        if (!shouldRotateDebugLog(fileSizeOrZero(debugLogPath()))) {
+            return
+        }
+        File.writeTo(Path(debugLogPath()), Array<Byte>())
+        writeDebugLog("=== debug log rotated (> ${DEBUG_LOG_MAX_BYTES / 1024 / 1024}MB) ===")
+    } catch (_: Exception) {
+        ()
+    }
+}
+
 /** 追加一行调试日志（失败静默：日志不该影响主流程）。 */
 public func writeDebugLog(text: String): Unit {
     try {

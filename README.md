@@ -319,6 +319,24 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 剪贴板失败不再白复制：递增退避重试 + 诊断信息落文件
+
+实测发现 Windows 上剪贴板经常被别的程序短暂占住，`SDL_SetClipboardText` 直接报
+`Couldn't open clipboard: 操作成功完成`（Windows 的 GetLastError=0，SDL 文案很迷惑）。
+原来只重试 3 次 × 固定 100ms（共 300ms），失败就只弹一句 toast——**用户复制诊断信息时白忙一次**。
+
+- 重试改成**递增退避**：100/200/300/400/500ms，最多 5 次（约 1.5s），
+  `clipboardRetryDelayMs()` 纯函数 + 单测；
+- **诊断信息**在剪贴板仍失败时自动写到 `%TEMP%\seline_read_diagnostics.txt`，
+  toast 改成「剪贴板被占用，已保存到 <路径>」——用户还能把文件发给别人；
+- 诊断信息里的「日志」一行顺带带上**日志体积**（`…（1 KB）`）。
+
+验证（真机）：
+- 正常路径：剪贴板可写时 `clipboard: …` + 成功 toast；
+- 失败路径：故意让剪贴板被占用 → 日志 `clipboard failed` → 重试约 1.5s →
+  `clipboard fallback file: …` + toast 带路径，落盘文件内容就是完整诊断块（402 字节）；
+- 单测 `clipboardRetryBackoffAndFallback`（退避递增 / 兜底路径 / 真写真读）→ `cjpm test` **130/130**。
+
 ## 验收探针默认不再写用户配置（config 保护 + 显式放行开关）
 
 上一轮拦住了"探针运行写窗口几何"，这轮把**配置写入**也拦住：以前跑一次带探针的截图，

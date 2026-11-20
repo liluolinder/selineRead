@@ -1024,6 +1024,14 @@ private func logSmokeStep(progress: SmokeTourProgress, title: String): Unit {
     writeDebugLog("smoke: step ${progress.step} ${title}")
 }
 
+/** 剪贴板写入重试次数（Windows 上剪贴板常被别的程序短暂占用，实测会失败）。 */
+let CLIPBOARD_RETRY_ATTEMPTS: Int64 = 5
+
+/** 第 n 次重试前的等待毫秒（remaining 越大等得越久：100/200/300…，总约 1.5s）。 */
+func clipboardRetryDelayMs(remaining: Int64): Int64 {
+    (CLIPBOARD_RETRY_ATTEMPTS - remaining + 1) * 100
+}
+
 public class AppState {
     /**
      * 是否允许写用户数据（config.json / downloads.json）。
@@ -1620,32 +1628,51 @@ public class AppState {
     }
 
     /** 写剪贴板 + 提示（失败给错误 toast，不影响主流程）。 */
-    private func copyTextToClipboard(text: String, successMessage: String): Unit {
-        attemptClipboardWrite(text, successMessage, 3)
+    private func copyTextToClipboard(text: String, successMessage: String,
+        fallbackFile!: String = ""): Unit {
+        attemptClipboardWrite(text, successMessage, CLIPBOARD_RETRY_ATTEMPTS, fallbackFile)
+    }
+
+    /** 诊断信息的兜底文件：剪贴板被占用时写这里，别让用户白复制一次。 */
+    public func diagnosticsFallbackPath(): String {
+        Path(getVariable("TEMP") ?? ".").join("seline_read_diagnostics.txt").toString()
     }
 
     /**
      * 真正写剪贴板；Windows 剪贴板是**独占资源**（别的程序刚打开时会失败），
-     * 所以失败后退避 100ms 在 UI 线程重试几次。
+     * 所以失败后按 100/200/300… ms 退避在 UI 线程重试（总共约 1.5s）。
      *
      * 不能直接在后台线程调 `Clipboard.setText`：SDL 剪贴板 API 要求主线程。
+     * 最后仍失败且给了 `fallbackFile` 就写入文件并告诉用户路径（诊断为典型场景）。
      */
     private func attemptClipboardWrite(text: String, successMessage: String,
-        remaining: Int64): Unit {
+        remaining: Int64, fallbackFile: String): Unit {
         try {
             Clipboard.setText(text)
             showToastNow(successMessage, kind: ToastKind.Success)
             writeDebugLog("clipboard: ${text}")
         } catch (failure: Exception) {
-            if (remaining <= 0) {
-                showToastNow("复制失败：剪贴板被其它程序占用，请稍后再试", kind: ToastKind.Error)
-                writeDebugLog("clipboard failed: ${failure.message}")
+            if (remaining > 0) {
+                let delay = clipboardRetryDelayMs(remaining)
+                let _ = spawn {=>
+                    sleep(delay * Duration.millisecond)
+                    postToUi({=> attemptClipboardWrite(text, successMessage, remaining - 1,
+                        fallbackFile) })
+                }
                 return
             }
-            let _ = spawn {=>
-                sleep(100 * Duration.millisecond)
-                postToUi({=> attemptClipboardWrite(text, successMessage, remaining - 1) })
+            writeDebugLog("clipboard failed: ${failure.message}")
+            if (!fallbackFile.isEmpty()) {
+                try {
+                    File.writeTo(Path(fallbackFile), text.toArray())
+                    showToastNow("剪贴板被占用，已保存到 ${fallbackFile}", kind: ToastKind.Success)
+                    writeDebugLog("clipboard fallback file: ${fallbackFile}")
+                    return
+                } catch (_: Exception) {
+                    ()
+                }
             }
+            showToastNow("复制失败：剪贴板被其它程序占用，请稍后再试", kind: ToastKind.Error)
         }
     }
 
@@ -1669,7 +1696,8 @@ public class AppState {
         lines.add("站点：${activeSite.value}（种子站 ${seedSite.value}）")
         lines.add("下载目录：${downloadDir.value}")
         lines.add("配置目录：${appDataDir().toString()}")
-        lines.add("日志：${debugLogPath()}")
+        // 带上大小：用户反馈"日志打不开/太大"时一眼能看出来
+        lines.add("日志：${debugLogPath()}（${formatBytes(fileSizeOrZero(debugLogPath()))}）")
         lines.add("最近错误：${if (error.value.isEmpty()) { "无" } else { error.value }}")
         var text = ""
         for (line in lines) {
@@ -1680,13 +1708,9 @@ public class AppState {
 
     /** 把诊断信息复制到剪贴板。 */
     public func copyDiagnostics(): Unit {
-        try {
-            Clipboard.setText(diagnosticsText())
-            showToastNow("诊断信息已复制，可直接贴给别人", kind: ToastKind.Success)
-            writeDebugLog("diagnostics copied to clipboard")
-        } catch (failure: Exception) {
-            showToastNow("复制失败：${failure.message}", kind: ToastKind.Error)
-        }
+        // 走统一的重试 + 兜底：剪贴板被占用时写到文件，用户还能把文件发给别人
+        copyTextToClipboard(diagnosticsText(), "诊断信息已复制，可直接贴给别人",
+            fallbackFile: diagnosticsFallbackPath())
     }
 
     /* -------------------------------------------------- 书籍右键菜单 */

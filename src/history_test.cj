@@ -2191,3 +2191,34 @@ func configWriteGuardRules(): Unit {
     // 持久化验收显式允许：写
     @Expect(shouldSkipConfigWrite(true, true), false)
 }
+
+@Test
+func debugLogRotationRules(): Unit {
+    @Expect(shouldRotateDebugLog(0), false)
+    @Expect(shouldRotateDebugLog(1024), false)
+    @Expect(shouldRotateDebugLog(DEBUG_LOG_MAX_BYTES), false)
+    @Expect(shouldRotateDebugLog(DEBUG_LOG_MAX_BYTES + 1), true)
+    // 诊断信息里要能看到日志路径和体积
+    let state = AppState(persist: false)
+    let text = state.diagnosticsText()
+    @Expect(text.contains("日志："), true)
+    @Expect(text.contains("seline_read_debug.log"), true)
+    @Expect(text.contains("日志：${debugLogPath()}（"), true)
+}
+
+@Test
+func clipboardRetryBackoffAndFallback(): Unit {
+    let state = AppState(persist: false)
+    // 退避是递增的（100/200/300…），不是固定 100ms
+    @Expect(clipboardRetryDelayMs(5), 100)
+    @Expect(clipboardRetryDelayMs(4), 200)
+    @Expect(clipboardRetryDelayMs(1), 500)
+    // 兜底文件路径在 TEMP 下、文件名固定
+    let path = state.diagnosticsFallbackPath()
+    @Expect(path.endsWith("seline_read_diagnostics.txt"), true)
+    // 兜底写入可用（真写文件再读回再删）
+    File.writeTo(Path(path), "diagnostics fallback test".toArray())
+    let read = String.fromUtf8(File.readFrom(Path(path)))
+    @Expect(read, "diagnostics fallback test")
+    remove(Path(path))
+}
