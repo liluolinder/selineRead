@@ -1862,6 +1862,15 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+### 「未完成下载」数字不再过期（下载状态一变就重扫）
+
+`ensurePartialDownloadsScanned` 原来每个会话只扫一次：用户停止/下载失败/下载完成后，
+设置页里「N 个 · X MB」还是旧数字（比如刚停下了一个下载，页面仍写 0 个）。
+
+现在：完成 / 失败 / 停止三个回调里调 `invalidatePartialDownloadScan()`（**只翻标记、不做 IO**），
+下次进下载设置页自动重扫；旧数字先保留不清零，避免页面闪一下 0。
+单测覆盖：扫过 → 失效 → 再扫覆盖，数字生命周期符合预期。→ `cjpm test` **144/144**。
+
 ### 断网也能验详情页：新增 `SELINE_READ_FAKE_DETAIL` 离线假详情页
 
 上一轮的「已下载」按钮因为站点不可达没能截到图。这轮补了个**离体验收探针**：

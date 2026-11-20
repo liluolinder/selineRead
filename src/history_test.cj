@@ -2621,3 +2621,23 @@ func detailDownloadedStateLabel(): Unit {
         case None => @Fail("应能找到最新的完成记录")
     }
 }
+
+@Test
+func partialScanInvalidationOnDownloadChange(): Unit {
+    let state = AppState(persist: false)
+    // 扫过一次：数字 + done
+    state.applyPartialDownloadSummary(2, 4096)
+    @Expect(state.partialDownloadScanDone.value, true)
+    @Expect(state.partialDownloadCount.value, 2)
+    @Expect(state.partialDownloadBytes.value, 4096)
+    // 下载状态变化（完成/失败/停止）→ 标记需要重扫
+    state.invalidatePartialDownloadScan()
+    @Expect(state.partialDownloadScanDone.value, false)
+    // 旧数字先留着（不清零），等下次进设置页重扫覆盖，避免页面"闪 0"
+    @Expect(state.partialDownloadCount.value, 2)
+    // 重扫结果覆盖并恢复 done
+    state.applyPartialDownloadSummary(0, 0)
+    @Expect(state.partialDownloadScanDone.value, true)
+    @Expect(state.partialDownloadCount.value, 0)
+    @Expect(state.partialDownloadBytes.value, 0)
+}

@@ -3195,6 +3195,16 @@ public class AppState {
         }
     }
 
+    /**
+     * 下载状态变了（完成 / 失败 / 停止）→ 标记「未完成下载」需要重新统计。
+     *
+     * 只翻标记、不做 IO：真正扫描仍发生在进入下载设置页时（`ensurePartialDownloadsScanned`）。
+     * 不这么做的话：设置页显示的还是上次的旧数字（比如刚停止一个下载，页面仍写 0 个）。
+     */
+    public func invalidatePartialDownloadScan(): Unit {
+        partialDownloadScanDone.value = false
+    }
+
     /** 后台扫描结果回到 UI 线程。 */
     public func applyPartialDownloadSummary(count: Int64, bytes: Int64): Unit {
         partialDownloadCount.value = count
@@ -6489,6 +6499,8 @@ public class AppState {
                         downloadLogAppend("done task=${taskId} ${logBytes(item.totalBytes)} " +
                             "elapsed=${elapsedMs / 1000}.${elapsedMs % 1000 / 100}s avg=${logBytes(avg)}/s")
                         writeDebugLog("download complete: ${taskId} ${fileName}")
+                        // 完成时 .tmp 续存点已被引擎删掉：设置页的"未完成下载"数字要跟着变
+                        invalidatePartialDownloadScan()
                         showToast("《${item.title}》下载完成", kind: ToastKind.Success)
                         persistDownloadHistory()
                     })
@@ -6504,6 +6516,8 @@ public class AppState {
                         item.error = failure.message
                         downloadsTick.value += 1
                         writeDebugLog("download failed: ${taskId} ${failure.message}")
+                        // 失败可能留下 .tmp 续存点
+                        invalidatePartialDownloadScan()
                         showToast("《${item.title}》下载失败：${shortDownloadError(failure.message)}",
                             kind: ToastKind.Error)
                         persistDownloadHistory()
@@ -6519,6 +6533,8 @@ public class AppState {
                             item.status = DL_STOPPED
                         }
                         downloadsTick.value += 1
+                        // 停止会保留 .tmp 续存点：设置页"未完成下载"要重新数
+                        invalidatePartialDownloadScan()
                         persistDownloadHistory()
                     })
                 })
