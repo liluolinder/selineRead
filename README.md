@@ -1862,6 +1862,36 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+## 性能测量方法（可复现，`scripts/measure_pages.ps1`）
+
+性能数字最容易测错。踩过两个坑，现在都固化进脚本了：
+
+1. **别信 `PERF avg` 的历史值**：它以前把启动帧（建窗口/首帧布局，单帧 300~900ms）
+   也算进平均，同一页面能测出 37ms 而逐帧中位数只有 17ms。`PerfStats` 现已跳过前 30 帧
+   （日志 `warmupSkipped=30`），但最稳的还是直接看逐帧 `F <tick> <ms>` 行；
+2. **别把 tick/ms 塞进普通数组再过滤**：PowerShell 会平铺结果、`$_[0]` 失效、
+   过滤条件永远为空（因此一度得出"优化前后一样快"的错误结论）。脚本里用
+   `[pscustomobject]` 存，绝不展开。
+
+用法（debug 构建，探针只在 debug 里有）：
+
+```powershell
+pwsh -NoProfile -File scripts\measure_pages.ps1                       # 9 个页面全测
+pwsh -NoProfile -File scripts\measure_pages.ps1 -Targets settings,home -Seconds 14
+```
+
+脚本对每页启动 `--perf` + `SELINE_READ_SCROLL_PERF_TARGET=<页>` + `SELINE_READ_SCROLL_PERF=150`，
+只统计**滚动窗口**（tick 55..400）内的帧，输出 median / p90 / >33ms 慢帧数。
+
+**第 126 轮全量结果（1280x820，滚动 150 步）**
+
+| 页面 | median | p90 | >33ms |
+| --- | --- | --- | --- |
+| 首页 / 搜索 / 收藏 / 书单 / 详情 / 下载 / 设置 / 账号 / 书单详情 | **17ms** | **18ms** | **0**（收藏页 1 帧） |
+
+9 个页面滚动期都贴着 vsync（16.7ms），基本没有慢帧。设置页在把行文字改成自绘后
+从 25ms 降到 17ms（见下方"设置页滚动 25ms → 17ms"一节）。
+
 ## 性能
 
 实测（1280x820，debug 构建，`FRAME` 心跳日志）：

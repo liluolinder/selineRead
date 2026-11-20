@@ -1,0 +1,113 @@
+<#
+.SYNOPSIS
+    Trustworthy per-page frame-time measurement (debug build + probe-driven scroll).
+
+.DESCRIPTION
+    Why a dedicated script: frame timings are easy to mis-measure. Two traps, both hit before:
+
+    1) Do NOT trust `PERF avg`. It used to include startup frames (window creation, first
+       layout: 300~900ms each), so the same page measured 37ms while the per-frame median
+       was 17ms. `PerfStats` now skips the first 30 frames (`warmupSkipped=30` in the log),
+       but the safest signal is still the per-frame `F <tick> <ms>` lines.
+    2) Do NOT collect tick/ms into plain arrays and filter them. PowerShell flattens the
+       result, `$_[0]` stops working, the filter matches nothing, and you conclude "old and
+       new are equally fast" (that happened). Use [pscustomobject]; never flatten.
+
+    Flow: launch target/debug/bin/main.exe per page (debug is required: SELINE_READ_* probes
+    are stripped from release), pass `--perf` (writes `F` lines) plus
+    SELINE_READ_SCROLL_PERF_TARGET=<page> and SELINE_READ_SCROLL_PERF=<steps>
+    (continuous scrolling starting 1.2s after startup). Then count only frames inside the
+    scroll window (default tick 55..400) and report median / p90 / frames over 33ms.
+
+    Pass criteria: median near vsync (16~17ms), p90 <= 20ms, >33ms close to zero.
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts\measure_pages.ps1
+    pwsh -NoProfile -File scripts\measure_pages.ps1 -Targets settings,account -Seconds 12
+#>
+param(
+    [string[]]$Targets = @("home", "search", "favorites", "booklists", "detail",
+        "downloads", "settings", "account", "booklistdetail"),
+    [int]$Steps = 150,
+    [int]$Seconds = 17,
+    [int]$WindowFrom = 55,
+    [int]$WindowTo = 400,
+    [int]$SlowMs = 33,
+    [string]$ExeDir = ""
+)
+
+$ErrorActionPreference = "Stop"
+# `powershell -File x.ps1 -Targets a,b` passes that as ONE string, so split on commas
+# here to support both the array form and the comma-separated form.
+$Targets = @($Targets | ForEach-Object { $_ -split ',' } |
+    ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+$repo = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($ExeDir)) {
+    $ExeDir = Join-Path $repo "target\debug\bin"
+}
+$exe = Join-Path $ExeDir "main.exe"
+if (-not (Test-Path $exe)) {
+    throw "missing $exe -- run 'cjpm build -g' first (probes are debug-only)"
+}
+$log = Join-Path $env:TEMP "seline_read_debug.log"
+
+function Measure-One([string]$target) {
+    Get-Process main -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Milliseconds 600
+    Remove-Item $log -ErrorAction SilentlyContinue
+
+    $env:SELINE_READ_SCROLL_PERF_TARGET = $target
+    $env:SELINE_READ_SCROLL_PERF = "$Steps"
+    $proc = Start-Process -FilePath $exe -WorkingDirectory $repo `
+        -ArgumentList @("--window=1280x820", "--perf", "--settle=900") `
+        -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds $Seconds
+    if (-not $proc.HasExited) { $proc.Kill() }
+
+    Remove-Item Env:SELINE_READ_SCROLL_PERF_TARGET -ErrorAction SilentlyContinue
+    Remove-Item Env:SELINE_READ_SCROLL_PERF -ErrorAction SilentlyContinue
+
+    # Parse line by line into objects -- never into flat arrays (trap 2 above).
+    $rows = [System.Collections.Generic.List[object]]::new()
+    foreach ($line in (Get-Content $log -ErrorAction SilentlyContinue)) {
+        if ($line -match '^F (\d+) (\d+)$') {
+            $rows.Add([pscustomobject]@{ tick = [int]$Matches[1]; ms = [int]$Matches[2] })
+        }
+    }
+    if ($rows.Count -lt 100) {
+        return [pscustomobject]@{ Page = $target; Samples = 0; Median = 0; P90 = 0; Slow = 0 }
+    }
+
+    $win = @($rows | Where-Object { $_.tick -ge $WindowFrom -and $_.tick -le $WindowTo } |
+        ForEach-Object { $_.ms } | Sort-Object)
+    if ($win.Count -lt 20) {
+        return [pscustomobject]@{ Page = $target; Samples = $win.Count; Median = 0; P90 = 0; Slow = 0 }
+    }
+    return [pscustomobject]@{
+        Page    = $target
+        Samples = $win.Count
+        Median  = $win[[int]($win.Count / 2)]
+        P90     = $win[[int]($win.Count * 0.9)]
+        Slow    = @($win | Where-Object { $_ -gt $SlowMs }).Count
+    }
+}
+
+Write-Host "scroll perf (debug + --perf, window tick $WindowFrom..$WindowTo, slow > ${SlowMs}ms)"
+Write-Host ("{0,-16} {1,8} {2,9} {3,8} {4,8}" -f "page", "samples", "median", "p90", "slow")
+$bad = 0
+foreach ($t in $Targets) {
+    $r = Measure-One $t
+    if ($r.Samples -eq 0) {
+        Write-Host ("{0,-16} {1,8}  (not enough samples -- check the probe fired)" -f $r.Page, $r.Samples)
+        $bad += 1
+        continue
+    }
+    Write-Host ("{0,-16} {1,8} {2,7}ms {3,6}ms {4,8}" -f $r.Page, $r.Samples, $r.Median, $r.P90, $r.Slow)
+    if ($r.Median -gt 25 -or $r.Slow -gt 10) { $bad += 1 }
+}
+Write-Host ""
+if ($bad -eq 0) {
+    Write-Host "OK: every page scrolls near vsync with few slow frames -- no obvious jank."
+} else {
+    Write-Host "WARN: $bad page(s) need attention (median > 25ms or slow > 10)."
+}
