@@ -6455,6 +6455,38 @@ public class AppState {
     }
 
     /** 清空已结束的记录（进行中的保留）。 */
+    /**
+     * 扫描下载目录，把「目录里存在但列表里没有」的电子书登记进下载列表。
+     *
+     * 之前下载记录只覆盖本应用发起的下载：downloads.json 被删、换机器、
+     * 或者文件是别的程序下到同一个目录时，下载页就是空的（用户以为丢了）。
+     */
+    public func scanDownloadDirForLocalFiles(): Unit {
+        let dir = downloadDir.value
+        if (dir.isEmpty()) {
+            showToastNow("还没设置下载目录", kind: ToastKind.Error)
+            return
+        }
+        let known = ArrayList<String>()
+        for (item in downloadItems.value) {
+            if (!item.savePath.isEmpty()) {
+                known.add(item.savePath)
+            }
+        }
+        let found = localDownloadItemsFromDir(dir, known)
+        if (found.isEmpty()) {
+            showToastNow("下载目录里没有未登记的书", kind: ToastKind.Info)
+            return
+        }
+        for (item in found) {
+            downloadItems.value.add(item)
+        }
+        downloadsTick.value += 1
+        persistDownloadHistory()
+        showToastNow("已登记 ${found.size} 个下载文件", kind: ToastKind.Success)
+        writeDebugLog("scan download dir: imported ${found.size} files from ${dir}")
+    }
+
     /** 点「清空记录」：先确认（只清列表记录、不动磁盘文件，要说清楚）。 */
     public func askClearFinishedDownloads(): Unit {
         if (!hasFinishedDownloads()) {
@@ -6523,6 +6555,11 @@ public class AppState {
      */
     private func persistDownloadHistory(): Unit {
         if (!persistenceEnabled) {
+            return
+        }
+        // 验收探针不是用户正常使用：别把种子/扫描测试数据写进用户 downloads.json
+        if (shouldSkipConfigWrite(probeRunActive, probeConfigWritesAllowed)) {
+            writeDebugLog("downloads.json write skipped: probe run")
             return
         }
         let file = DownloadsFile()

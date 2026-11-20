@@ -11,6 +11,8 @@ package seline_read
 
 import std.convert.*
 import std.env.getVariable
+// 扫描下载目录的验收探针要临时造文件
+import std.fs.{Directory, File, Path}
 import chui.*
 import seline_ui.*
 class PerfStats {
@@ -669,6 +671,28 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.settingsScroll.value = target })
             sleep(900 * Duration.millisecond)
             app.postToUi({=> state.settingsScroll.value = target })
+        }
+    }
+    if ((getVariable("SELINE_READ_SCAN_DIR_SHOT") ?? "") == "1") {
+        // 截图用：造一个临时下载目录（2 个电子书 + 1 张图），扫描登记后停在下载页
+        let scanDir = Path(getVariable("TEMP") ?? ".").join("seline-scan-probe")
+        let _ = spawn {=>
+            sleep(2000 * Duration.millisecond)
+            try {
+                Directory.create(scanDir, recursive: true)
+                File.writeTo(scanDir.join("三体全集 (z-library.sk, 1lib.sk, z-lib.sk).epub"),
+                    "fake-epub-1".toArray())
+                File.writeTo(scanDir.join("人类简史.pdf"), "fake-pdf".toArray())
+                File.writeTo(scanDir.join("cover.png"), "not-a-book".toArray())
+            } catch (_: Exception) {
+                ()
+            }
+            app.postToUi({=>
+                state.downloadDir.value = scanDir.toString()
+                state.setRootTab(TAB_DOWNLOADS)
+                state.scanDownloadDirForLocalFiles()
+                writeDebugLog("scan dir shot: items=${state.downloadItems.value.size}")
+            })
         }
     }
     if ((getVariable("SELINE_READ_SEARCH_TIMEOUT_SHOT") ?? "") == "1") {

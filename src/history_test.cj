@@ -2303,3 +2303,37 @@ func sectionTimeoutWatchdog(): Unit {
     // 未知 kind：空操作不崩
     closed.handleSectionTimeout("unknown", 0)
 }
+
+@Test
+func downloadDirScanHelpers(): Unit {
+    @Expect(isBookFileName("三体.epub"), true)
+    @Expect(isBookFileName("三体.EPUB"), true)
+    @Expect(isBookFileName("paper.pdf"), true)
+    @Expect(isBookFileName("cover.png"), false)
+    @Expect(isBookFileName("README"), false)
+    @Expect(isBookFileName(".epub"), false)
+    @Expect(titleFromBookFileName("三体.epub"), "三体")
+    @Expect(titleFromBookFileName("蛤蟆先生 (z-library.sk, 1lib.sk, z-lib.sk).epub"),
+        "蛤蟆先生")
+    @Expect(titleFromBookFileName("围城（出版七十周年纪念）.epub"), "围城（出版七十周年纪念）")
+    let dir = Path("target").join("scan-test-dir")
+    // 目录可能在上一次测试里已存在：Cangjie 的 create(recursive) 对已存在目录会抛
+    try {
+        Directory.create(dir, recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    File.writeTo(dir.join("b.epub"), "abc".toArray())
+    File.writeTo(dir.join("a.PDF"), "ab".toArray())
+    File.writeTo(dir.join("ignore.png"), "x".toArray())
+    let known = ArrayList<String>()
+    known.add(dir.join("b.epub").toString())
+    let found = localDownloadItemsFromDir(dir.toString(), known)
+    @Expect(found.size, 1)
+    @Expect(found[0].title, "a")
+    @Expect(found[0].status, DL_COMPLETED)
+    @Expect(found[0].totalBytes, 2)
+    @Expect(found[0].savePath.endsWith("a.PDF"), true)
+    @Expect(localDownloadItemsFromDir(
+        Path("target").join("no-such-dir-xyz").toString(), ArrayList<String>()).size, 0)
+}

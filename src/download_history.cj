@@ -13,6 +13,7 @@ package seline_read
 // 宏生成的 fromJsonValue/toJsonValue 会引用 HashMap，所以这里两个集合都要导入。
 import std.collection.{ArrayList, HashMap}
 import std.fs.{Directory, File, Path, exists}
+import std.sort.sort
 // CJson 宏生成的 fromJsonValue / toJsonValue 直接用 JsonValue / JsonObject 等类型。
 import stdx.encoding.json.*
 import CJson.*
@@ -20,6 +21,120 @@ import CJson.jsonmacro.*
 
 /** 下载记录最多保留条数（防止历史无限增长）。 */
 let DOWNLOAD_HISTORY_CAP: Int64 = 200
+
+/** 扫描下载目录时认作电子书的扩展名（小写）。 */
+let BOOK_FILE_EXTENSIONS: Array<String> = ["epub", "pdf", "mobi", "azw3", "azw", "fb2", "djvu",
+    "txt", "cbz", "cbr"]
+
+/** 文件名的小写扩展名（不含点）；没有扩展名返回空串。 */
+func fileExtensionOf(name: String): String {
+    match (name.lastIndexOf(".")) {
+        case Some(at) =>
+            if (at <= 0 || at + 1 >= name.size) {
+                ""
+            } else {
+                name[(at + 1)..].toAsciiLower()
+            }
+        case None => ""
+    }
+}
+
+/** 文件名是否像电子书（按扩展名判断）。 */
+func isBookFileName(name: String): Bool {
+    let ext = fileExtensionOf(name)
+    if (ext.isEmpty()) {
+        return false
+    }
+    for (candidate in BOOK_FILE_EXTENSIONS) {
+        if (candidate == ext) {
+            return true
+        }
+    }
+    false
+}
+
+/**
+ * 从文件名生成标题：去扩展名，再去掉站点追加的后缀。
+ *
+ * 站点下载的文件名长这样：`蛤蟆先生… (z-library.sk, 1lib.sk, z-lib.sk).epub`，
+ * 标题只留前半段；普通的 `（全三册）` 这种括号不动。
+ */
+func titleFromBookFileName(name: String): String {
+    var base = name
+    match (name.lastIndexOf(".")) {
+        case Some(at) =>
+            if (at > 0) {
+                base = name[..at]
+            }
+        case None => ()
+    }
+    for (marker in [" (z-library", " (1lib", " (z-lib"]) {
+        match (base.indexOf(marker)) {
+            case Some(at) =>
+                if (at > 0) {
+                    base = base[..at]
+                }
+            case None => ()
+        }
+    }
+    base.trimAscii()
+}
+
+/** 路径判重用的键（Windows 大小写不敏感）。 */
+func downloadPathKey(path: String): String {
+    path.replace("\\", "/").toAsciiLower()
+}
+
+/**
+ * 扫描下载目录：返回"目录里有、记录里没有"的下载条目（按路径判重）。
+ *
+ * 用途：`downloads.json` 被删/换机器/文件是别的程序下载的时，下载页能通过
+ * 「扫描下载目录」把这些文件重新登记出来（只是登记，不改文件）。
+ */
+func localDownloadItemsFromDir(dir: String, knownPaths: ArrayList<String>): ArrayList<DownloadItem> {
+    let items = ArrayList<DownloadItem>()
+    if (dir.isEmpty()) {
+        return items
+    }
+    let dirPath = Path(dir)
+    if (!exists(dirPath)) {
+        return items
+    }
+    let known = HashMap<String, Bool>()
+    for (path in knownPaths) {
+        if (!path.isEmpty()) {
+            known[downloadPathKey(path)] = true
+        }
+    }
+    let found = ArrayList<DownloadItem>()
+    let infos = try {
+        Directory.readFrom(dirPath)
+    } catch (_: Exception) {
+        return items
+    }
+    for (info in infos) {
+        if (info.isDirectory() || !isBookFileName(info.name)) {
+            continue
+        }
+        let full = dirPath.join(info.name).toString()
+        if (known.contains(downloadPathKey(full))) {
+            continue
+        }
+        let item = DownloadItem("local:${info.name}", titleFromBookFileName(info.name))
+        item.fileName = info.name
+        item.savePath = full
+        item.status = DL_COMPLETED
+        item.totalBytes = info.size
+        item.downloadedBytes = info.size
+        found.add(item)
+    }
+    // 目录顺序不保证：按标题排一下，导入后的顺序稳定
+    sort(found, key: {item => item.title.toAsciiLower()}, stable: true)
+    for (item in found) {
+        items.add(item)
+    }
+    items
+}
 
 /** 一条下载记录（`downloads.json` 的列表项）。 */
 @JsonSerializable

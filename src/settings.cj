@@ -1098,6 +1098,9 @@ func downloadToolbar(state: AppState): Unit {
             // 手机上「匹配 N 个 + 重试 + 排序 + 清空」一行放不下（实测排序被切掉），
             // 所以手机把排序/清空挪到第二行。
             if (!isMobileLayout()) {
+                // 目录里有、列表里没有的书（记录被删/外部下载）可以一键登记回来
+                SelineButton("扫描目录", {=> state.scanDownloadDirForLocalFiles()},
+                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
                 SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                     glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
                 if (clearOnTopRow) {
@@ -1109,6 +1112,8 @@ func downloadToolbar(state: AppState): Unit {
         if (isMobileLayout()) {
             HStack(spacing: vp(SELINE_SPACE_SM)) {
                 Spacer()
+                SelineButton("扫描", {=> state.scanDownloadDirForLocalFiles()},
+                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
                 SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                     glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
                 if (hasFinished) {
