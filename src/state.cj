@@ -813,6 +813,20 @@ func fileSizeOrZero(path: String): Int64 {
     }
 }
 
+/**
+ * 打开下载日志（设置 → 下载说明）。
+ *
+ * 之前设置页只写了"失败原因会写进 download-log.log"，却没有入口 ——
+ * 用户排障还得自己去 .seline-app\SelineRead 里翻。
+ * 先 ensure 一次，保证文件存在（否则系统"打开"会弹找不到文件）。
+ */
+func openDownloadLogForUi(): Unit {
+    ensureDownloadLog()
+    selineOpenFile(downloadLogPath())
+}
+
+
+
 /** 打开下载日志（幂等）。顺便把 HTTP 超时调大：默认 60 秒对几十 MB 的书太短。 */
 public func ensureDownloadLog(): Unit {
     if (downloadLogReady) {
@@ -1684,6 +1698,11 @@ public class AppState {
     private func copyTextToClipboard(text: String, successMessage: String,
         fallbackFile!: String = ""): Unit {
         attemptClipboardWrite(text, successMessage, CLIPBOARD_RETRY_ATTEMPTS, fallbackFile)
+    }
+
+    /** 复制下载日志路径（路径太长，方便贴给人 / 粘到资源管理器）。 */
+    public func copyDownloadLogPath(): Unit {
+        copyTextToClipboard(downloadLogPath(), "已复制下载日志路径")
     }
 
     /** 诊断信息的兜底文件：剪贴板被占用时写这里，别让用户白复制一次。 */

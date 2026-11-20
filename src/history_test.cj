@@ -2678,3 +2678,14 @@ func resizeCursorLoopGivesUpRules(): Unit {
     @Expect(resizeCursorLoopGivesUp(101, maxFailures: 50), true)
     @Expect(resizeCursorLoopGivesUp(50, maxFailures: 50), false)
 }
+
+@Test
+func downloadLogPathIsStable(): Unit {
+    // 设置页「下载日志 → 打开/复制路径」依赖这个路径：位置和文件名都不能飘
+    let path = downloadLogPath()
+    @Expect(path.endsWith("download-log.log"), true)
+    @Expect(path.contains(".seline-app"), true)
+    @Expect(path.contains("SelineRead"), true)
+    // 纯函数：连调两次必须一致（不要带时间戳/随机数）
+    @Expect(downloadLogPath(), path)
+}

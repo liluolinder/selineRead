@@ -1090,6 +1090,16 @@ func downloadSettings(state: AppState): Unit {
         settingsHint("warn", "「停止」会保留 .tmp 续存点：点「继续下载 / 重试」会从断点接着下，" +
             "不想保留可在上面「未完成下载」里清理。")
         settingsHint("about", "失败原因会写进下载页与 ~/.seline-app/SelineRead/download-log.log。")
+        // 说明里提了日志文件，却没有任何入口能打开它 —— 用户排障只能自己去找路径
+        settingsRow("下载日志", detail: "失败 / 卡住的原因按任务逐行记录，排障时看这个") {
+            HStack(spacing: vp(SELINE_SPACE_SM)) {
+                SelineButton("打开", {=> openDownloadLogForUi()}, glyph: "doc",
+                    kind: SelineButtonKind.Ghost, compact: true)
+                SelineButton("复制路径", {=> state.copyDownloadLogPath()}, glyph: "check",
+                    kind: SelineButtonKind.Ghost, compact: true)
+                Spacer()
+            }.hug()
+        }
     }
 }
 

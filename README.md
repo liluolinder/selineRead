@@ -1862,6 +1862,19 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+### 设置 → 下载说明：补上「打开下载日志 / 复制路径」
+
+设置页一直写着"失败原因会写进 `~/.seline-app/SelineRead/download-log.log`"，
+但**没有任何入口能打开它** —— 用户排障只能自己按路径去翻。现在下载说明卡片底部多一行：
+
+- **打开**：先 `ensureDownloadLog()` 保证文件存在（不存在的话系统"打开"会弹找不到文件），
+  再交给系统默认程序；
+- **复制路径**：路径太长放不进按钮，单独给一个复制入口（方便贴给人/粘到资源管理器）。
+
+桌面与手机（390 宽）截图都确认排版正常；日志文件实测存在（24.9KB）。
+`cjpm test` **147/147**（新增 `downloadLogPathIsStable`：路径必须以 `download-log.log` 结尾、
+在 `.seline-app/SelineRead` 下、两次调用一致）。
+
 ### 启动失败不再伪装成「正常退出」
 
 两处加固（都源自上一轮那个 SDL 异常的调查）：
