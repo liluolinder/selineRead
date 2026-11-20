@@ -3665,7 +3665,11 @@ public class AppState {
         }
         let clientBox = match (this.client) {
             case Some(value) => value
-            case None => return
+            case None =>
+                // 断网时滚到底原来毫无反应（哨兵只触发一次，用户以为"没有更多了"）：
+                // 给一次明确提示，比静默更诚实。
+                showToastNow("站点未连接，无法加载更多", kind: ToastKind.Error)
+                return
         }
         let generation = searchGeneration
         let nextPage = searchPage + 1

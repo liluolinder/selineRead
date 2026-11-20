@@ -2704,3 +2704,22 @@ func favoritesEmptyStateNeedsClientReady(): Unit {
     // 有收藏：正常网格
     @Expect(favoritesShowsEmptyState(false, 3, false, true, false), false)
 }
+
+@Test
+func loadMoreSearchOfflineGivesToast(): Unit {
+    let state = AppState(persist: false)
+    state.lastKeyword.value = "三体"
+    state.searchHasMore.value = true
+    state.searchLoadingMore.value = false
+    state.toastText.value = ""
+    state.loadMoreSearch()
+    // 没有客户端：不进入"正在加载更多"，而是明确提示站点未连接
+    @Expect(state.searchLoadingMore.value, false)
+    @Expect(state.toastText.value.contains("站点未连接"), true)
+    // 关键词为空时仍然静默（没搜索过就没有"更多"）
+    let empty = AppState(persist: false)
+    empty.searchHasMore.value = true
+    empty.toastText.value = ""
+    empty.loadMoreSearch()
+    @Expect(empty.toastText.value, "")
+}
