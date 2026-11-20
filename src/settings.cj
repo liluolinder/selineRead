@@ -1100,7 +1100,8 @@ func downloadToolbar(state: AppState): Unit {
             if (!isMobileLayout()) {
                 // 目录里有、列表里没有的书（记录被删/外部下载）可以一键登记回来
                 SelineButton("扫描目录", {=> state.scanDownloadDirForLocalFiles()},
-                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
+                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true,
+                    busy: state.downloadScanBusy.value)
                 SelineButton("排序：${state.downloadSortLabel()}", {=> state.cycleDownloadSort()},
                     glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
                 if (clearOnTopRow) {
@@ -1111,7 +1112,8 @@ func downloadToolbar(state: AppState): Unit {
                 // 手机 320 宽时「扫描 + 排序：最近添加 + 清空记录」一行放不下
                 // （实测清空记录被窗口右边缘切掉），所以扫描放第一行右侧、排序清空放第二行。
                 SelineButton("扫描", {=> state.scanDownloadDirForLocalFiles()},
-                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true)
+                    glyph: "folder-open", kind: SelineButtonKind.Ghost, compact: true,
+                    busy: state.downloadScanBusy.value)
             }
         }.hug().fillWidth()
         if (isMobileLayout()) {

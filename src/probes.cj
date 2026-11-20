@@ -700,17 +700,25 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     }
     if ((getVariable("SELINE_READ_SCAN_DIR_SHOT") ?? "") == "1") {
         // 截图用：造一个临时下载目录（2 个电子书 + 1 张图），扫描登记后停在下载页
-        let scanDir = Path(getVariable("TEMP") ?? ".").join("seline-scan-probe")
+        // SELINE_READ_SCAN_DIR=已有目录 时直接扫那个目录（压测大目录用）
+        let overrideDir = getVariable("SELINE_READ_SCAN_DIR") ?? ""
+        let scanDir = if (!overrideDir.isEmpty()) {
+            Path(overrideDir)
+        } else {
+            Path(getVariable("TEMP") ?? ".").join("seline-scan-probe")
+        }
         let _ = spawn {=>
             sleep(2000 * Duration.millisecond)
-            try {
-                Directory.create(scanDir, recursive: true)
-                File.writeTo(scanDir.join("三体全集 (z-library.sk, 1lib.sk, z-lib.sk).epub"),
-                    "fake-epub-1".toArray())
-                File.writeTo(scanDir.join("人类简史.pdf"), "fake-pdf".toArray())
-                File.writeTo(scanDir.join("cover.png"), "not-a-book".toArray())
-            } catch (_: Exception) {
-                ()
+            if (overrideDir.isEmpty()) {
+                try {
+                    Directory.create(scanDir, recursive: true)
+                    File.writeTo(scanDir.join("三体全集 (z-library.sk, 1lib.sk, z-lib.sk).epub"),
+                        "fake-epub-1".toArray())
+                    File.writeTo(scanDir.join("人类简史.pdf"), "fake-pdf".toArray())
+                    File.writeTo(scanDir.join("cover.png"), "not-a-book".toArray())
+                } catch (_: Exception) {
+                    ()
+                }
             }
             app.postToUi({=>
                 state.downloadDir.value = scanDir.toString()

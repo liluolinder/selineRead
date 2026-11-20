@@ -2364,10 +2364,12 @@ func corruptConfigFilesArePreserved(): Unit {
     @Expect(preserveCorruptFile(raw), "")
     // 目标文件已经有 .corrupt 时（上一次运行留的），编号往后顺延
     let raw2 = dir.join("sample2.json").toString()
-    try {
-        remove(Path("${raw2}.corrupt"))
-    } catch (_: Exception) {
-        ()
+    for (suffix in ["", "-1", "-2", "-3"]) {
+        try {
+            remove(Path("${raw2}.corrupt${suffix}"))
+        } catch (_: Exception) {
+            ()
+        }
     }
     File.writeTo(Path("${raw2}.corrupt"), "old".toArray())
     File.writeTo(Path(raw2), "broken2".toArray())
@@ -2413,4 +2415,25 @@ func corruptConfigFilesArePreserved(): Unit {
     @Expect(exists(Path("${dlPath}.corrupt")), true)
     // 文件不存在时备份助手不编造备份
     @Expect(preserveCorruptFile(dir.join("nope.json").toString()), "")
+}
+
+@Test
+func applyDownloadScanResultMerges(): Unit {
+    let state = AppState(persist: false)
+    state.downloadScanBusy.value = true
+    // 空结果：只清 busy，不动列表
+    state.applyDownloadScanResult(ArrayList<DownloadItem>(), "D:/books")
+    @Expect(state.downloadScanBusy.value, false)
+    @Expect(state.downloadItems.value.isEmpty(), true)
+    // 非空：追加进列表、清 busy
+    let found = ArrayList<DownloadItem>()
+    let item = DownloadItem("local:a.epub", "a")
+    item.status = DL_COMPLETED
+    item.savePath = "D:/books/a.epub"
+    found.add(item)
+    state.downloadScanBusy.value = true
+    state.applyDownloadScanResult(found, "D:/books")
+    @Expect(state.downloadScanBusy.value, false)
+    @Expect(state.downloadItems.value.size, 1)
+    @Expect(state.downloadItems.value[0].title, "a")
 }

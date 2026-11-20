@@ -1751,6 +1751,8 @@ public class AppState {
     public let downloadSort = State<Int64>(0)
     /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
     public let downloadFilter = State<Int64>(0)
+    /** 「扫描目录」进行中（后台枚举文件，按钮显示忙碌态、防重复点）。 */
+    public let downloadScanBusy = State<Bool>(false)
     /** 待确认删除的下载记录 taskId（空串 = 没弹确认框）。 */
     public let pendingDeleteTaskId = State<String>("")
     /** 「清空已结束的记录」确认框是否打开（只清记录，不删文件）。 */
@@ -6462,6 +6464,9 @@ public class AppState {
      * 或者文件是别的程序下到同一个目录时，下载页就是空的（用户以为丢了）。
      */
     public func scanDownloadDirForLocalFiles(): Unit {
+        if (downloadScanBusy.value) {
+            return
+        }
         let dir = downloadDir.value
         if (dir.isEmpty()) {
             showToastNow("还没设置下载目录", kind: ToastKind.Error)
@@ -6473,7 +6478,19 @@ public class AppState {
                 known.add(item.savePath)
             }
         }
-        let found = localDownloadItemsFromDir(dir, known)
+        // 目录枚举要读几千个文件的大小，放 UI 线程会卡一下
+        // （实测 3000 个文件同步扫 → 一帧 225ms）；这里丢后台线程，结果回 UI 再合并。
+        downloadScanBusy.value = true
+        showToastNow("正在扫描下载目录…", kind: ToastKind.Info)
+        let _ = spawn {=>
+            let found = localDownloadItemsFromDir(dir, known)
+            postToUi({=> applyDownloadScanResult(found, dir) })
+        }
+    }
+
+    /** 扫描结果回 UI 线程后合并（抽成方法便于单测）。 */
+    public func applyDownloadScanResult(found: ArrayList<DownloadItem>, dir: String): Unit {
+        downloadScanBusy.value = false
         if (found.isEmpty()) {
             showToastNow("下载目录里没有未登记的书", kind: ToastKind.Info)
             return
