@@ -2582,3 +2582,42 @@ func downloadRetryLabelByStatus(): Unit {
     // 下载中/未知状态兜底
     @Expect(downloadRetryLabel(DL_RUNNING), "重试")
 }
+
+@Test
+func detailDownloadedStateLabel(): Unit {
+    let state = AppState(persist: false)
+    // 没下载过：显示「下载」
+    state.detailId.value = 4242
+    @Expect(state.completedDownloadForBook(4242).isNone(), true)
+    @Expect(state.detailDownloadStateLabel(), "下载")
+
+    // 有一条「进行中」的记录：不算已下载
+    let running = DownloadItem("4242-1", "进行中的书", bookId: 4242, hash: "h1")
+    running.status = DL_RUNNING
+    state.downloadItems.value.add(running)
+    @Expect(state.completedDownloadForBook(4242).isNone(), true)
+    @Expect(state.detailDownloadStateLabel(), "下载")
+
+    // 完成 → 「已下载」
+    running.status = DL_COMPLETED
+    @Expect(state.completedDownloadForBook(4242).isSome(), true)
+    @Expect(state.detailDownloadStateLabel(), "已下载")
+
+    // 别的书不受影响
+    @Expect(state.completedDownloadForBook(9999).isNone(), true)
+
+    // 正在重新下载同一本：优先显示「下载中…」
+    state.downloading.value = true
+    @Expect(state.detailDownloadStateLabel(), "下载中…")
+    state.downloading.value = false
+    @Expect(state.detailDownloadStateLabel(), "已下载")
+
+    // 下载过两本（同一本重下过）：取最新那条（后加入的）
+    let again = DownloadItem("4242-2", "重下的书", bookId: 4242, hash: "h2")
+    again.status = DL_COMPLETED
+    state.downloadItems.value.add(again)
+    match (state.completedDownloadForBook(4242)) {
+        case Some(item) => @Expect(item.taskId, "4242-2")
+        case None => @Fail("应能找到最新的完成记录")
+    }
+}

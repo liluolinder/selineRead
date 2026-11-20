@@ -6062,12 +6062,56 @@ public class AppState {
         }
     }
 
+    /** 这本书已经下载完成的记录（详情页显示「已下载」/ 打开文件用；重新下载过取最新一条）。 */
+    public func completedDownloadForBook(bookId: Int64): ?DownloadItem {
+        if (bookId <= 0) {
+            return Option<DownloadItem>.None
+        }
+        var found: ?DownloadItem = Option<DownloadItem>.None
+        for (item in downloadItems.value) {
+            if (item.bookId == bookId && item.status == DL_COMPLETED) {
+                found = Some(item)
+            }
+        }
+        found
+    }
+
+    /**
+     * 详情页下载按钮的文字。
+     *
+     * 之前只有「下载 / 下载中…」两种：已经下过的书再点还是「下载」，
+     * 用户不知道其实已经有了（还要再花一次下载配额）。
+     */
+    public func detailDownloadStateLabel(): String {
+        // 正在下（可能是重新下载）：优先显示下载中
+        if (downloading.value) {
+            return "下载中…"
+        }
+        match (completedDownloadForBook(detailId.value)) {
+            case Some(_) => "已下载"
+            case None => "下载"
+        }
+    }
+
+    /** 详情页菜单「打开已下载文件」：只对下载过的书可用。 */
+    public func openDownloadedForDetail(): Unit {
+        match (completedDownloadForBook(detailId.value)) {
+            case Some(item) => openDownloadedFile(item.taskId)
+            case None => showToastNow("这本书还没有下载完成")
+        }
+    }
+
     /**
      * 下载菜单的条目：第一项是「默认下载链接（原书）」，
      * 之后是服务端给的可选格式（每项都有自己的 id/hash）。
      */
     public func downloadMenuItems(): Array<SelineMenuItem> {
         let items = ArrayList<SelineMenuItem>()
+        // 已经下过的书：第一项直接是「打开已下载文件」，省得再去下载页翻
+        if (completedDownloadForBook(detailId.value).isSome()) {
+            items.add(SelineMenuItem("打开已下载文件", {=> openDownloadedForDetail()},
+                glyph: "doc"))
+        }
         let defaultLabel = if (detailMeta.value.isEmpty()) {
             "默认下载链接（原书）"
         } else {

@@ -550,7 +550,7 @@ class DownloadMenuButton <: Widget {
         drawGlyph(ctx.renderer, "download",
             Rect(frame.x + 12.0, frame.centerY() - 8.0, 16.0, 16.0), palette.accent,
             1.0)
-        let label = if (state.downloading.value) { "下载中…" } else { "下载" }
+        let label = state.detailDownloadStateLabel()
         paintText(ctx.renderer, label,
             Rect(frame.x + 34.0, frame.y, frame.w - 58.0, frame.h), palette.text,
             theme.fontLabel, style: selineFontStyle(bold: true), family: theme.fontFamily)

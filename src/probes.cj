@@ -245,7 +245,9 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             if (parts.size >= 2) {
                 let bookId = Int64.tryParse(parts[0]) ?? 0
                 if (bookId > 0) {
-                    state.openBookById(bookId, parts[1])
+                    // 启动时客户端还没建好（bootstrap 在后台），直接 openBook 会被静默丢掉：
+                    // 排队等就绪再开，否则 `--book=` 截图会停在首页（踩过）。
+                    state.whenClientReady({=> state.openBookById(bookId, parts[1])})
                 }
             }
         }
