@@ -173,12 +173,18 @@ func readDownloadsFile(path: String): DownloadsFile {
     } catch (_: Exception) {
         ""
     }
-    if (text.isEmpty() || !text.startsWith("{")) {
+    if (text.isEmpty()) {
+        return DownloadsFile()
+    }
+    if (!text.startsWith("{")) {
+        preserveCorruptFile(path)
+        writeDebugLog("downloads.json not json; ignored")
         return DownloadsFile()
     }
     try {
         DownloadsFile.fromJson(text)
     } catch (_: Exception) {
+        preserveCorruptFile(path)
         writeDebugLog("downloads.json unreadable; ignored")
         DownloadsFile()
     }

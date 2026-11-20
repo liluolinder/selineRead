@@ -1066,6 +1066,27 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
   原有真实下载记录仍在列表里；测试期间 `downloads.json` 哈希**未变**
   （探针运行不写用户数据，见「验收探针默认不再写用户配置」）。
 
+## 配置/账号/下载历史损坏时先留备份（不再静默丢用户数据）
+
+以前 `config.json` / `accounts.json` / `downloads.json` / `popular_cache.json` 读失败时
+只是**回退默认值并打一行日志**——危险在于**下一次保存会直接覆盖原文件**，
+用户的登录状态、下载历史、设置就彻底没了，连人工抢救的机会都没有。
+
+现在所有 loader 在放弃文件前先把它**原样另存一份**：
+
+- 备份名 `<文件名>.corrupt`，已存在就顺延 `.corrupt-1`、`.corrupt-2`…（最多 100）；
+- **同一次运行同一个文件只留一份**（启动会读两次 config，否则会出现重复副本）；
+- 覆盖两条失败路径：内容不是 JSON（`startsWith("{")` 不成立）和 JSON 解析失败；
+- 备份失败不影响主流程（照常回退默认值）。
+
+验证：
+- 单测 `corruptConfigFilesArePreserved`：备份内容逐字一致、二次调用不重复、
+  已有 `.corrupt` 时编号顺延、三个真实 loader（config/accounts/downloads）都留备份、
+  文件不存在时不编造备份 → `cjpm test` **135/135**；
+- **真实数据**：把用户的 `config.json` 写成 `CORRUPT{{{ not json at all` 后启动 →
+  日志 `preserved corrupt file: …config.json.corrupt` + `config.json not json; using defaults`，
+  应用**照常启动**（`window ready`），备份文件内容逐字保留原串；验完已还原（SHA `03F7E52C6153`）。
+
 ## 已知限制
 
 - 下载记录默认只覆盖**本应用发起的下载**；手动丢进下载目录的文件可以在下载页点

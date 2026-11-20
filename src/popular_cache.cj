@@ -96,12 +96,18 @@ func readPopularCacheFrom(path: String): PopularCacheFile {
     } catch (_: Exception) {
         ""
     }
-    if (text.isEmpty() || !text.startsWith("{")) {
+    if (text.isEmpty()) {
+        return PopularCacheFile()
+    }
+    if (!text.startsWith("{")) {
+        preserveCorruptFile(path)
+        writeDebugLog("popular_cache.json not json; ignored")
         return PopularCacheFile()
     }
     try {
         PopularCacheFile.fromJson(text)
     } catch (_: Exception) {
+        preserveCorruptFile(path)
         writeDebugLog("popular_cache.json unreadable; ignored")
         PopularCacheFile()
     }

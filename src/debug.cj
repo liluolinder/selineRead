@@ -8,6 +8,7 @@ package seline_read
 
 import std.convert.*
 import std.env.getVariable
+import std.collection.HashSet
 import std.fs.{File, Path, exists}
 
 /** 调试日志文件的完整路径（设置页「诊断」用它打开文件）。 */
@@ -36,6 +37,50 @@ func rotateDebugLogIfLarge(): Unit {
         writeDebugLog("=== debug log rotated (> ${DEBUG_LOG_MAX_BYTES / 1024 / 1024}MB) ===")
     } catch (_: Exception) {
         ()
+    }
+}
+
+/**
+ * 给"损坏的配置文件"找个备份名：`<path>.corrupt`、`<path>.corrupt-1`…
+ *
+ * 为什么需要：配置/账号/下载历史读失败时以前只是回退默认，**下一次保存直接把原文件覆盖**，
+ * 用户数据（登录状态、下载历史）就彻底没了，连人工抢救的机会都没有。
+ */
+func corruptBackupPathFor(path: String): String {
+    let candidate = "${path}.corrupt"
+    if (!exists(Path(candidate))) {
+        return candidate
+    }
+    var index: Int64 = 1
+    while (index <= 100) {
+        let numbered = "${path}.corrupt-${index}"
+        if (!exists(Path(numbered))) {
+            return numbered
+        }
+        index += 1
+    }
+    "${path}.corrupt-${index}"
+}
+
+/** 本次运行已经留过备份的文件（启动时会多次读同一个文件，别生成 .corrupt-1/-2 重复副本）。 */
+private let preservedCorruptPaths = HashSet<String>()
+
+/** 把损坏的文件原样另存一份（返回备份路径；失败/已留过返回空串）。 */
+func preserveCorruptFile(path: String): String {
+    if (!exists(Path(path))) {
+        return ""
+    }
+    if (preservedCorruptPaths.contains(path)) {
+        return ""
+    }
+    preservedCorruptPaths.add(path)
+    let backup = corruptBackupPathFor(path)
+    try {
+        File.writeTo(Path(backup), File.readFrom(Path(path)))
+        writeDebugLog("preserved corrupt file: ${backup}")
+        backup
+    } catch (_: Exception) {
+        ""
     }
 }
 

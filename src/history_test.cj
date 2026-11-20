@@ -2337,3 +2337,80 @@ func downloadDirScanHelpers(): Unit {
     @Expect(localDownloadItemsFromDir(
         Path("target").join("no-such-dir-xyz").toString(), ArrayList<String>()).size, 0)
 }
+
+@Test
+func corruptConfigFilesArePreserved(): Unit {
+    let dir = Path("target").join("corrupt-test")
+    try {
+        Directory.create(dir, recursive: true)
+    } catch (_: Exception) {
+        ()
+    }
+    // 1) 备份助手：内容原样、第二次换编号
+    let raw = dir.join("sample.json").toString()
+    // 上一次测试可能留下备份：先清掉，否则编号从 .corrupt-1 开始
+    for (suffix in ["", "-1", "-2", "-3"]) {
+        try {
+            remove(Path("${raw}.corrupt${suffix}"))
+        } catch (_: Exception) {
+            ()
+        }
+    }
+    File.writeTo(Path(raw), "{ this is not valid json".toArray())
+    let first = preserveCorruptFile(raw)
+    @Expect(first.endsWith(".corrupt"), true)
+    @Expect(String.fromUtf8(File.readFrom(Path(first))), "{ this is not valid json")
+    // 同一次运行里同一个文件只留一份（启动会读两次 config，否则会出现 .corrupt-1 重复副本）
+    @Expect(preserveCorruptFile(raw), "")
+    // 目标文件已经有 .corrupt 时（上一次运行留的），编号往后顺延
+    let raw2 = dir.join("sample2.json").toString()
+    try {
+        remove(Path("${raw2}.corrupt"))
+    } catch (_: Exception) {
+        ()
+    }
+    File.writeTo(Path("${raw2}.corrupt"), "old".toArray())
+    File.writeTo(Path(raw2), "broken2".toArray())
+    @Expect(preserveCorruptFile(raw2).endsWith(".corrupt-1"), true)
+    // 2) 真实 loader：损坏的 config.json 回退默认值，同时留备份（不会被下次保存吞掉）
+    let cfgPath = dir.join("config.json").toString()
+    for (suffix in ["", "-1", "-2"]) {
+        try {
+            remove(Path("${cfgPath}.corrupt${suffix}"))
+        } catch (_: Exception) {
+            ()
+        }
+    }
+    File.writeTo(Path(cfgPath), "not json at all".toArray())
+    let cfg = readAppConfig(cfgPath)
+    @Expect(cfg.display.theme, "dark")  // 默认值
+    @Expect(exists(Path("${cfgPath}.corrupt")), true)
+    @Expect(String.fromUtf8(File.readFrom(Path("${cfgPath}.corrupt"))), "not json at all")
+    // 3) 损坏的 accounts.json / downloads.json 同样留备份
+    let accPath = dir.join("accounts.json").toString()
+    for (suffix in ["", "-1", "-2"]) {
+        try {
+            remove(Path("${accPath}.corrupt${suffix}"))
+        } catch (_: Exception) {
+            ()
+        }
+    }
+    File.writeTo(Path(accPath), "{\"accounts\": 42}".toArray())
+    let acc = readAccountsConfig(accPath)
+    @Expect(acc.accounts.isEmpty(), true)
+    @Expect(exists(Path("${accPath}.corrupt")), true)
+    let dlPath = dir.join("downloads.json").toString()
+    for (suffix in ["", "-1", "-2"]) {
+        try {
+            remove(Path("${dlPath}.corrupt${suffix}"))
+        } catch (_: Exception) {
+            ()
+        }
+    }
+    File.writeTo(Path(dlPath), "{\"records\": \"oops\"}".toArray())
+    let dl = readDownloadsFile(dlPath)
+    @Expect(dl.records.isEmpty(), true)
+    @Expect(exists(Path("${dlPath}.corrupt")), true)
+    // 文件不存在时备份助手不编造备份
+    @Expect(preserveCorruptFile(dir.join("nope.json").toString()), "")
+}

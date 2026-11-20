@@ -240,12 +240,20 @@ private func toPrettyJson(text: String): String {
 /** 读应用配置；文件缺失或损坏给默认值。 */
 func readAppConfig(path: String): AppConfig {
     let text = readTextFile(Path(path)).trimAscii()
-    if (text.isEmpty() || !text.startsWith("{")) {
+    if (text.isEmpty()) {
+        return AppConfig()
+    }
+    if (!text.startsWith("{")) {
+        // 不像 JSON（被写坏/被别的程序覆盖）：留备份再回退默认
+        preserveCorruptFile(path)
+        writeDebugLog("config.json not json; using defaults")
         return AppConfig()
     }
     try {
         AppConfig.fromJson(text)
     } catch (_: Exception) {
+        // 先留一份原始字节：否则下一次 saveUserConfig 会把用户配置直接覆盖掉
+        preserveCorruptFile(path)
         writeDebugLog("config.json unreadable; using defaults")
         AppConfig()
     }
@@ -263,12 +271,19 @@ func writeAppConfig(path: String, config: AppConfig): Unit {
 /** 读账号文件；文件缺失或损坏给空表。 */
 func readAccountsConfig(path: String): AccountsConfig {
     let text = readTextFile(Path(path)).trimAscii()
-    if (text.isEmpty() || !text.startsWith("{")) {
+    if (text.isEmpty()) {
+        return AccountsConfig()
+    }
+    if (!text.startsWith("{")) {
+        preserveCorruptFile(path)
+        writeDebugLog("accounts.json not json; ignored")
         return AccountsConfig()
     }
     try {
         AccountsConfig.fromJson(text)
     } catch (_: Exception) {
+        // 账号文件坏了最要命（用户得重新登录）：留一份再回退空表
+        preserveCorruptFile(path)
         writeDebugLog("accounts.json unreadable; ignored")
         AccountsConfig()
     }
