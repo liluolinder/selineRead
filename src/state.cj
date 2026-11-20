@@ -4545,6 +4545,39 @@ public class AppState {
         openBook(BookCell(id, hash, "（加载中…）", "", "", ""))
     }
 
+    /**
+     * 验收用：**不联网**直接造一个"详情页已打开"的状态。
+     *
+     * 用来在站点不可达 / 断网时验证详情页 UI（按钮文字、下载菜单项等）。
+     * 只填详情页渲染需要的字段，不发任何请求。
+     */
+    @When[debug]
+    public func openFakeDetailForTest(id: Int64, hash: String, title: String): Unit {
+        detailId.value = id
+        detailHash.value = hash
+        detailTitle.value = title
+        detailAuthor.value = "MOCK 作者"
+        detailMeta.value = "EPUB · 1.2 MB"
+        detailDescription.value = "这是离线假详情页的简介：用于在站点不可达时验证详情页 UI。"
+        detailCover.value = ""
+        detailLoading.value = false
+        detailError.value = ""
+        detailSaved.value = false
+        detailFormats.value = ArrayList<BookFormat>()
+        detailExtension.value = "EPUB"
+        detailFilesize.value = "1.2 MB"
+        detailYear.value = "2020"
+        detailPublisher.value = "MOCK 出版社"
+        detailLanguage.value = "中文"
+        detailPages.value = "100"
+        detailSection.value = 0
+        detailMobileSection.value = 0
+        pushDetailRoute(id)
+        writeDebugLog("fake detail: id=${id} title=${title} " +
+            "downloadLabel=${detailDownloadStateLabel()} " +
+            "menu=${downloadMenuItems().size}")
+    }
+
     /** 验收用：按热门列表下标打开一本书（走真实卡片路径，带封面）。 */
     @When[debug]
     public func openPopularForTest(index: Int64): Unit {

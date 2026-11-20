@@ -240,6 +240,20 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         if (!favIndexEnv.isEmpty()) {
             state.openFavoriteForTest(Int64.parse(favIndexEnv))
         }
+        let fakeDetailEnv = probeEnv("SELINE_READ_FAKE_DETAIL")
+        if (!fakeDetailEnv.isEmpty()) {
+            // 验收：<id>|<hash>|<title>，不联网直接渲染详情页（站点不可达时也能验 UI）
+            let parts = fakeDetailEnv.split("|")
+            if (parts.size >= 3) {
+                let fakeId = Int64.tryParse(parts[0]) ?? 0
+                if (fakeId > 0) {
+                    let _ = spawn {=>
+                        sleep(1500 * Duration.millisecond)
+                        app.postToUi({=> state.openFakeDetailForTest(fakeId, parts[1], parts[2]) })
+                    }
+                }
+            }
+        }
         if (!options.bookTarget.isEmpty()) {
             let parts = options.bookTarget.split("|")
             if (parts.size >= 2) {

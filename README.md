@@ -1862,6 +1862,24 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 重启后窗口回到同样大小/位置；最大化后关闭 → 记录 `maximized=true`，重启日志出现
 `window maximized (restored)`。
 
+### 断网也能验详情页：新增 `SELINE_READ_FAKE_DETAIL` 离线假详情页
+
+上一轮的「已下载」按钮因为站点不可达没能截到图。这轮补了个**离体验收探针**：
+`SELINE_READ_FAKE_DETAIL=<id>|<hash>|<title>` —— 直接填详情页渲染需要的 State
+（不发任何网络请求）并压入详情路由，专门用来在断网/站点挂掉时验证详情页 UI。
+
+配合 `downloads.json` 里一条同 bookId 的已完成记录，实测截图确认：
+
+- 右上角下载按钮显示 **「已下载」**；
+- 打开下载菜单，第一项是 **「打开已下载文件」**，下面是 `EPUB · 1.2 MB（原书）` /
+  「在网页打开」/「复制链接」；
+- 日志同时打印 `fake detail: id=111 ... downloadLabel=已下载 menu=4`，便于脚本断言。
+
+> 为什么不用 mock_eapi.py：它有 `/eapi/book/111/hash` 等端点，但客户端 bootstrap
+> 要先向种子站换域名，本地 mock 返回的 JSON 不满足那套协议，bootstrap 一直不完成
+> （日志停在 `bootstrap: begin (background)`），所以改走"完全不联网"的假详情页更直接。
+> 用完的数据已还原：`downloads.json` 1 条真实记录、config SHA `03F7E52C6153`。
+
 ## 详情页知道"这本书已经下过了"（不再白花一次下载配额）
 
 之前详情页的下载按钮只有「下载 / 下载中…」两种：已经下过的书进去还是「下载」，
