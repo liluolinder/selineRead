@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Trustworthy per-page frame-time measurement (debug build + probe-driven scroll).
 
@@ -51,8 +51,25 @@ if (-not (Test-Path $exe)) {
 }
 $log = Join-Path $env:TEMP "seline_read_debug.log"
 
+# 只清理"自己这个 exe 的陈旧实例"（>5 分钟），绝不 Post-Process 杀掉用户正在用的实例。
+# 之前这里写的是 `Get-Process main | Stop-Process -Force`：并行跑多个脚本/后台 job 时，
+# 会互相把对方刚启动的进程杀掉 —— 表现为"应用莫名以 exit -1 退出、无 stderr、无崩溃日志"
+# （实测 Stop-Process -Force 的 ExitCode 就是 -1），白追了很久的"启动崩溃"。
+function Clear-StaleInstances() {
+    $now = Get-Date
+    foreach ($proc in @(Get-Process main -ErrorAction SilentlyContinue)) {
+        try {
+            if ($proc.Path -ne $exe) { continue }
+            if (($now - $proc.StartTime).TotalMinutes -lt 5) { continue }
+            Write-Host ("cleanup stale instance pid=" + $proc.Id)
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        } catch {
+        }
+    }
+}
+
 function Measure-One([string]$target) {
-    Get-Process main -ErrorAction SilentlyContinue | Stop-Process -Force
+    Clear-StaleInstances
     Start-Sleep -Milliseconds 600
     Remove-Item $log -ErrorAction SilentlyContinue
 

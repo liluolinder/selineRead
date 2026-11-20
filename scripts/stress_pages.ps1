@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     页面压测：逐帧耗时统计（用于"哪些页面会卡"的回归测量）。
 
@@ -74,7 +74,17 @@ switch ($Page) {
     "detail"    { $appArgs = @("--perf", "--book=$BookId") }
 }
 
-Get-Process main -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# 只清理陈旧实例（>5 分钟），别杀掉并行运行的其它脚本/用户实例：
+# Stop-Process -Force 会让对方以 exit -1 退出，看起来像"应用自己崩了"（踩过）。
+foreach ($stale in @(Get-Process main -ErrorAction SilentlyContinue)) {
+    try {
+        if (($stale.Path -eq $exe) -and ((Get-Date) - $stale.StartTime).TotalMinutes -gt 5) {
+            Write-Host ("cleanup stale instance pid=" + $stale.Id)
+            Stop-Process -Id $stale.Id -Force -ErrorAction SilentlyContinue
+        }
+    } catch {
+    }
+}
 Start-Sleep -Milliseconds 500
 $logPath = Join-Path $env:TEMP "seline_read_debug.log"
 Remove-Item $logPath -ErrorAction SilentlyContinue
