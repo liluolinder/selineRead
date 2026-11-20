@@ -1,8 +1,8 @@
 /*
  * 下载管理器（基于 selineDownload 库）。
  *
- * zlib 的下载链接**不支持 Range / 多线程**，所以这里固定单线程、关闭断点续传：
- * 只需要「进度 + 停止」，不需要恢复。
+ * 用 selineDownload 2.0 引擎：先探测服务器是否支持 Range，支持就多线程分片、
+ * 不支持就退化成单线程；断点续传把半成品放在 `<文件名>.tmp/`，停止后重试会接着下。
  *
  * 线程模型与图片一致：下载线程只做阻塞 IO，进度/状态通过 `AppState.postToUi`
  * 投回 UI 线程再写 State，避免跨线程碰 UI。
@@ -89,6 +89,17 @@ public class DownloadItem <: ToString {
     public func toString(): String {
         "${title} [${status}] ${progressText()}"
     }
+}
+
+/** 下载行「重试」按钮的文字：已停止 = 继续下载（有续存点），失败 = 重试，已完成 = 重新下载。 */
+func downloadRetryLabel(status: String): String {
+    if (status == DL_STOPPED) {
+        return "继续下载"
+    }
+    if (status == DL_COMPLETED) {
+        return "重新下载"
+    }
+    "重试"
 }
 
 /** 字节数转人类可读文本（整数除法，避免浮点格式化依赖）。 */

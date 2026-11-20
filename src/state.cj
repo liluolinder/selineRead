@@ -6278,7 +6278,7 @@ public class AppState {
         autoDownloadTarget = "${id}|${hash}"
     }
 
-    /** 下载当前详情页选中的版本（走 selineDownload；zlib 不支持 Range，单线程）。 */
+    /** 下载当前详情页选中的版本（走 selineDownload：Range/线程数由引擎探测决定）。 */
     public func downloadBook(): Unit {
         if (!loggedIn.value) {
             // 用户主动点击：每次都弹（不能走 toastIfChanged 的去重，否则第二次点击没反馈）
@@ -6552,7 +6552,7 @@ public class AppState {
         }
     }
 
-    /** 重新下载（失败/已停止/已完成都行；旧记录被新任务替换）。 */
+    /** 重新下载（失败/已停止/已完成都行；停止过的会用 .tmp 续存点断点续传）。 */
     public func retryDownload(taskId: String): Unit {
         let target = match (downloadTaskById(taskId)) {
             case Some(item) => item

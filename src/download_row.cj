@@ -101,7 +101,9 @@ class DownloadRowView <: Widget {
         if (item.status == DL_COMPLETED) {
             out.add(DownloadRowButton("open", "doc", "打开"))
         } else {
-            out.add(DownloadRowButton("retry", "refresh", "重新下载"))
+            // 停止/失败都有 .tmp 续存点，重试会从断点继续 —— 按钮文字别写"重新下载"，
+            // 否则用户以为要从头下一遍（实测引擎 integrationPauseThenResumeReusesBytes 证明会复用）。
+            out.add(DownloadRowButton("retry", "refresh", downloadRetryLabel(item.status)))
         }
         out.add(DownloadRowButton("folder", "folder-open", "文件夹"))
         out.add(DownloadRowButton("delete", "trash", "删除"))

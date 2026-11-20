@@ -2570,3 +2570,15 @@ func partialDownloadCleanFlow(): Unit {
     state.confirmCleanPartialDownloads()
     @Expect(state.partialCleanConfirmOpen.value, false)
 }
+
+@Test
+func downloadRetryLabelByStatus(): Unit {
+    // 已停止：有 .tmp 续存点，重试是从断点继续 → 不能写"重新下载"
+    @Expect(downloadRetryLabel(DL_STOPPED), "继续下载")
+    // 失败：多数没有续存点（链接都没拿到），叫"重试"更准
+    @Expect(downloadRetryLabel(DL_FAILED), "重试")
+    // 已完成：确实是重新下一份
+    @Expect(downloadRetryLabel(DL_COMPLETED), "重新下载")
+    // 下载中/未知状态兜底
+    @Expect(downloadRetryLabel(DL_RUNNING), "重试")
+}

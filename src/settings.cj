@@ -1085,8 +1085,10 @@ func downloadSettings(state: AppState): Unit {
             "清理后下次从头下载，已下载好的书不受影响。")
     }
     settingsSection("warn", "下载说明", hint: "zlib 链接的限制") {
-        settingsHint("warn", "zlib 的下载链接不支持 Range / 多线程，所以是单线程下载。")
-        settingsHint("warn", "「停止」后需要重新下载，不会从中间继续。")
+        settingsHint("about", "下载引擎会先探测服务器是否支持 Range：支持就自动多线程分片，" +
+            "不支持（zlib 的 CDN 常见）就退化成单线程。")
+        settingsHint("warn", "「停止」会保留 .tmp 续存点：点「继续下载 / 重试」会从断点接着下，" +
+            "不想保留可在上面「未完成下载」里清理。")
         settingsHint("about", "失败原因会写进下载页与 ~/.seline-app/SelineRead/download-log.log。")
     }
 }
