@@ -2750,3 +2750,16 @@ func commentWrapCacheKeyBuckets(): Unit {
     @Expect(commentWrapCacheKey(7, "body", 400.0, 18.0) !=
         commentWrapCacheKey(7, "body", 424.0, 18.0), true)
 }
+
+@Test
+func serverDownloadsWaitsForClientReady(): Unit {
+    let state = AppState(persist: false)
+    state.loggedIn.value = true
+    // 客户端未就绪：ensure 只排队，不写「站点未连接」，也不进 loading
+    state.ensureServerDownloadsLoaded()
+    @Expect(state.serverDownloadsError.value, "")
+    @Expect(state.serverDownloadsLoading.value, false)
+    // 直接点「刷新」时仍然立刻给出明确错误（用户主动操作要有反馈）
+    state.loadServerDownloads()
+    @Expect(state.serverDownloadsError.value, "站点未连接，请检查网络后重试")
+}

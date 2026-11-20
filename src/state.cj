@@ -1187,10 +1187,28 @@ public class AppState {
 
     /* -------------------------------------------------- 网站下载记录 */
 
+    /** 账号页在等客户端就绪（避免重复排队，也避免启动期就被钉成错误态）。 */
+    private var serverDownloadsWaitingClient = false
+
     /** 进入账号页时懒加载一次（失败不清空已有列表）。 */
     public func ensureServerDownloadsLoaded(): Unit {
         if (serverDownloadsLoaded || serverDownloadsLoading.value ||
             !serverDownloadsError.value.isEmpty() || !loggedIn.value) {
+            return
+        }
+        // 启动期客户端还在后台创建：排队等就绪再拉。
+        // 以前这里直接 loadServerDownloads() → 写「站点未连接」错误 → ensure 的
+        // "有错误就不再自动拉" 让整块永久停在错误态（实测启动即停在账号页时必现）。
+        if (client.isNone()) {
+            if (!serverDownloadsWaitingClient) {
+                serverDownloadsWaitingClient = true
+                whenClientReady({=>
+                    serverDownloadsWaitingClient = false
+                    serverDownloadsLoaded = false
+                    serverDownloadsError.value = ""
+                    ensureServerDownloadsLoaded()
+                })
+            }
             return
         }
         loadServerDownloads()

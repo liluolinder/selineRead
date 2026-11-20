@@ -11,7 +11,7 @@ package seline_read
 
 import std.convert.*
 import std.env.getVariable
-import std.runtime.setGCThreshold
+import std.runtime.{getGCCount, getGCTime, setGCThreshold}
 import std.fs.{Path, exists}
 import chui.*
 import seline_ui.*
@@ -346,7 +346,9 @@ main(args: Array<String>): Int64 {
                 // 手动测试诊断：慢帧逐帧记录 + 每秒心跳（见 src/diag.cj）
                 diagFrame(state, traceState.tick, Float32(info.deltaMs))
                 if (frameTrace) {
-                    writeDebugLog("F ${traceState.tick} ${info.deltaMs}")
+                    // 顺带记 GC 计数/耗时：慢帧到底是不是 GC 造成的，这行能直接算出来
+                    writeDebugLog("F ${traceState.tick} ${info.deltaMs} gcc=${getGCCount()} " +
+                        "gct=${getGCTime()}")
                 }
                 state.lastFrameDeltaMs = Float32(info.deltaMs)
                 state.beginFrameTextureBudget()
