@@ -37,8 +37,19 @@ func probeEnv(name: String, fallback!: String = ""): String {
     value
 }
 
+/**
+ * `--perf` 的帧耗时统计。
+ *
+ * **必须跳过启动帧**：建窗口/首帧布局/字体光栅化会有几帧 300~900ms，
+ * 混进平均值会把 17ms 的页面算成 37ms（实测：同一页面走 PERF avg 是 37ms，
+ * 而逐帧 `F` 行算中位数是 17ms）。之前很多轮的性能结论都被这个假象带偏过。
+ */
 class PerfStats {
     let enabled: Bool
+    /** 前多少帧算"启动期"、不计入统计。 */
+    let warmupFrames: Int64 = 30
+    /** 已收到的帧数（含被跳过的启动帧）。 */
+    var seen: Int64 = 0
     var frames: Int64 = 0
     var totalMs: Float64 = 0.0
     var maxMs: Float64 = 0.0
@@ -52,6 +63,10 @@ class PerfStats {
         if (!enabled) {
             return
         }
+        seen += 1
+        if (seen <= warmupFrames) {
+            return
+        }
         frames += 1
         totalMs += Float64(deltaMs)
         let value = Float64(deltaMs)
@@ -63,14 +78,14 @@ class PerfStats {
         }
         if (frames % 30 == 0) {
             writeDebugLog("PERF frame=${frames} avg=${Int64(totalMs / Float64(frames))}ms " +
-                "max=${Int64(maxMs)}ms slow=${slowFrames}")
+                "max=${Int64(maxMs)}ms slow=${slowFrames} warmupSkipped=${warmupFrames}")
         }
     }
 
     func summary(): Unit {
         if (enabled && frames > 0) {
             writeDebugLog("PERF FINAL frames=${frames} avg=${Int64(totalMs / Float64(frames))}ms " +
-                "max=${Int64(maxMs)}ms slow=${slowFrames}")
+                "max=${Int64(maxMs)}ms slow=${slowFrames} warmupSkipped=${warmupFrames}")
         }
     }
 }
