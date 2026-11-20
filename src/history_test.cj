@@ -2051,11 +2051,11 @@ func sectionRetryClearsErrors(): Unit {
     // 重试会先清错误、再重新走加载：没有客户端时给「客户端未就绪」，
     // 而不是转回"还没有评论"（那会让用户以为评论真的没了）
     state.retryComments()
-    @Expect(state.commentsError.value, "客户端未就绪")
+    @Expect(state.commentsError.value, "站点未连接，请检查网络后重试")
     @Expect(state.comments.value.isEmpty(), true)
     state.retryRelated()
-    // 没有客户端时重试会重新走加载并给出"客户端未就绪"，关键是旧错误已被清掉、列表已清空
-    @Expect(state.detailRelatedError.value.contains("客户端未就绪"), true)
+    // 没有客户端时重试会重新走加载并给出"站点未连接，请检查网络后重试"，关键是旧错误已被清掉、列表已清空
+    @Expect(state.detailRelatedError.value.contains("站点未连接，请检查网络后重试"), true)
     @Expect(state.detailRelated.value.isEmpty(), true)
     // 没有打开详情时重试是空操作
     let empty = AppState(persist: false)
@@ -2073,9 +2073,9 @@ func retryDetailDoesNotPushRoute(): Unit {
     state.detailTitle.value = "测试书"
     state.detailError.value = "加载详情失败：500"
     let before = state.nav.size()
-    // 没有客户端：重试会重新走加载并报"客户端未就绪"，关键是错误已被重新计算
+    // 没有客户端：重试会重新走加载并报"站点未连接，请检查网络后重试"，关键是错误已被重新计算
     state.retryDetail()
-    @Expect(state.detailError.value.contains("客户端未就绪"), true)
+    @Expect(state.detailError.value.contains("站点未连接，请检查网络后重试"), true)
     @Expect(state.detailLoading.value, false)
     // 原地重试不能压栈（否则按几次重试就要按几次返回）
     @Expect(state.nav.size(), before)
@@ -2650,12 +2650,12 @@ func clientNotReadyShowsErrorNotEmpty(): Unit {
     state.detailId.value = 111
     state.commentsError.value = ""
     state.loadComments(true)
-    @Expect(state.commentsError.value, "客户端未就绪")
+    @Expect(state.commentsError.value, "站点未连接，请检查网络后重试")
     @Expect(state.commentsLoading.value, false)
     @Expect(state.comments.value.isEmpty(), true)
     // 重试时清掉错误再重新判断（仍然没客户端 → 还是错误态，不会变回"还没有评论"）
     state.retryComments()
-    @Expect(state.commentsError.value, "客户端未就绪")
+    @Expect(state.commentsError.value, "站点未连接，请检查网络后重试")
     // 网站下载记录：未登录 → 明确提示登录；已登录但客户端没就绪 → 提示客户端未就绪
     state.loggedIn.value = false
     state.serverDownloadsError.value = ""
@@ -2664,5 +2664,5 @@ func clientNotReadyShowsErrorNotEmpty(): Unit {
     state.loggedIn.value = true
     state.serverDownloadsError.value = ""
     state.loadServerDownloads()
-    @Expect(state.serverDownloadsError.value, "客户端未就绪")
+    @Expect(state.serverDownloadsError.value, "站点未连接，请检查网络后重试")
 }

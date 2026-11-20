@@ -1180,7 +1180,7 @@ public class AppState {
             case Some(value) => value
             case None =>
                 // 别静默 return：否则账号页会显示"没有下载记录"，和真实原因（没连上）不符
-                serverDownloadsError.value = "客户端未就绪"
+                serverDownloadsError.value = "站点未连接，请检查网络后重试"
                 return
         }
         let target = if (reset) { 1 } else { serverDownloadsNextPage.value }
@@ -1488,7 +1488,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
                 return
         }
         favoriteBusy.value = true
@@ -3575,7 +3575,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                error.value = "客户端未就绪"
+                error.value = "站点未连接，请检查网络后重试"
                 return
         }
         // 搜索不再是独立页签：结果显示在「热门」页签里
@@ -3783,7 +3783,7 @@ public class AppState {
     @When[debug]
     public func runDownloadSelfTest(): Unit {
         let _ = spawn {=>
-            // 等客户端就绪（bootstrap 要连站点/登录），否则下载会直接"客户端未就绪"
+            // 等客户端就绪（bootstrap 要连站点/登录），否则下载会直接"站点未连接，请检查网络后重试"
             var waited: Int64 = 0
             while (!isClientReady() && waited < 30000) {
                 sleep(500 * Duration.millisecond)
@@ -4174,7 +4174,7 @@ public class AppState {
             case Some(value) => value
             case None =>
                 detailLoading.value = false
-                detailError.value = "客户端未就绪"
+                detailError.value = "站点未连接，请检查网络后重试"
                 return
         }
         // 详情页首帧来自列表项，网络数据随后补上（不阻塞 UI）
@@ -4361,7 +4361,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
                 return
         }
         let id = detailId.value
@@ -4438,7 +4438,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
                 return
         }
         let id = detailId.value
@@ -4485,7 +4485,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                detailRelatedError.value = "客户端未就绪"
+                detailRelatedError.value = "站点未连接，请检查网络后重试"
                 return
         }
         let id = detailId.value
@@ -4944,7 +4944,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                booklistError.value = "客户端未就绪"
+                booklistError.value = "站点未连接，请检查网络后重试"
                 return
         }
         let site = currentSite()
@@ -5203,7 +5203,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                profileEditMessage.value = "客户端未就绪，稍后重试"
+                profileEditMessage.value = "站点未连接，请检查网络后重试"
                 return
         }
         profileEditBusy.value = true
@@ -5728,7 +5728,7 @@ public class AppState {
         let box = match (this.client) {
             case Some(value) => value
             case None =>
-                networkMessage.value = "客户端未就绪"
+                networkMessage.value = "站点未连接，请检查网络后重试"
                 return
         }
         // `refreshSite` 是网络调用（要访问种子站，超时按秒算）：
@@ -6210,7 +6210,7 @@ public class AppState {
             case None =>
                 // 和「相关书籍」保持一致：没客户端 ≠ 这本书没有评论。
                 // 之前直接 return，UI 会显示"还没有评论"（假信息），用户以为评论被清了。
-                commentsError.value = "客户端未就绪"
+                commentsError.value = "站点未连接，请检查网络后重试"
                 commentsLoading.value = false
                 return
         }
@@ -6419,7 +6419,7 @@ public class AppState {
             case Some(value) => value
             case None =>
                 item.status = DL_FAILED
-                item.error = "客户端未就绪"
+                item.error = "站点未连接，请检查网络后重试"
                 downloadsTick.value += 1
                 downloadLogAppend("FAIL task=${taskId} 客户端未就绪（未登录/站点未连上）")
                 return taskId
@@ -7558,7 +7558,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
                 return
         }
         favoriteBusy.value = true
@@ -7602,7 +7602,7 @@ public class AppState {
             return
         }
         if (this.client.isNone()) {
-            showToastNow("客户端未就绪", kind: ToastKind.Error)
+            showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
             return
         }
         selineOpenUrl("${currentSite()}/book/${detailId.value}/${detailHash.value}")
@@ -7880,7 +7880,7 @@ public class AppState {
         let clientBox = match (this.client) {
             case Some(value) => value
             case None =>
-                showToastNow("客户端未就绪", kind: ToastKind.Error)
+                showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
                 return
         }
         let saving = !isBookSaved(cell)
@@ -7937,7 +7937,7 @@ public class AppState {
             return
         }
         if (this.client.isNone()) {
-            showToastNow("客户端未就绪", kind: ToastKind.Error)
+            showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
             return
         }
         selineOpenUrl("${currentSite()}/book/${cell.id}/${cell.hash}")
