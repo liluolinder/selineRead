@@ -319,6 +319,19 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 评论"滚到底分批揭示"补单测
+
+真实数据下这本书有 **88 条评论**、接口一次给回来（`comments loaded: offset=0 count=88`），
+页面上先渲染 20 条，滚到底由 `LoadMoreNotice` 每次再揭示 20 条，全部揭示完才去拉下一页。
+
+这条逻辑之前只有界面行为、没有单测，补了 `commentsRevealInBatches`：
+
+- 20 → 40 → 45（夹到总数），再触发是空操作；
+- 没有下一页（`commentsNextOffset = 0`）时 `loadMoreComments()` 不发请求；
+- 没有客户端时也不置 loading、不崩。
+
+验证：`cjpm test` **125/125**；真实数据截图确认 88 条评论 + 滚动后继续显示更深处的评论。
+
 ## 真实数据复验：评论 88 条 / 相关书籍 24 本
 
 详情页两个"分段"以前只做过假数据和错误态验证，这轮用真实数据补上：

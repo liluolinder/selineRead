@@ -2084,3 +2084,30 @@ func retryDetailDoesNotPushRoute(): Unit {
     empty.retryDetail()
     @Expect(empty.detailError.value, "x")
 }
+
+/* -------------------------------------------------- 评论分批揭示 */
+
+@Test
+func commentsRevealInBatches(): Unit {
+    let state = AppState(persist: false)
+    var index: Int64 = 0
+    while (index < 45) {
+        state.comments.value.add(CommentCell(index, -1, "user${index}", "1年前",
+            "comment ${index}", 0, false, false))
+        index += 1
+    }
+    state.commentsVisible.value = 20
+    // 滚到底先揭示已加载的：每次 +20，超出则夹到总数
+    state.showMoreComments()
+    @Expect(state.commentsVisible.value, 40)
+    state.showMoreComments()
+    @Expect(state.commentsVisible.value, 45)
+    // 已经全部揭示、且没有下一页（nextOffset=0）：再多触发也是空操作
+    state.showMoreComments()
+    @Expect(state.commentsVisible.value, 45)
+    @Expect(state.commentsLoading.value, false)
+    // nextOffset > 0 时才会真的发请求（没有客户端时不崩、不置 loading）
+    state.commentsNextOffset.value = 45
+    state.loadMoreComments()
+    @Expect(state.commentsLoading.value, false)
+}
