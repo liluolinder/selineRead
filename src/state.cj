@@ -5294,6 +5294,13 @@ public class AppState {
         booklistNextPage.value = 0
         booklistError.value = ""
         sendToKindleBusy.value = false
+        // 详情页「已收藏」是账号维度的：不重置的话换号后按钮还停在"已收藏"，
+        // 点下去会走"取消收藏"分支（对当前账号其实没收藏过）。
+        detailSaved.value = false
+        favoriteBusy.value = false
+        // 多选模式是"针对上一个账号这批收藏"的选择，换号后必须退出
+        favoritesSelection.clear()
+        favoritesSelectMode.value = false
         // 这些弹窗里预填的是旧账号数据，必须关掉
         profileEditOpen.value = false
         profileEditBusy.value = false
@@ -5817,6 +5824,18 @@ public class AppState {
         booklists.value = ArrayList<BooklistCell>()
         booklistsNextPage.value = 0
         booklistsError.value = ""
+
+        // 站点维度的缓存/派生列表也要清：
+        // - favoritesSorted 是 visibleFavorites 的数据源，不清会**闪一下旧站的书**；
+        // - favoriteIds 是卡片星标集合（按站点/账号各自算）；
+        // - 网站下载记录来自「当前站点 + 当前账号」，换站后必须重拉；
+        // - 多选模式是"针对上一站这批收藏"的选择，跨站保留毫无意义。
+        favoritesSorted.value = ArrayList<BookCell>()
+        favoritesTotal.value = 0
+        favoritesSelection.clear()
+        favoritesSelectMode.value = false
+        favoriteIds.clear()
+        invalidateServerDownloads()
 
         // 二层页
         detailGeneration += 1
@@ -8202,6 +8221,11 @@ public class AppState {
     /** 验收用：走一遍"收藏数据变化 → 重算星标集合"的路径（不用 @When[debug]：测试构建里会被裁掉）。 */
     public func rebuildFavoritesForTest(): Unit {
         rebuildFavoritesSorted()
+    }
+
+    /** 验收/测试用：直接把某本书写进"已收藏星标集合"（不联网）。 */
+    public func markFavoriteForTest(id: Int64): Unit {
+        favoriteIds.add(id)
     }
 
     /** 这本书在（已加载的）收藏里吗——面包屑/卡片星标用。 */

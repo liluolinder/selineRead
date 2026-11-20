@@ -2113,6 +2113,32 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 换站 / 换账号时的"状态残留"补齐
+
+这类 bug 只在真实操作序列里暴露：数据清了一半，另一半还留着上一站/上一个账号的。
+
+### 换站（`reloadContentForSiteChange`）原来漏清 4 样
+
+| 漏掉的状态 | 后果 |
+| --- | --- |
+| `favoritesSorted` / `favoritesTotal` | `visibleFavorites()` 读的是它 → 换站瞬间**闪一下旧站的书** |
+| `favoriteIds`（卡片星标集合） | 同 id 的书在新站还带着上一站的星 |
+| 网站下载记录 | 是「当前站点 + 当前账号」的数据，换站后没重拉 |
+| 收藏多选模式 + 选中集合 | 选的是"上一站那批收藏"，跨站保留无意义 |
+
+### 换账号 / 登出（`clearAccountScopedData`）原来漏清 2 样
+
+- `detailSaved`：详情页「已收藏」是账号维度的。换号后按钮还停在「已收藏」，
+  点下去会走**取消收藏**分支（对当前账号其实没收藏过）；
+- 收藏多选模式（同上）。
+
+两边都补上了，并加单测覆盖：换站后 `visibleFavorites()` 为空、星标查询为 false、
+网站下载记录清空、多选退出；换账号后 `detailSaved=false`、多选退出、选中清空。
+→ `cjpm test` **154/154**。
+
+真机换站日志确认流程正常：`switch site probe → client rebuilt → site changed: content reset`，
+无异常、`config.json` SHA 仍为 `03F7E52C6153`。
+
 ## 连接恢复后自动重试：不再让用户逐块点「重试」
 
 **问题**：断网/站点抽风时打开应用，各分区都会写下「站点未连接」错误；而各 `ensure*`

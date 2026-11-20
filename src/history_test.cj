@@ -2782,3 +2782,37 @@ func offlineErrorRecoveryRules(): Unit {
     @Expect(state.error.value, "站点未连接，请检查网络后重试")
     @Expect(state.favoritesError.value, "站点未连接，请检查网络后重试")
 }
+
+@Test
+func siteAndAccountSwitchesClearScopedState(): Unit {
+    // ---- 换站：站点维度的派生列表/星标/网站下载记录都要清 ----
+    let siteState = AppState(persist: false)
+    siteState.favorites.value.add(BookCell(1, "h1", "旧站的书", "作者", "", ""))
+    // visibleFavorites() 读的是 favoritesSorted：用 rebuildFavoritesForTest() 走真实重算路径
+    siteState.rebuildFavoritesForTest()
+    siteState.favoritesTotal.value = 99
+    siteState.markFavoriteForTest(1)
+    siteState.serverDownloads.value.add(BookCell(2, "h2", "旧站下载记录", "作者", "", ""))
+    siteState.enterFavoritesSelectMode()
+    siteState.toggleFavoriteSelected(1)
+    @Expect(siteState.isFavoriteSelected(1), true)
+    siteState.reloadContentForSiteChange()
+    @Expect(siteState.favorites.value.isEmpty(), true)
+    @Expect(siteState.visibleFavorites().isEmpty(), true)
+    @Expect(siteState.favoritesTotal.value, 0)
+    @Expect(siteState.isFavoriteBook(1), false)
+    @Expect(siteState.serverDownloads.value.isEmpty(), true)
+    @Expect(siteState.favoritesSelectMode.value, false)
+
+    // ---- 换账号/登出：详情收藏态 + 收藏多选要清 ----
+    let accState = AppState(persist: false)
+    accState.detailId.value = 42
+    accState.detailSaved.value = true
+    accState.enterFavoritesSelectMode()
+    accState.toggleFavoriteSelected(7)
+    accState.clearAccountScopedData()
+    @Expect(accState.detailSaved.value, false)
+    @Expect(accState.favoritesSelectMode.value, false)
+    @Expect(accState.isFavoriteSelected(7), false)
+    @Expect(accState.loggedIn.value, false)
+}
