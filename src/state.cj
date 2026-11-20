@@ -1099,6 +1099,13 @@ func clipboardRetryDelayMs(remaining: Int64): Int64 {
     (CLIPBOARD_RETRY_ATTEMPTS - remaining + 1) * 100
 }
 
+/** 评论折行缓存的 key（纯函数，便于单测；宽度按 8px 分桶，缩放变化会自然换桶）。 */
+func commentWrapCacheKey(commentId: Int64, tag: String, width: Float32,
+    pointSize: Float32): String {
+    let bucket = Int64(width / 8.0) * 8
+    "${commentId}|${tag}|${bucket}|${Int64(pointSize)}"
+}
+
 public class AppState {
     /**
      * 是否允许写用户数据（config.json / downloads.json）。
@@ -4389,6 +4396,34 @@ public class AppState {
         let lines = wrapTextByWidth(ctx, text, max(80.0, width),
             selineTheme().fontBody, selineTheme().fontFamily)
         wrappedDescriptionCache[key] = lines
+        lines
+    }
+
+    /**
+     * 评论正文/父评论的折行缓存。
+     *
+     * `wrapTextByWidth` 自己带全局缓存，但它的 key 是 `宽度|字号|字体|整段正文`：
+     * 每条评论每帧都要**拼一遍这个长字符串**（评论正文可能几百字）+ 哈希一次，
+     * 60 条评论就是每帧 60 次长字符串分配 —— 实测详情页 60 条评论时 GC 每 5 帧一次、
+     * 帧时间从 17ms 涨到 25ms。这里用「评论 id + 宽度桶 + 字号」做短 key 再挡一层。
+     */
+    private let commentWrapCache = HashMap<String, ArrayList<String>>()
+
+    /** 评论正文折行（带短 key 缓存）；`tag` 区分正文/父评论。 */
+    public func cachedCommentLines(ctx: UiContext, commentId: Int64, tag: String, text: String,
+        width: Float32, pointSize: Float32): ArrayList<String> {
+        let key = commentWrapCacheKey(commentId, tag, width, pointSize)
+        match (commentWrapCache.get(key)) {
+            case Some(value) => return value
+            case None => ()
+        }
+        let theme = selineTheme()
+        let lines = wrapTextByWidth(ctx, text, width, pointSize, theme.fontFamily)
+        // 上限保护：主题/缩放切换会产生新 bucket，旧条目没用了就整表清掉
+        if (commentWrapCache.size > 4096) {
+            commentWrapCache.clear()
+        }
+        commentWrapCache[key] = lines
         lines
     }
 

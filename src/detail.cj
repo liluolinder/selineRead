@@ -427,7 +427,7 @@ func commentsSection(state: AppState): Unit {
             if (shown >= limit) {
                 break
             }
-            commentRow(comment)
+            commentRow(state, comment)
             shown += 1
         }
         if (!state.commentsLoading.value && state.comments.value.isEmpty() &&
@@ -594,6 +594,7 @@ class DownloadMenuButton <: Widget {
  * `measure` 只算行数乘行高，`draw` 直接 paintText 逐行画，构建期不再做文本测量。
  */
 class CommentRowView <: Widget {
+    private let state: AppState
     private let comment: CommentCell
     private var frame = Rect.zero()
     /** 本帧折好的正文/父评论行（measure 里填，draw 里用）。 */
@@ -601,7 +602,8 @@ class CommentRowView <: Widget {
     private var parentLines = ArrayList<String>()
     private var measuredWidth: Float32 = 0.0
 
-    init(comment: CommentCell) {
+    init(state: AppState, comment: CommentCell) {
+        this.state = state
         this.comment = comment
         emit(this)
     }
@@ -627,11 +629,13 @@ class CommentRowView <: Widget {
         let theme = selineTheme()
         let inner = width - pad() * 2.0
         measuredWidth = width
-        bodyLines = wrapTextByWidth(ctx, comment.text, inner, theme.fontBody,
-            theme.fontFamily)
+        // 折行走 AppState 的短 key 缓存：之前每帧都对长正文重拼长 key + 重哈希，
+        // 60 条评论时 GC 每 5 帧一次（详情页 17ms → 25ms）。
+        bodyLines = state.cachedCommentLines(ctx, comment.id, "body", comment.text, inner,
+            theme.fontBody)
         if (comment.isReply && !comment.parentText.isEmpty()) {
-            let parent = wrapTextByWidth(ctx, comment.parentText, inner - 16.0,
-                theme.fontCaption, theme.fontFamily)
+            let parent = state.cachedCommentLines(ctx, comment.id, "parent",
+                comment.parentText, inner - 16.0, theme.fontCaption)
             // maxLines(3)：父评论最多三行（和原来的 UI 一致）
             parentLines = ArrayList<String>()
             var index: Int64 = 0
@@ -732,8 +736,8 @@ class CommentRowView <: Widget {
     }
 }
 
-func commentRow(comment: CommentCell): Unit {
-    CommentRowView(comment)
+func commentRow(state: AppState, comment: CommentCell): Unit {
+    CommentRowView(state, comment)
 }
 
 /** 固定高度、可滚动的简介区：自己折行并处理滚轮，避免与页面 ScrollView 嵌套。 */

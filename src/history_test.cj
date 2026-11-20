@@ -2733,3 +2733,20 @@ func imageWorkerWaitTimedOutRules(): Unit {
     @Expect(imageWorkerWaitTimedOut(2000, 2000), true)
     @Expect(imageWorkerWaitTimedOut(4000, 2000), true)
 }
+
+@Test
+func commentWrapCacheKeyBuckets(): Unit {
+    // 同一评论、同宽度桶 → 同一 key（命中缓存）
+    @Expect(commentWrapCacheKey(7, "body", 400.0, 18.0),
+        commentWrapCacheKey(7, "body", 403.0, 18.0))
+    // 不同评论 / 正文与父评论 / 不同字号 → 不同 key
+    @Expect(commentWrapCacheKey(7, "body", 400.0, 18.0) !=
+        commentWrapCacheKey(8, "body", 400.0, 18.0), true)
+    @Expect(commentWrapCacheKey(7, "body", 400.0, 18.0) !=
+        commentWrapCacheKey(7, "parent", 400.0, 18.0), true)
+    @Expect(commentWrapCacheKey(7, "body", 400.0, 18.0) !=
+        commentWrapCacheKey(7, "body", 400.0, 20.0), true)
+    // 宽度跨桶 → 不同 key（缩放/换窗口宽度会重新折行）
+    @Expect(commentWrapCacheKey(7, "body", 400.0, 18.0) !=
+        commentWrapCacheKey(7, "body", 424.0, 18.0), true)
+}

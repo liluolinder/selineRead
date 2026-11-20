@@ -2113,6 +2113,32 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 详情页评论：折行缓存漏了"短 key"，60 条评论 25ms → 19ms
+
+网络恢复后复测发现详情页变慢（median 26~30ms、慢帧多）。逐层剥离：
+
+1. `FRAME` 里的 `cardms/coverms/uploadms` 全是 0 → **不是封面/卡片绘制**；
+2. GC 每 5 帧一次、单次 8~16ms → 是**分配太频繁**；
+3. 用 `SELINE_READ_DETAIL_ONLY=<评论数>` 单独量详情页（不滚动）：
+   **评论 0 条 17ms / 20 条 22ms / 60 条 25ms** → 成本随评论数线性增长；
+4. 定位到 `CommentRowView.measure`：每帧对每条评论调 `wrapTextByWidth`。
+   它虽然带全局缓存，但 key 是 `宽度|字号|字体|整段正文` —— 每条评论每帧都要
+   **拼一遍这个长字符串再哈希**，60 条评论就是每帧 60 次长字符串分配。
+
+修法：`AppState.cachedCommentLines()` 用**短 key**（`评论id|body/parent|宽度桶|字号`）
+在 `wrapTextByWidth` 前再挡一层；`commentWrapCacheKey()` 抽成纯函数 + 单测
+（同桶命中、不同评论/字号/跨桶要区分）。
+
+**实测（详情页不滚动，`--perf` 逐帧）**
+
+| 评论数 | 改前 median / p90 | 改后 median / p90 |
+| --- | --- | --- |
+| 0 | 17 / 18ms | 17 / 18ms |
+| 20 | 22 / 27ms | **18 / 21ms** |
+| 60 | 25 / 29ms | **19 / 22ms** |
+
+截图确认 20 条评论的排版（作者/时间/赞/正文折行）完全正常。→ `cjpm test` **151/151**。
+
 ## 所谓"偶发启动失败"其实是测试脚本自己杀的
 
 前几轮多次遇到「应用莫名以 `exit -1` 退出、没有 stderr、Windows 事件日志也没有记录」，
