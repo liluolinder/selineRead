@@ -2723,3 +2723,13 @@ func loadMoreSearchOfflineGivesToast(): Unit {
     empty.loadMoreSearch()
     @Expect(empty.toastText.value, "")
 }
+
+@Test
+func imageWorkerWaitTimedOutRules(): Unit {
+    // 还没到截止时间：继续等
+    @Expect(imageWorkerWaitTimedOut(0, 2000), false)
+    @Expect(imageWorkerWaitTimedOut(1980, 2000), false)
+    // 到点/超过：放弃等待（关窗口后进程退不掉比少等 worker 更糟）
+    @Expect(imageWorkerWaitTimedOut(2000, 2000), true)
+    @Expect(imageWorkerWaitTimedOut(4000, 2000), true)
+}

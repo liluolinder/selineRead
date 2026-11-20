@@ -456,6 +456,11 @@ class ImageJob {
 
 /** 图片 worker 数量与同时下载上限。 */
 let IMAGE_WORKERS: Int64 = 3
+
+/** 关闭时等图片 worker 是否已经超过截止时间（纯函数，便于单测）。 */
+func imageWorkerWaitTimedOut(waitedMs: Int64, deadlineMs: Int64): Bool {
+    waitedMs >= deadlineMs
+}
 let IMAGE_FETCH_LIMIT: Int64 = 4
 
 /** 把 `ZlibClient` 装进不可变对象，方便后台闭包安全捕获。 */
@@ -2320,6 +2325,9 @@ public class AppState {
     /** 图片 worker 的 Future：退出时 join，避免运行时回收线程时踩已释放内存。 */
     private let imageWorkerFutures = ArrayList<Future<Unit>>()
     private var imageWorkersStopped = false
+    /** 已经退出的图片 worker 数（shutdown 用它做「有上限的等待」）。 */
+    private let imageWorkerExitLock = Mutex()
+    private var imageWorkersExited: Int64 = 0
     /** 正在下载的图片数（仅 UI 线程读写）。 */
     private var activeFetches: Int64 = 0
     /** 应用图标资源路径（标题栏与窗口图标用）。 */
@@ -3317,15 +3325,13 @@ public class AppState {
         synchronized(imageQueueLock) {
             imageWorkersStopped = true
         }
-        // 等所有图片 worker 真正退出：主线程返回时若它们还活着，Cangjie 运行时
-        // 回收线程对象会踩到已释放内存（PageHeap 已抓到 CJ_CJThreadFree 内的 AV）。
-        for (worker in imageWorkerFutures) {
-            try {
-                worker.get()
-            } catch (_: Exception) {
-                ()
-            }
-        }
+        // 等图片 worker 退出，但**必须有上限**：worker 可能正卡在一个封面下载的
+        // 网络请求里（关闭窗口时实测 shutdown: begin 之后卡住十几秒甚至更久，
+        // 进程一直退不掉）。
+        //
+        // 为什么可以不等完：主流程最后会 `terminateSelf(0)` 直接结束进程，
+        // 不走「main 返回 → Cangjie 运行时回收线程」那条会踩 AV 的路径。
+        waitImageWorkersExit(2000)
         writeDebugLog("shutdown: workers joined")
         writeDebugLog("shutdown: workers flagged")
         coverTextures.clear()
@@ -3338,6 +3344,31 @@ public class AppState {
         client = None
         writeDebugLog("shutdown: client dropped")
         writeDebugLog("shutdown: end")
+    }
+
+    /**
+     * 有上限地等图片 worker 退出（最多 `deadlineMs`）。
+     *
+     * 卡住的 worker 通常是"正在下载封面的网络请求"，超时可能是一分钟以上；
+     * 关窗口后进程退不掉比"少等几个 worker"更糟糕，所以到点就放弃。
+     */
+    private func waitImageWorkersExit(deadlineMs: Int64): Unit {
+        var waited: Int64 = 0
+        while (true) {
+            let exited = synchronized(imageWorkerExitLock) {
+                imageWorkersExited
+            }
+            if (exited >= IMAGE_WORKERS) {
+                return
+            }
+            if (imageWorkerWaitTimedOut(waited, deadlineMs)) {
+                writeDebugLog("shutdown: ${IMAGE_WORKERS - exited} 个图片 worker 仍在忙" +
+                    "（可能有在途封面请求），不再等")
+                return
+            }
+            sleep(20 * Duration.millisecond)
+            waited += 20
+        }
     }
 
     /** 当前站点地址（相对封面/链接补全用）。 */
@@ -8370,6 +8401,9 @@ public class AppState {
                     }
                 case None =>
                     if (stop) {
+                        synchronized(imageWorkerExitLock) {
+                            imageWorkersExited += 1
+                        }
                         return
                     }
                     sleep(8 * Duration.millisecond)
