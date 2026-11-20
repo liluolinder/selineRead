@@ -692,6 +692,37 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setDownloadConcurrency(wanted) })
         }
     }
+    let themeToggleEnv = probeEnv("SELINE_READ_THEME_TOGGLE_MS")
+    if (!themeToggleEnv.isEmpty()) {
+        // 验收：延时切主题（验径向过渡动画期间的帧耗时）
+        let delay = Int64.parse(themeToggleEnv)
+        let _ = spawn {=>
+            sleep(delay * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("theme toggle probe: begin")
+                state.toggleTheme(200.0, 200.0)
+            })
+        }
+    }
+    let cycleTabsEnv = probeEnv("SELINE_READ_CYCLE_TABS")
+    if (!cycleTabsEnv.isEmpty()) {
+        // 验收：每 900ms 切一次一级页签（验切页那一帧的成本 + 是否有持续抖动）
+        let rounds = Int64.parse(cycleTabsEnv)
+        let _ = spawn {=>
+            sleep(5000 * Duration.millisecond)
+            var round: Int64 = 0
+            while (round < rounds) {
+                let tabIndex = round % 6
+                app.postToUi({=>
+                    writeDebugLog("cycle tabs: -> ${tabIndex}")
+                    state.tabSelectFromRail(tabIndex)
+                })
+                sleep(900 * Duration.millisecond)
+                round += 1
+            }
+            app.postToUi({=> writeDebugLog("cycle tabs: done ${rounds} rounds") })
+        }
+    }
     if ((probeEnv("SELINE_READ_REFRESH_SITE")) == "1") {
         // 验收：启动后点一次「重新拉取站点」（原来这个网络调用在 UI 线程上，会卡住整帧）
         let _ = spawn {=>
