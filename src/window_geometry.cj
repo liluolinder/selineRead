@@ -50,7 +50,20 @@ let windowGeometry = WindowGeometryTracker()
  */
 var probeRunActive = false
 
+/** 探针运行是否允许写用户 config（默认不允许；持久化验收显式开）。 */
+var probeConfigWritesAllowed = false
+
 /** 探针入口调用一次（debug 构建才编译进去）。 */
 func markProbeRunActive(): Unit {
     probeRunActive = true
+}
+
+/** 持久化验收探针用：允许在探针运行里写 config（`SELINE_READ_ALLOW_CONFIG_WRITE=1`）。 */
+func allowProbeConfigWrites(): Unit {
+    probeConfigWritesAllowed = true
+}
+
+/** 这次写盘是否应该跳过（探针运行 + 没显式允许）。纯函数，便于单测。 */
+func shouldSkipConfigWrite(probeRun: Bool, writesAllowed: Bool): Bool {
+    probeRun && !writesAllowed
 }

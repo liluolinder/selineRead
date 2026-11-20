@@ -2180,3 +2180,14 @@ func probeRunMarksGeometrySkip(): Unit {
     markProbeRunActive()
     @Expect(probeRunActive, true)
 }
+
+@Test
+func configWriteGuardRules(): Unit {
+    // 正常用户：写
+    @Expect(shouldSkipConfigWrite(false, false), false)
+    @Expect(shouldSkipConfigWrite(false, true), false)
+    // 探针运行：默认跳过（不污染用户配置）
+    @Expect(shouldSkipConfigWrite(true, false), true)
+    // 持久化验收显式允许：写
+    @Expect(shouldSkipConfigWrite(true, true), false)
+}

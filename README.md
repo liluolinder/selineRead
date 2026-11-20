@@ -319,6 +319,25 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 验收探针默认不再写用户配置（config 保护 + 显式放行开关）
+
+上一轮拦住了"探针运行写窗口几何"，这轮把**配置写入**也拦住：以前跑一次带探针的截图，
+`SELINE_READ_LIGHT` / `UI_SCALE` / `SEARCH_FILTERS` 这类开关会把主题、缩放、筛选写进用户
+`config.json`（README 之前只能写"验完记得还原"，靠人肉记）。
+
+- `saveUserConfig()` 现在检查 `shouldSkipConfigWrite(probeRunActive, probeConfigWritesAllowed)`：
+  **探针运行默认跳过写盘**并记 `config write skipped: probe run`；
+- 需要验收"持久化"本身的探针显式加 `SELINE_READ_ALLOW_CONFIG_WRITE=1` 放行；
+- 纯函数 `shouldSkipConfigWrite()` 有单测（正常用户写 / 探针跳过 / 显式允许写）。
+
+验证（真实优雅关闭，两条路径都跑）：
+- 探针默认：`theme=dark`、`uiScale=1` 不变，日志出现 1 条 `config write skipped: probe run`；
+- 加 `SELINE_READ_ALLOW_CONFIG_WRITE=1`：`theme=light`、`uiScale=1.25` 正常落盘；
+- 验完 config 已还原到原 SHA（`03F7E52C6153`）。
+
+> 注意：探针会改**内存**状态（截图/交互验证都依赖它），只是不再**落盘**；
+> 退出前的 `downloads.json` 等文件仍然按真实逻辑写（探针种子下载记录只在内存里）。
+
 ## 验证「主题/缩放/窗口大小」持久化 + 修"验收跑一次就改掉用户窗口大小"
 
 用 user32 把窗口挪到 1000x700@(120,80) 再 `WM_CLOSE` 优雅关闭，验证持久化链路：
@@ -1066,9 +1085,10 @@ $env:SELINE_READ_AUTO_DOWNLOAD="1"            # 真实下载验收：打开热�
 $env:SELINE_READ_SHORTCUT_HELP="1"            # 打开快捷键帮助面板（验证行数/滚动）
 $env:SELINE_READ_UI_SCALE="1.25"             # 设置界面缩放（会写 config.json，验完记得还原）
 
-> 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS`、`SELINE_READ_ACCOUNT_NOTE`
-> 这类探针会**写用户 config/账号文件**，验收后要还原（本轮就踩到：筛选被留在 config 里，
-> 下次搜索莫名其妙只剩英文 PDF）。
+> 注意：`SELINE_READ_SEARCH_FILTERS`、`SELINE_READ_VIEW_PREFS` 这类探针只改内存状态，
+> **默认不再写用户 config**（探针运行会跳过 `saveUserConfig()`，见「验收探针默认不再写用户配置」）；
+> 要验收持久化本身显式加 `SELINE_READ_ALLOW_CONFIG_WRITE=1`。
+> `SELINE_READ_ACCOUNT_NOTE` 等只动账号页展示状态，也不写账号文件。
 $env:SELINE_READ_BOOKLIST_SEARCH="sewing"    # 真实书单搜索（走标题栏搜索框的书单分支）
 $env:SELINE_READ_DOWNLOADS_SEED="63"         # 种 63 条下载记录（配合 --tab=3 --perf 量下载页）
 $env:SELINE_READ_SCROLL_PERF_TARGET="downloads"  # 下载页滚动压测

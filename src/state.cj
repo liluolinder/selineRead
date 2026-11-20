@@ -5060,6 +5060,13 @@ public class AppState {
         if (!persistenceEnabled) {
             return
         }
+        // 验收探针运行（任意 SELINE_READ_*）不是用户正常使用：别把临时主题/缩放/筛选
+        // 写进用户 config（这个坑踩过很多次，每次都要手工还原）。持久化验收用
+        // SELINE_READ_ALLOW_CONFIG_WRITE=1 显式放行。
+        if (shouldSkipConfigWrite(probeRunActive, probeConfigWritesAllowed)) {
+            writeDebugLog("config write skipped: probe run")
+            return
+        }
         ensureAppDataDir()
         let config = AppConfig()
         // 保住 window 段（窗口几何由退出时单独写，但它不能在这里被冲掉）

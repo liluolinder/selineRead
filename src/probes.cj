@@ -58,8 +58,12 @@ class PerfStats {
  */
 @When[debug]
 func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp): Unit {
-    // 只要有探针入口被调用过就标记：退出时不覆盖用户的窗口几何
+    // 只要有探针入口被调用过就标记：退出时不覆盖用户的窗口几何、不写用户 config
     markProbeRunActive()
+    // 持久化验收（主题/缩放/并发等要落盘的探针）显式放行 config 写入
+    if ((getVariable("SELINE_READ_ALLOW_CONFIG_WRITE") ?? "") == "1") {
+        allowProbeConfigWrites()
+    }
         if ((getVariable("SELINE_READ_SKELETON") ?? "") == "1") {
             state.forceSkeleton.value = true
         }
