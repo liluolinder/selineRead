@@ -319,6 +319,18 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 真实搜索筛选复验 + 下载并发设置持久化
+
+- **搜索筛选**（真实站点）：`SELINE_READ_SEARCH_FILTERS="|chinese|epub|2000|2010"` +
+  真实关键词，日志 `submitSearch: '三体' ... lang='chinese' ext='epub' yearFrom=2000 yearTo=2010`，
+  截图确认摘要「默认排序 · 中文 · EPUB · 2000-2010 年」+「✕ 清除筛选」+ 结果头部
+  「共 497 条 · 已加载 20 本」，说明筛选值真的传到接口并影响结果；
+- **下载并发设置**（真实读配置）：`SELINE_READ_DOWNLOAD_CONCURRENCY=4` 跑一次 →
+  `config.json` 的 `download.concurrency` 从 0 变 4，日志 `download concurrency -> 4`，
+  代码里同时调 `setMaxConnectionsPerHost(4)` 生效；验完已把 config 恢复到原 SHA；
+- 顺手把**探针清单补全**：代码里 98 个 `SELINE_READ_*`，README 原先只列了 71 个，
+  现在补上另外 25 个（见上表），以后不用翻 `probes.cj` 找开关。
+
 ## 全局快捷键补"真实派发"单测（13 行全部有实现 + 有测试）
 
 快捷键帮助面板 13 行之前只做过人工核对（有的只有状态方法测试）。这轮用
@@ -1056,6 +1068,32 @@ $env:SELINE_READ_DOWNLOADS_PERSIST="1"    # 把当前已结束的记录落盘（
 $env:SELINE_READ_SCROLL_PERF="180"        # 启动 1.2s 后连续滚动 180 步，量滚动期帧时间
 $env:SELINE_READ_TEST_DL="1"              # 自检下载管理器（真实下载一本书，日志 dlselftest）
 ```
+
+### 补充探针（清单里没列、代码里有的）
+
+| 探针 | 作用 |
+| --- | --- |
+| `SELINE_READ_SKELETON=1` | 强制骨架屏（截骨架用） |
+| `SELINE_READ_FAKE_LOGGED_IN=1` | 假装已登录（不发登录请求） |
+| `SELINE_READ_FAKE_ACCOUNTS=1\|dialog` | 假账号列表；`=dialog` 再打开登录弹窗 |
+| `SELINE_READ_CLEAR_SEARCH_MS=500` | 500ms 后清空搜索（验证"迟到结果被丢弃"） |
+| `SELINE_READ_FAVORITE_MS` / `SELINE_READ_FAVORITE2_MS` | 延时点收藏 / 再点一次取消（竞态验证） |
+| `SELINE_READ_CLICK_DOWNLOAD_MS` / `SELINE_READ_DOWNLOAD_BOOK_MS` | 延时点「下载」按钮（按钮路径）/ 直接调 `downloadBook()` |
+| `SELINE_READ_OPEN_DL_MENU_AFTER_MS` | 延时打开下载格式菜单 |
+| `SELINE_READ_TOAST_TEST=info\|success\|error` | 弹一条对应语义的 toast（验收颜色/图标） |
+| `SELINE_READ_TEST_DL_TWICE=1` | 未登录连点两次下载（应该弹两次提示，不去重） |
+| `SELINE_READ_TEST_STALE=1` | 离线自检：迟到结果 + 搜索分页状态机 |
+| `SELINE_READ_TEST_RACE=1` | 离线自检：详情请求竞态 |
+| `SELINE_READ_TEST_MOCK_RACE=1` | 离线自检：mock 竞态 |
+| `SELINE_READ_RAIL_TOGGLE_MS` | 延时展开/收起侧栏（观察动画） |
+| `SELINE_READ_OPEN_SEARCH_INDEX=n` / `SELINE_READ_OPEN_FAVORITE_INDEX=n` | 打开搜索结果 / 收藏列表的第 n 条 |
+| `SELINE_READ_HOME_SCROLL` / `SELINE_READ_SEARCH_SCROLL` / `SELINE_READ_DESC_OFFSET` | 直接设首页/搜索滚动位置、简介滚动偏移（截图/滚动验收） |
+| `SELINE_READ_OPEN_RELATED_MS` / `SELINE_READ_BACK_MS` | 延时点「相关书籍」第一本 / 延时从详情返回 |
+| `SELINE_READ_MOBILE_DETAIL_SECTION=0..3` | 手机详情分段（信息/简介/评论/相关），详情加载完再切 |
+| `SELINE_READ_FORCE_TAB=0..5` | 可靠停在第 n 个页签（延迟设置，避免被 `restoreLastTab` 覆盖） |
+| `SELINE_READ_BOOKLISTS_COUNT=40` | 书单页压测卡片数（配合 `SCROLL_PERF_TARGET=booklists`） |
+| `SELINE_READ_FAKE_COUNT=500` | 搜索假结果条数（虚拟化压测，配合 `SCROLL_PERF_TARGET=search`） |
+
 ## 快捷键（桌面）
 
 | 快捷键 | 作用 |
