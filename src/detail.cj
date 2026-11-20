@@ -134,7 +134,8 @@ func detailPage(state: AppState): Unit {
         pageScrollView(scrollState: state.detailScroll, mobileBottomInset: false) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 if (!state.detailError.value.isEmpty()) {
-                    state.toastIfChanged(state.detailError.value)
+                    // 详情失败以前只弹 toast：消失后页面就是"半空"的，也没有重试入口
+                    sectionErrorRow(state.detailError.value, {=> state.retryDetail()})
                 }
                 if (isMobileLayout()) {
                     // 手机：竖排。「简介」不再当右卡（那样会被挤成一条缝，
@@ -377,6 +378,18 @@ func detailInfoRow(label: String, value: String): Unit {
 }
 
 /** 书籍评论（懒加载：切到本分段才请求）。 */
+/** 详情页分段里的错误行：红色说明 + 重试按钮（toast 消失后也能重试）。 */
+func sectionErrorRow(message: String, onRetry: () -> Unit): Unit {
+    let theme = selineTheme()
+    HStack(spacing: vp(SELINE_SPACE_SM)) {
+        Label(message).fontSize(theme.fontCaption)
+            .foregroundColor(theme.palette.danger).wrap()
+        Spacer()
+        SelineButton("重试", onRetry, glyph: "refresh",
+            kind: SelineButtonKind.Ghost, compact: true)
+    }.hug().fillWidth()
+}
+
 func commentsSection(state: AppState): Unit {
     let theme = selineTheme()
     state.ensureCommentsLoaded()
@@ -387,7 +400,8 @@ func commentsSection(state: AppState): Unit {
             "评论 ${state.comments.value.size}"
         }).fontSize(theme.fontHeading).bold()
         if (!state.commentsError.value.isEmpty()) {
-            state.toastIfChanged(state.commentsError.value)
+            // 以前只弹 toast：toast 一消失就只剩空白，用户不知道发生了什么也没法重试。
+            sectionErrorRow(state.commentsError.value, {=> state.retryComments()})
         }
         if (state.commentsDisabled.value) {
             Label("本书已关闭评论").fontSize(theme.fontCaption).muted()
@@ -444,7 +458,7 @@ func relatedSection(state: AppState): Unit {
     VStack(spacing: vp(SELINE_SPACE_MD)) {
         Label("相关书籍").fontSize(theme.fontHeading).bold()
         if (!state.detailRelatedError.value.isEmpty()) {
-            state.toastIfChanged(state.detailRelatedError.value)
+            sectionErrorRow(state.detailRelatedError.value, {=> state.retryRelated()})
         }
         if (state.detailRelatedLoading.value && state.detailRelated.value.isEmpty()) {
             bookSkeletonGrid(count: 12)

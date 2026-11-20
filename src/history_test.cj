@@ -2041,3 +2041,46 @@ func descScrollThumbGeometry(): Unit {
     let over = descScrollThumb(100.0, 300.0, 9999.0)
     @Expect(over.y + over.height <= 101.0, true)
 }
+
+@Test
+func sectionRetryClearsErrors(): Unit {
+    let state = AppState(persist: false)
+    state.detailId.value = 123
+    state.commentsError.value = "加载评论失败：500"
+    state.detailRelatedError.value = "相关书籍加载失败"
+    // 重试会先清错误（没有客户端时不会再写入错误，页面回到"空/骨架"而不是一直挂着错误行）
+    state.retryComments()
+    @Expect(state.commentsError.value, "")
+    @Expect(state.comments.value.isEmpty(), true)
+    state.retryRelated()
+    // 没有客户端时重试会重新走加载并给出"客户端未就绪"，关键是旧错误已被清掉、列表已清空
+    @Expect(state.detailRelatedError.value.contains("客户端未就绪"), true)
+    @Expect(state.detailRelated.value.isEmpty(), true)
+    // 没有打开详情时重试是空操作
+    let empty = AppState(persist: false)
+    empty.commentsError.value = "x"
+    empty.retryComments()
+    @Expect(empty.commentsError.value, "x")
+}
+
+@Test
+func retryDetailDoesNotPushRoute(): Unit {
+    let state = AppState(persist: false)
+    state.detailOpen.value = true
+    state.detailId.value = 4242
+    state.detailHash.value = "abc"
+    state.detailTitle.value = "测试书"
+    state.detailError.value = "加载详情失败：500"
+    let before = state.nav.size()
+    // 没有客户端：重试会重新走加载并报"客户端未就绪"，关键是错误已被重新计算
+    state.retryDetail()
+    @Expect(state.detailError.value.contains("客户端未就绪"), true)
+    @Expect(state.detailLoading.value, false)
+    // 原地重试不能压栈（否则按几次重试就要按几次返回）
+    @Expect(state.nav.size(), before)
+    // 没有 id 时是空操作
+    let empty = AppState(persist: false)
+    empty.detailError.value = "x"
+    empty.retryDetail()
+    @Expect(empty.detailError.value, "x")
+}

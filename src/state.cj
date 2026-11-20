@@ -3816,16 +3816,19 @@ public class AppState {
     /* -------------------------------------------------- 详情 */
 
     /** 打开图书详情页（二级页面）。 */
-    public func openBook(cell: BookCell): Unit {
-        writeDebugLog("openBook: ${cell.id} ${cell.title}")
+    public func openBook(cell: BookCell, pushRoute!: Bool = true): Unit {
+        writeDebugLog("openBook: ${cell.id} ${cell.title} (push=${pushRoute})")
         // 先让上一本书还在路上的请求全部作废（见 applyDetailPayload 的 generation 检查）
         detailGeneration += 1
         // 已经在详情页（从「相关书籍」点进来）：把上一本压栈，返回可回退
-        if (detailOpen.value && detailId.value > 0) {
+        if (pushRoute && detailOpen.value && detailId.value > 0) {
             detailHistory.add(DetailSnapshot(this))
         }
         detailScroll.value = 0.0
-        pushDetailRoute(cell.id)
+        // 重试当前详情时不压栈：否则按几次「重试」就要按几次返回
+        if (pushRoute) {
+            pushDetailRoute(cell.id)
+        }
         detailTitle.value = cell.title
         detailAuthor.value = cell.author
         detailMeta.value = cell.meta
@@ -4214,6 +4217,25 @@ public class AppState {
     }
 
     /** 验收/脚本用：没有列表项时按 id + hash 直接打开详情页。 */
+    /**
+     * 详情加载失败后的「重试」：按当前 id/hash 原地重拉，不压导航栈。
+     *
+     * 之前详情失败只弹一个 toast，页面留着一本"半空"的详情且没有任何重试入口。
+     */
+    public func retryDetail(): Unit {
+        if (detailId.value <= 0 || detailHash.value.isEmpty()) {
+            return
+        }
+        let title = if (detailTitle.value.isEmpty()) {
+            "（加载中…）"
+        } else {
+            detailTitle.value
+        }
+        let cell = BookCell(detailId.value, detailHash.value, title,
+            detailAuthor.value, detailCover.value, detailMeta.value)
+        openBook(cell, pushRoute: false)
+    }
+
     public func openBookById(id: Int64, hash: String): Unit {
         match (this.client) {
             case None =>
@@ -5780,6 +5802,29 @@ public class AppState {
             let payload = CommentsPayload.load(clientBox.value, bookId, offset)
             postToUi({=> applyComments(payload, reset, generation) })
         }
+    }
+
+    /** 评论加载失败后的「重试」：清掉错误，重新拉第一页。 */
+    public func retryComments(): Unit {
+        if (detailId.value <= 0) {
+            return
+        }
+        commentsError.value = ""
+        comments.value = ArrayList<CommentCell>()
+        commentsVisible.value = 0
+        commentsNextOffset.value = 0
+        commentsDisabled.value = false
+        loadComments(true)
+    }
+
+    /** 相关书籍加载失败后的「重试」。 */
+    public func retryRelated(): Unit {
+        if (detailId.value <= 0) {
+            return
+        }
+        detailRelatedError.value = ""
+        detailRelated.value = ArrayList<BookCell>()
+        loadRelated()
     }
 
     private func applyComments(payload: CommentsPayload, reset: Bool, generation: Int64): Unit {

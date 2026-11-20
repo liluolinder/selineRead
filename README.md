@@ -319,6 +319,26 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 另外详情分段必须在 `openBook` **之后**再切（它会把分段重置为 0），
 所以加了 `postDetailSectionForTest()` 延迟切换。
 
+## 详情页错误态：从"只弹 toast"改成内联错误 + 重试
+
+排查错误态覆盖时发现：详情页有三层请求（详情本身 / 评论 / 相关书籍），
+它们的失败**都只弹了一个 toast** —— toast 一消失，页面就是"半空"的：
+简介显示「暂无简介」、书籍信息全是 `—`、评论区空白，而且**没有任何重试入口**
+（Ctrl+R 对详情页还会提示"当前页面不支持直接刷新"）。
+
+- 新增 `sectionErrorRow()`：红色说明 + 右侧「重试」按钮（小尺寸 ghost）；
+- **详情本身**失败：顶部显示内联错误行，重试调用 `retryDetail()`；
+- **评论**失败：评论分段里显示错误行，重试调用 `retryComments()`（清错误、重拉第一页）；
+- **相关书籍**失败：同样处理，`retryRelated()`；
+- `retryDetail()` 走 `openBook(cell, pushRoute: false)`：**原地重载不压导航栈**，
+  否则按几次重试就要按几次返回（单测锁了 `nav.size()` 不变）；
+- 各错误行只在对应错误存在时出现，正常加载完不留空行。
+
+验证：单测 `sectionRetryClearsErrors`（重试清错误/清列表、没打开详情时空操作）+
+`retryDetailDoesNotPushRoute`（重试后错误重算、loading 复位、导航栈大小不变）
+→ `cjpm test` **124/124**；用 `SELINE_READ_FORCE_ERRORS=detail` 截图确认
+详情顶部 / 评论分段 / 相关书籍分段三处都出现"红色错误 + 重试"。
+
 ## 详情页简介加细滚动条（原来能滚但完全看不出来）
 
 详情页桌面端「简介」卡片是固定高度 + 鼠标滚轮内部滚动（`DescriptionScroll`），
