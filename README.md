@@ -1023,6 +1023,24 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
   再对比改宽前后的截图（逐字节相同 → 说明宽度被父级约束，改 `.width()` 无效），
   因此没有留下无用的"响应式宽度"抽象。
 
+### 探针开关全部走 probeEnv + 回归验证「持久化真的恢复了」
+
+修完"debug 运行永不落盘"后又做了两件事：
+
+1. **把漏网的探针开关也接上 `probeEnv`**：`debug.cj` 里的
+   `SELINE_READ_OFFLINE` / `SCROLL` / `ASSETS` / `FALLBACK_FONT` / `THEME_MS`
+   和 `probes.cj` 里的 `ZLIB_TEST_EMAIL/PASSWORD` 之前直接用 `getVariable`，
+   设了这些不会标记"探针运行"（离线截图会污染配置）。
+2. **回归验证持久化链路**（之前被误伤的那条）：
+
+| 验证 | 结果 |
+| --- | --- |
+| `SELINE_READ_OFFLINE=1` 离线探针运行 | `config.json` SHA 不变（不污染）✓ |
+| 冒烟巡检 `SMOKE_TOUR=1` | **21/21 步**通过，`config.json` SHA 不变 ✓ |
+| 普通 debug 运行 + 移动窗口 `1000x700 @ (120,80)` + 优雅关闭 | 存成 `1000x700 @ (180,120)`；下次启动**实际窗口回到 `120,80 1000x700`**，日志 `window position restored: (180, 120)` ✓（位置按逻辑坐标存、还原时再换算，往返一致） |
+
+→ `cjpm test` **138/138**。
+
 ### 下载历史为空时启动自动登记目录里的书 + 修「debug 运行永不落盘」
 
 **新功能**：`downloads.json` 为空/丢失但下载目录里有书时，启动后**自动登记一次**

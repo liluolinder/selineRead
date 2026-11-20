@@ -135,8 +135,9 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
         if (options.login) {
-            let email = getVariable("ZLIB_TEST_EMAIL") ?? ""
-            let password = getVariable("ZLIB_TEST_PASSWORD") ?? ""
+            // 用 probeEnv：这两项会触发真实登录请求，同样属于"探针运行"
+            let email = probeEnv("ZLIB_TEST_EMAIL")
+            let password = probeEnv("ZLIB_TEST_PASSWORD")
             if (!email.isEmpty() && !password.isEmpty()) {
                 state.loginEmail.value = email
                 state.loginPassword.value = password

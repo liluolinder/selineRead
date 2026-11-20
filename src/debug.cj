@@ -132,7 +132,7 @@ public func findAsset(name: String): String {
  */
 @When[debug]
 public func offlineMode(): Bool {
-    (getVariable("SELINE_READ_OFFLINE") ?? "") == "1"
+    (probeEnv("SELINE_READ_OFFLINE")) == "1"
 }
 
 @When[!debug]
@@ -143,7 +143,7 @@ public func offlineMode(): Bool {
 /** 滚动动画模式覆盖（`immediate` 关闭弹簧）。 */
 @When[debug]
 public func scrollModeOverride(): String {
-    getVariable("SELINE_READ_SCROLL") ?? ""
+    probeEnv("SELINE_READ_SCROLL")
 }
 
 @When[!debug]
@@ -154,7 +154,7 @@ public func scrollModeOverride(): String {
 /** 自定义资源目录（`SELINE_READ_ASSETS`）。 */
 @When[debug]
 public func customAssetsDir(): String {
-    getVariable("SELINE_READ_ASSETS") ?? ""
+    probeEnv("SELINE_READ_ASSETS")
 }
 
 @When[!debug]
@@ -165,7 +165,7 @@ public func customAssetsDir(): String {
 /** 自定义 CJK 回退字体（`SELINE_READ_FALLBACK_FONT`）。 */
 @When[debug]
 public func customFallbackFont(): String {
-    getVariable("SELINE_READ_FALLBACK_FONT") ?? ""
+    probeEnv("SELINE_READ_FALLBACK_FONT")
 }
 
 @When[!debug]
@@ -175,7 +175,7 @@ public func customFallbackFont(): String {
 /** 主题过渡时长（debug 可用 `SELINE_READ_THEME_MS` 覆盖，release 固定 620ms）。 */
 @When[debug]
 public func themeTransitionMs(): Int64 {
-    Int64.parse(getVariable("SELINE_READ_THEME_MS") ?? "620")
+    Int64.parse(probeEnv("SELINE_READ_THEME_MS", fallback: "620"))
 }
 
 @When[!debug]
