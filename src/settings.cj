@@ -59,6 +59,9 @@ let SETTINGS_TABS: Array<SelineRailItem> = [
 /** 设置内容列宽：窗口很宽时也不让卡片横跨整屏（设置项是读的，不是看图的）。 */
 let SETTINGS_CONTENT_W: Float32 = 760.0
 
+/** 桌面设置行左侧文字列宽度（内容自适应会抖动，给固定值让它折行稳定）。 */
+private let SETTINGS_ROW_TEXT_W: Float32 = 560.0
+
 func settingsPage(state: AppState): Unit {
     // 手机视图没有横向空间放左侧图标列：页签改成顶部横排（见 mobileSettingsPage）。
     if (isMobileLayout()) {
@@ -136,16 +139,152 @@ func settingsSection(icon: String, title: String, hint!: String = "", body!: () 
             HStack(spacing: vp(0.0)) {
                 SelineIcon(icon, size: 15.0, color: palette.accent)
             }.hug().padding(7.0).background(palette.accentSoft, vp(8.0))
-            Label(title).fontSize(theme.fontHeading).bold()
-            Spacer()
-            if (!hint.isEmpty()) {
-                Label(hint).fontSize(theme.fontCaption).muted()
-            }
+            SettingsSectionTitle(title, hint).flex()
         }.hug().fillWidth()
         body()
     }.hug().fillWidth()
         .padding(18.0)
         .background(palette.surfaceRaised, vp(theme.radiusCard))
+}
+
+/**
+ * 设置行的文字部分（标题 + 灰色说明），自绘。
+ *
+ * 之前这里是两个 `Label`（详情还带 `.wrap()`）：设置页 8 行 → 16 个 Label，
+ * 每帧都要走一遍文本测量/折行，实测整页 37ms/帧；换成自绘 + 折行缓存后明显下降。
+ * 折行结果按 (宽度, 文本) 缓存，宽度不变就不重算。
+ */
+class SettingsRowText <: Widget {
+    private let title: String
+    private let detail: String
+    private var frame = Rect.zero()
+    private var cachedWidth: Float32 = -1.0
+    private var cachedLines: ArrayList<String> = ArrayList<String>()
+
+    init(title: String, detail: String) {
+        this.title = title
+        this.detail = detail
+        emit(this)
+    }
+
+    private func lineHeight(): Float32 {
+        selineTheme().fontCaption + 6.0
+    }
+
+    private func detailLines(ctx: UiContext, width: Float32): ArrayList<String> {
+        if (detail.isEmpty()) {
+            return ArrayList<String>()
+        }
+        if (cachedWidth == width) {
+            return cachedLines
+        }
+        let theme = selineTheme()
+        cachedLines = wrapTextByWidth(ctx, detail, max(80.0, width), theme.fontCaption,
+            theme.fontFamily)
+        cachedWidth = width
+        cachedLines
+    }
+
+    public func measure(ctx: UiContext, available: Size): Size {
+        let theme = selineTheme()
+        let lines = detailLines(ctx, available.w)
+        var height = theme.fontBody + 7.0
+        if (lines.size > 0) {
+            height += 2.0 + Float32(lines.size) * lineHeight()
+        }
+        Size(available.w, height)
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        let theme = selineTheme()
+        let palette = theme.palette
+        let titleH = theme.fontBody + 7.0
+        paintText(ctx.renderer, title, Rect(frame.x, frame.y, frame.w, titleH),
+            palette.text, theme.fontBody, family: theme.fontFamily)
+        if (detail.isEmpty()) {
+            return
+        }
+        let lines = detailLines(ctx, frame.w)
+        var index: Int64 = 0
+        let lineH = lineHeight()
+        while (index < Int64(lines.size)) {
+            let y = frame.y + titleH + 2.0 + Float32(index) * lineH
+            paintText(ctx.renderer, lines[index], Rect(frame.x, y, frame.w, lineH),
+                palette.textMuted, theme.fontCaption, family: theme.fontFamily)
+            index += 1
+        }
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+
+    public func acceptsStretch(_: Axis): Bool {
+        false
+    }
+}
+
+/** 设置卡片标题行里的文字（标题粗体 + 右侧灰色提示），自绘以减少每帧 Label 测量。 */
+class SettingsSectionTitle <: Widget {
+    private let title: String
+    private let hint: String
+    private var frame = Rect.zero()
+
+    init(title: String, hint: String) {
+        this.title = title
+        this.hint = hint
+        emit(this)
+    }
+
+    public func measure(ctx: UiContext, available: Size): Size {
+        let theme = selineTheme()
+        let titleW = ctx.renderer.textWidth(title, pointSize: theme.fontHeading,
+            style: selineFontStyle(bold: true), font: None<String>)
+        var hintW: Float32 = 0.0
+        if (!hint.isEmpty()) {
+            hintW = ctx.renderer.textWidth(hint, pointSize: theme.fontCaption,
+                style: selineFontStyle(), font: None<String>)
+        }
+        Size(min(available.w, titleW + hintW + 16.0), theme.fontHeading + 10.0)
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        let theme = selineTheme()
+        let palette = theme.palette
+        let h = frame.h
+        paintText(ctx.renderer, title, Rect(frame.x, frame.y, frame.w * 0.6, h),
+            palette.text, theme.fontHeading, style: selineFontStyle(bold: true),
+            family: theme.fontFamily)
+        if (!hint.isEmpty()) {
+            paintText(ctx.renderer, hint, Rect(frame.x + frame.w * 0.6, frame.y, frame.w * 0.4, h),
+                palette.textMuted, theme.fontCaption, family: theme.fontFamily,
+                align: SelineTextAlign.Trailing)
+        }
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+
+    public func acceptsStretch(_: Axis): Bool {
+        false
+    }
 }
 
 /** 一行设置：标题/说明在左，控件在右。 */
@@ -156,12 +295,7 @@ func settingsRow(title: String, detail!: String = "", control!: () -> Unit): Uni
     // 手机改成上下两行：文字在上、控件在下一行左对齐。
     if (isMobileLayout()) {
         VStack(spacing: vp(SELINE_SPACE_SM)) {
-            VStack(spacing: vp(2.0)) {
-                Label(title).fontSize(theme.fontBody)
-                if (!detail.isEmpty()) {
-                    Label(detail).fontSize(theme.fontCaption).muted().wrap()
-                }
-            }.hug().fillWidth()
+            SettingsRowText(title, detail).fillWidth()
             HStack(spacing: vp(0.0)) {
                 control()
                 Spacer()
@@ -169,12 +303,7 @@ func settingsRow(title: String, detail!: String = "", control!: () -> Unit): Uni
         }.hug().fillWidth().padding(2.0, 8.0, 2.0, 8.0)
     } else {
         HStack(spacing: vp(SELINE_SPACE_MD)) {
-            VStack(spacing: vp(2.0)) {
-                Label(title).fontSize(theme.fontBody)
-                if (!detail.isEmpty()) {
-                    Label(detail).fontSize(theme.fontCaption).muted().wrap()
-                }
-            }.hug()
+            SettingsRowText(title, detail).width(SETTINGS_ROW_TEXT_W)
             Spacer()
             control()
         }.hug().fillWidth().padding(2.0, 8.0, 2.0, 8.0)
