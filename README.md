@@ -2113,6 +2113,39 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 换站/登出立刻 close 旧客户端：可能撞上在途请求
+
+`rebuildClientForActiveSite()` 与 `logout()` 都是**建好新客户端后立刻 `close()` 旧的**。
+但旧客户端此刻可能正被别的线程使用：
+
+- 图片 worker 在 `fetchBytes(link)` 下载封面（`runImageJob` 里持有 `clientBox`）；
+- 下载任务在 `BookApi.file()` 取下载链接（`startDownload` 的 spawn 里持有 `clientBox`）。
+
+stdx 的 `Client.close()` 会释放连接池 —— 和"正在 send 的请求"撞上就是 use-after-free，
+**不是能 catch 的异常**（和之前踩过的纹理/线程对象同一种病）。
+
+**修法**：`retireClient(box)` —— 旧客户端**延迟关闭**：
+
+- 放进 `retiredClients` 表，`spawn` 睡 `CLIENT_RETIRE_DELAY_MS`（默认 120 秒，
+  比单次读超时 30 秒留足余量）后回 UI 线程 `close()`；
+- 在途请求正常结束，图片/下载不会被一次换站打断；
+- 探针 `SELINE_READ_CLIENT_RETIRE_MS` 可把延迟调短（验收用）。
+
+**实测**（换站探针 + 4 秒延迟）：
+
+```
+client retire delay override: 4000ms
+client retired (will close in 4s): retired-1
+client rebuilt: site=https://zh.eva101.ru ...
+retired client closed
+```
+
+### 顺带：`Closed` 错误不再给用户看开发者术语
+
+`ZlibErrorKind.Closed => "客户端已关闭"` → **「连接已重置，请重试一次」**。
+换站/登出时在途请求失败，用户现在看到的是"重试一次就好"而不是内部名词。
+单测断言文案里不含「客户端」「Zlib」。→ `cjpm test` **162/162**。
+
 ## 下载任务对象 `downloadTasks` 只增不减（下完一本泄一个）
 
 `downloadTasks: HashMap<String, DownloadTask>` 是"按 taskId 找任务"的索引，用来实现

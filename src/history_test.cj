@@ -2950,3 +2950,14 @@ func downloadListTrimsToCap(): Unit {
     }
     @Expect(trimDownloadItems(manyActive, cap: 5).size, 8)
 }
+
+@Test
+func closedErrorIsNotDeveloperJargon(): Unit {
+    // 换站/登出会关掉旧客户端，在途请求会拿到 Closed 错误 —— 文案不能是给开发者看的
+    let text = friendlyErrorMessage(ZlibError.closed())
+    @Expect(text.contains("客户端"), false)
+    @Expect(text.contains("Zlib"), false)
+    @Expect(text, "连接已重置，请重试一次")
+    // 其它错误文案保持不变（避免顺手改坏）
+    @Expect(friendlyErrorMessage(ZlibError.notLoggedIn("/x")), "需要登录后才能访问")
+}

@@ -728,6 +728,12 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    let retireEnv = probeEnv("SELINE_READ_CLIENT_RETIRE_MS")
+    if (!retireEnv.isEmpty()) {
+        // 验收：把"旧客户端延迟关闭"调短，几秒内就能验证到点真的关了
+        state.clientRetireDelayMs = Int64.parse(retireEnv)
+        writeDebugLog("client retire delay override: ${state.clientRetireDelayMs}ms")
+    }
     let coverCapEnv = probeEnv("SELINE_READ_COVER_CAP")
     if (!coverCapEnv.isEmpty()) {
         // 验收：把封面纹理缓存上限调小，快速验证 LRU 淘汰（真实场景要翻几百本才到 160）

@@ -1032,7 +1032,8 @@ func friendlyErrorMessage(failure: ZlibError): String {
         case ZlibErrorKind.NotLoggedIn => "需要登录后才能访问"
         case ZlibErrorKind.NotFound => "内容不存在或已被删除"
         case ZlibErrorKind.Forbidden => "访问被拒绝（可能是站点风控）"
-        case ZlibErrorKind.Closed => "客户端已关闭"
+        // 用户视角：站点连接被换掉了（换站/登出/重连），重试一次就好
+        case ZlibErrorKind.Closed => "连接已重置，请重试一次"
         case ZlibErrorKind.Cangjie => "网络链接失败"
     }
 }
@@ -1146,6 +1147,9 @@ func clipboardRetryDelayMs(remaining: Int64): Int64 {
 func isTransientOfflineError(text: String): Bool {
     !text.isEmpty() && text.contains("站点未连接")
 }
+
+/** 换站/登出时旧客户端的默认延迟关闭时长（毫秒）。 */
+let CLIENT_RETIRE_DELAY_MS: Int64 = 120_000
 
 /** 封面缓存目录统计的临时容器（闭包不能捕获 `var`，只能捕获不可变引用 + 可变字段）。 */
 private class CoverCacheScanResult {
@@ -3564,6 +3568,50 @@ public class AppState {
         }
     }
 
+    /* -------------------------------------------------- 旧客户端退休 */
+
+    /**
+     * 换站/登出时"退休"的旧客户端：**延迟关闭**而不是立刻 `close()`。
+     *
+     * 为什么：图片 worker 正在用这个客户端下载封面、下载任务正在用它取链接
+     * （`BookApi.file`），这些调用在别的线程上。stdx 的 `Client.close()` 会释放连接池，
+     * 和"正在 send 的请求"撞上就是 use-after-free（不是能 catch 的异常）。
+     * 等一个超过单次请求上限的时间再关，既不会打断在途请求，也不会长期攒客户端。
+     */
+    private let retiredClients = HashMap<String, ClientBox>()
+    private var retiredClientSeq: Int64 = 0
+
+    /** 旧客户端延迟关闭的时长：比单次读超时（30 秒）留足余量。 */
+    public var clientRetireDelayMs: Int64 = CLIENT_RETIRE_DELAY_MS
+
+    /** 让一个客户端退休（延迟关闭）。 */
+    private func retireClient(box: ClientBox): Unit {
+        retiredClientSeq += 1
+        let key = "retired-${retiredClientSeq}"
+        retiredClients[key] = box
+        let _ = spawn {=>
+            sleep(clientRetireDelayMs * Duration.millisecond)
+            postToUi({=>
+                match (retiredClients.remove(key)) {
+                    case Some(value) =>
+                        try {
+                            value.value.close()
+                            writeDebugLog("retired client closed")
+                        } catch (_: Exception) {
+                            ()
+                        }
+                    case None => ()
+                }
+            })
+        }
+        writeDebugLog("client retired (will close in ${clientRetireDelayMs / 1000}s): ${key}")
+    }
+
+    /** 当前还挂着等关闭的旧客户端数（诊断/测试用）。 */
+    public func retiredClientCount(): Int64 {
+        Int64(retiredClients.size)
+    }
+
     /** 当前站点地址（相对封面/链接补全用）。 */
     private func currentSite(): String {
         match (this.client) {
@@ -5420,11 +5468,8 @@ public class AppState {
         }
         match (this.client) {
             case Some(box) =>
-                try {
-                    box.value.close()
-                } catch (_: Exception) {
-                    ()
-                }
+                // 延迟关闭：在途的封面/下载请求可能还在用它
+                retireClient(box)
             case None => ()
         }
         let anonymous = try {
@@ -5878,7 +5923,9 @@ public class AppState {
             let rebuilt = ZlibClient.create(baseUrl: baseUrl, credential: credential, seed: seed,
                 config: clientConfigForSite(baseUrl))
             match (current) {
-                case Some(box) => box.value.close()
+                case Some(box) =>
+                    // 不能立刻 close：图片 worker / 下载任务可能正在用它发请求（见 retireClient）
+                    retireClient(box)
                 case None => ()
             }
             this.client = Some(ClientBox(rebuilt))
