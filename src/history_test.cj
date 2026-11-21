@@ -2974,3 +2974,20 @@ func downloadRowErrorStaysOneLine(): Unit {
     let closedText = friendlyErrorMessage(ZlibError.closed())
     @Expect(closedText.contains("Zlib"), false)
 }
+
+@Test
+func settingsSectionIconsExist(): Unit {
+    // 图标名写错时 `drawGlyph` 会静默不画，界面上只剩一个空色块（"关于/诊断" 的
+    // "info"、"快捷键" 的 "keyboard" 都踩过）。这里把应用用到的图标名钉住。
+    let names = [
+        "moon", "about", "list", "maximize", "folder", "download", "grid", "trash",
+        "warn", "bolt", "cloud", "globe", "link", "refresh", "check", "close",
+        "star", "star-o", "star_fill", "search", "person_fill", "doc", "folder-open",
+        "list_book", "list_book_fill", "history", "settings", "home", "home_fill",
+        "chevron_down_fill", "chevron_left", "chevron_right", "arrow_left", "play",
+        "pause", "stop", "edit", "eye", "file", "tag", "undo", "plus", "power",
+    ]
+    for (name in names) {
+        @Expect(hasGlyph(name), true)
+    }
+}

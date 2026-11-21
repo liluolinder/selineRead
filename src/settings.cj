@@ -132,12 +132,19 @@ func settingsSectionContent(state: AppState): Unit {
 
 /** 设置页分区卡片：图标方块 + 标题 + 右侧提示 + 内容。 */
 func settingsSection(icon: String, title: String, hint!: String = "", body!: () -> Unit): Unit {
+    // 图标名必须真实存在：`drawGlyph` 找不到就**静默不画**（只剩一个空色块）。
+    // 之前"关于/诊断"用了不存在的 "info"、"快捷键"用了 "keyboard"，都是空白方块。
+    // 这里兜一层：名字不认识就退回通用图标，至少不会空着。
+    let resolvedIcon = if (hasGlyph(icon)) { icon } else { "about" }
+    if (resolvedIcon != icon) {
+        writeDebugLog("settings icon missing, fallback to about: ${icon}")
+    }
     let theme = selineTheme()
     let palette = theme.palette
     VStack(spacing: vp(SELINE_SPACE_MD)) {
         HStack(spacing: vp(SELINE_SPACE_SM)) {
             HStack(spacing: vp(0.0)) {
-                SelineIcon(icon, size: 15.0, color: palette.accent)
+                SelineIcon(resolvedIcon, size: 15.0, color: palette.accent)
             }.hug().padding(7.0).background(palette.accentSoft, vp(8.0))
             SettingsSectionTitle(title, hint).flex()
         }.hug().fillWidth()
@@ -416,7 +423,7 @@ func displaySettings(state: AppState): Unit {
                 {index => state.setUiScaleIndex(index)}, minSegment: 64.0)
         }
     }
-    settingsSection("info", "关于 / 诊断", hint: "排障用") {
+    settingsSection("about", "关于 / 诊断", hint: "排障用") {
         settingsRow("版本", detail: "Seline Read ${APP_VERSION} · Cangjie 1.2.0") { () }
         selineDivider()
         settingsRow("日志文件", detail: "调试日志（排障时看这个）") {
@@ -429,13 +436,13 @@ func displaySettings(state: AppState): Unit {
                 kind: SelineButtonKind.Ghost, compact: true)
         }
     }
-    settingsSection("keyboard", "快捷键", hint: "Ctrl+K 随时打开") {
+    settingsSection("list", "快捷键", hint: "Ctrl+K 随时打开") {
         settingsRow("键盘快捷键", detail: "搜索、刷新、切换页签、逐层返回") {
             SelineButton("查看", {=> state.toggleShortcutHelp()},
                 glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
         }
     }
-    settingsSection("window", "窗口", hint: "记住上次的大小和位置") {
+    settingsSection("maximize", "窗口", hint: "记住上次的大小和位置") {
         settingsRow("窗口大小/位置", detail: "下次启动按上次的大小和位置打开；最大化也会记住") {
             SelineButton("重置", {=> state.resetWindowGeometry()},
                 glyph: "refresh", kind: SelineButtonKind.Ghost, compact: true)
@@ -1109,7 +1116,7 @@ func downloadSettings(state: AppState): Unit {
 func networkSettings(state: AppState): Unit {
     let theme = selineTheme()
     let palette = theme.palette
-    settingsSection("activity", "连接测试", hint: "当前站点是否可达") {
+    settingsSection("bolt", "连接测试", hint: "当前站点是否可达") {
         settingsRow("测试当前站点",
             detail: if (state.connectionTestResult.value.isEmpty()) {
                 "点一下测试 ${displaySiteUrl(state.activeSite.value)} 是否连得上"
