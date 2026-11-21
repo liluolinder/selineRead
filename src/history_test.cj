@@ -2961,3 +2961,16 @@ func closedErrorIsNotDeveloperJargon(): Unit {
     // 其它错误文案保持不变（避免顺手改坏）
     @Expect(friendlyErrorMessage(ZlibError.notLoggedIn("/x")), "需要登录后才能访问")
 }
+
+@Test
+func downloadRowErrorStaysOneLine(): Unit {
+    // 引擎会给出这种长消息：行里要变成一行短提示（完整内容在下载日志里）
+    let raw = "下载失败: HTTP 522（不可重试）：<!DOCTYPE html><html><head><title>522</title></head>"
+    let shown = shortDownloadError(raw)
+    @Expect(shown.contains("DOCTYPE"), false)
+    @Expect(shown.contains("下载失败:"), false)
+    @Expect(shown.size <= 42, true)
+    // 取下载链接失败（换站/登出把旧客户端关了）时，行里不该出现开发者术语
+    let closedText = friendlyErrorMessage(ZlibError.closed())
+    @Expect(closedText.contains("Zlib"), false)
+}

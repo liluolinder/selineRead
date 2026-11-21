@@ -2113,6 +2113,26 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 下载行的失败原因：一半是开发者文本，一半还可能带半截 HTML
+
+顺着"登出/换站时在途下载会怎样"查，发现失败提示这条链上有两个问题：
+
+1. **行里显示原始 `failure.detail`**：取下载链接失败时（例如换站把旧客户端换了 → `Closed`），
+   toast 用 `friendlyErrorMessage`（人话），而**下载行**里存的是 `failure.detail`
+   （`ZlibClient 已关闭` 这种开发者文本）。同一次失败，两处文案不一致。
+   → 行里也改成 friendly 文本。
+2. **引擎的失败消息会带服务端 HTML**：`下载失败: HTTP 522（不可重试）：<!DOCTYPE html>…`，
+   之前 `shortDownloadError` 只做"去前缀 + 取第一行 + 截 40 字"，于是行里会出现
+   `HTTP 522（不可重试）：<!DOCTYPE html><html><hea…` 这种半截标签。
+   → 从**第一个 `<`** 起全部裁掉，再清掉结尾残留的 `：` / `（不可重试）`；
+   裁完为空就兜底「服务器返回了错误页面（详见下载日志）」。
+
+现在下载行的失败原因是**一行干净的人话**，完整内容仍然在
+`~/.seline-app/SelineRead/download-log.log`（设置页有「下载日志」入口）。
+
+单测覆盖：`HTTP 522 + HTML` → 不含 `DOCTYPE`、不含 `下载失败:`、长度 ≤ 42；
+换站/登出的 `Closed` 文案不含 `Zlib`。→ `cjpm test` **163/163**，冒烟巡检 21/21 通过。
+
 ## 换站/登出立刻 close 旧客户端：可能撞上在途请求
 
 `rebuildClientForActiveSite()` 与 `logout()` 都是**建好新客户端后立刻 `close()` 旧的**。

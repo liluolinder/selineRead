@@ -1054,6 +1054,22 @@ func shortDownloadError(message: String): String {
         case Some(at) => text = text[..at].trimAscii()
         case None => ()
     }
+    // 引擎的失败消息里常带服务端返回的 HTML（"HTTP 522（不可重试）：<!DOCTYPE html>…"）：
+    // 从第一个 '<' 起全裁掉，否则下载行里会出现半截 HTML 标签
+    match (text.indexOf("<")) {
+        case Some(at) => text = text[..at].trimAscii()
+        case None => ()
+    }
+    // 裁完可能剩下"HTTP 522（不可重试）："这种挂个冒号结尾的半句
+    for (suffix in ["：", ":", "（不可重试）", "（不可重试）："]) {
+        if (text.endsWith(suffix)) {
+            text = text[..(text.size - suffix.size)].trimAscii()
+        }
+    }
+    if (text.isEmpty()) {
+        // 全是 HTML/换行：给一句能看懂的兜底，别把行留空
+        return "服务器返回了错误页面（详见下载日志）"
+    }
     let runes = text.toRuneArray()
     if (Int64(runes.size) <= 40) {
         return text
@@ -6870,7 +6886,9 @@ public class AppState {
                     postToUi({=>
                         item.speedText = ""
                         item.status = DL_FAILED
-                        item.error = failure.message
+                        // 引擎消息可能是 "下载失败: HTTP 522（不可重试）：<html>..."，
+                        // 完整内容在下载日志里；行里只放一行短提示
+                        item.error = shortDownloadError(failure.message)
                         downloadsTick.value += 1
                         writeDebugLog("download failed: ${taskId} ${failure.message}")
                         // 失败可能留下 .tmp 续存点
@@ -6913,7 +6931,9 @@ public class AppState {
                 let failureText = friendlyErrorMessage(failure)
                 postToUi({=>
                     item.status = DL_FAILED
-                    item.error = failure.detail
+                    // 行里显示的必须是"人话"：failure.detail 是给日志的开发者文本
+                    //（例如 "ZlibClient 已关闭"），toast 用 friendly 文案、行里却是原始文本，前后不一致
+                    item.error = failureText
                     downloadsTick.value += 1
                     showToast("《${title}》下载失败：${failureText}", kind: ToastKind.Error)
                     persistDownloadHistory()
@@ -6923,7 +6943,7 @@ public class AppState {
                 let failureText = shortDownloadError(failure.message)
                 postToUi({=>
                     item.status = DL_FAILED
-                    item.error = failure.message
+                    item.error = shortDownloadError(failure.message)
                     downloadsTick.value += 1
                     showToast("《${title}》下载失败：${failureText}", kind: ToastKind.Error)
                     persistDownloadHistory()
