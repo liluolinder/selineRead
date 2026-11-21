@@ -537,6 +537,14 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         let homeSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(homeSteps, target: "home")
     }
+    if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "booklistslive") {
+        // 真实书单页滚动：不种假数据（33 份书单、每张卡 3 个真实封面），等数据到了再滚
+        state.setRootTab(TAB_BOOKLISTS)
+        let liveSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
+        let liveDelay = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF_DELAY_MS",
+            fallback: "5000"))
+        state.startScrollPerfForTest(liveSteps, target: "booklists", delayMs: liveDelay)
+    }
     if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "settings") {
         // 设置页滚动压测（行多且每行带按钮）：之前没覆盖过，实测切页时 30ms/帧
         state.setRootTab(TAB_SETTINGS)

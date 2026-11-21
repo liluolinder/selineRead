@@ -2575,6 +2575,13 @@ public class AppState {
     public var diagCoverMs: Float32 = 0.0
     public var diagCardMs: Float32 = 0.0
     public var diagCardCount: Int64 = 0
+    /** 诊断：本帧构建/尝试绘制的卡片总数（含被视口裁剪掉的）。 */
+    public var diagCardTotal: Int64 = 0
+    /** 诊断：本帧卡片 frame.y 的最小/最大值（看坐标系是不是屏幕空间）。 */
+    public var diagCardMinY: Float32 = 0.0
+    public var diagCardMaxY: Float32 = 0.0
+    /** 诊断：本帧视口高度（帧回调里从 ctx 抄一份）。 */
+    public var diagViewportH: Float32 = 0.0
     public var diagUploadCount: Int64 = 0
 
     /** 帧计数器：封面退避重试、滚动检测这类"按帧计"的逻辑用。 */
@@ -2608,6 +2615,10 @@ public class AppState {
         diagCoverMs = 0.0
         diagCardMs = 0.0
         diagCardCount = 0
+        diagCardTotal = 0
+        // 用 -1 作"本帧还没记录"的哨兵：Float32.Max 转 Int64 会溢出（踩过）
+        diagCardMinY = -1.0
+        diagCardMaxY = -1.0
         diagUploadCount = 0
         // 闭环调整文字首绘预算：上一帧超 20ms 就收缩，明显有余量（<13ms）再放开
         if (lastFrameDeltaMs > 20.0) {
@@ -7683,10 +7694,12 @@ public class AppState {
 
     /** 验收用：模拟连续滚动热门页（每 16ms 往下 12px），用来量滚动期帧时间。 */
     @When[debug]
-    public func startScrollPerfForTest(steps: Int64, target!: String = "home"): Unit {
+    public func startScrollPerfForTest(steps: Int64, target!: String = "home",
+        delayMs!: Int64 = 1200): Unit {
         let _ = spawn {=>
-            // 等首屏封面/文字都就位，避免把启动帧算进滚动统计
-            sleep(1200 * Duration.millisecond)
+            // 等首屏封面/文字都就位，避免把启动帧算进滚动统计。
+            // 真实数据页（书单页要联网拉 33 份书单）需要更长延迟，由探针传 delayMs。
+            sleep(delayMs * Duration.millisecond)
             writeDebugLog("scrollperf: begin steps=${steps} target=${target}")
             var i: Int64 = 0
             while (i < steps) {

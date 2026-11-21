@@ -162,8 +162,17 @@ class BooklistCard <: Widget {
     }
 
     public func draw(ctx: UiContext): Unit {
-        // 视口外的卡片不画：滚动时列表里可能已经有几十张卡，全画一遍很贵。
-        if (!visibleInViewport(ctx, frame)) {
+        // 视口外的卡片不画：滚动时列表里已经有几十张卡，全画一遍很贵。
+        state.diagCardTotal += 1
+        if (state.diagCardMinY < 0.0 || frame.y < state.diagCardMinY) {
+            state.diagCardMinY = frame.y
+        }
+        if (frame.y > state.diagCardMaxY) {
+            state.diagCardMaxY = frame.y
+        }
+        // 卡片 frame 是内容坐标：必须减掉滚动偏移才是屏幕位置（见 cardVisibleInScrollFrame）
+        if (!cardVisibleInScrollFrame(frame.y, frame.h, state.booklistsScroll.value,
+            ctx.viewportHeight)) {
             return
         }
         let cardT0 = PerformanceClock.ticksNanoseconds()
@@ -181,6 +190,22 @@ class BooklistCard <: Widget {
         // 贴内边距：上/下/左都是 BOOKLIST_CARD_PAD，四边留白一致（之前封面垂直居中，
         // 左右 10、上下 23，看起来整体偏上，和右侧文字也不齐）。
         let coverTop = frame.y + BOOKLIST_CARD_PAD
+        // 滚动中的帧：3 张预览封面 + 文字全部跳过，只画一块"封面区"底板。
+        //
+        // 一屏能同时看到 ~54 张书单卡 × 3 个封面 × 2 次绘制（底板+贴图）≈ 324 次
+        // textured/rounded 绘制/帧；chui 每次绘制实测分配 40~80KB 几何数据，
+        // 这一帧就是 13~26MB 分配 —— 实测真实书单页滚动 55ms/帧、卡成 18fps。
+        // 滚动时画一块底板、停下后再补封面，视觉上是"滚动时封面变灰块"，可接受。
+        if (state.isFastScrolling()) {
+            paintSurface(ctx.renderer,
+                Rect(frame.x + BOOKLIST_CARD_PAD, coverTop,
+                    Float32(3) * BOOKLIST_PREVIEW_W + Float32(2) * BOOKLIST_PREVIEW_GAP,
+                    BOOKLIST_PREVIEW_H),
+                if (hovered) { palette.surfaceHover } else { palette.surfaceSunken }, 6.0)
+            ctx.requestFrame()
+            return
+        }
+
         // 固定画 3 个封面位：接口没给预览（或不足 3 本）时补默认封面图，不能留空 ——
         // 同一屏里有的卡 3 张、有的 1 张、有的全空，会让人以为加载失败。
         // 空 URL 传给 drawBookCover 就会画 assets 里的占位封面。

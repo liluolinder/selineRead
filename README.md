@@ -2113,6 +2113,30 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 书单页滚到底 49ms/帧：卡片"视口裁剪"一直只裁了底部
+
+打开书单页滚到深处，`--perf` 显示 **49ms/帧**（滚到顶部才 17ms），而且一屏明明只有十几张卡，
+`cards` 计数却是 72。加诊断把卡片的 `frame.y` 打出来才发现：
+
+- **卡片坐标是"内容坐标"**：`ScrollView` 把滚动位移放在渲染期（子控件 `frame` 不跟着平移），
+  而 `visibleInViewport()` 是拿 `frame.y` 直接和 `ctx.viewportHeight` 比；
+- 结果它只能裁掉"内容里靠底部"的卡，**滚到深处时上面几十张早就滚出屏幕的卡每帧都照画**。
+
+**修法**：新增纯函数 `cardVisibleInScrollFrame(contentY, cardHeight, scroll, viewportHeight)`，
+把卡片位置换算回屏幕坐标(`contentY - scroll`)再和视口比；书单卡片改用它。
+另外滚动中（`isFastScrolling()`）跳过 3 张预览封面，只画一块底板（一屏 54 卡 × 3 封面
+× 2 次绘制 ≈ 324 次 textured 绘制/帧，chui 每次还会分配 40~80KB 几何数据）。
+
+**实测（40 张卡的书单页，`--perf` 逐帧）**
+
+| | 修复前 | 修复后 |
+| --- | --- | --- |
+| 滚到 scroll=706 时实际绘制卡片数 | ~66 / 80（只裁底部） | **14 / 80** |
+| 整页帧时间 | 49ms（滚深处） | **17ms**（median / p90 = 17 / 18ms） |
+
+同时给诊断行加了 `ctotal=`（本帧尝试绘制的卡片总数）和 `ymin/ymax`（卡片 y 范围），
+这类"裁剪到底生效没有"的问题以后一眼能看出来。→ `cjpm test` **158/158**。
+
 ## 详情页「书籍信息」分段 31ms → 17ms（20 个 Label 每帧重折行）
 
 真机打开一本真实书的详情页量帧时间，发现**默认分段（书籍信息）31ms/帧**，

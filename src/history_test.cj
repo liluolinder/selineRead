@@ -2861,3 +2861,21 @@ func textCacheCaps(): Unit {
     @Expect(WRAPPED_DESCRIPTION_CAP >= 128, true)
     @Expect(PENDING_TEXT_MEASURE_CAP >= 128, true)
 }
+
+@Test
+func scrollFrameCullingRules(): Unit {
+    // 视口 900、卡高 100、margin 96
+    // 顶部未滚：内容 y=0/500/900 都该画，y=1500 不该画
+    @Expect(cardVisibleInScrollFrame(0.0, 100.0, 0.0, 900.0), true)
+    @Expect(cardVisibleInScrollFrame(500.0, 100.0, 0.0, 900.0), true)
+    @Expect(cardVisibleInScrollFrame(900.0, 100.0, 0.0, 900.0), true)
+    @Expect(cardVisibleInScrollFrame(1500.0, 100.0, 0.0, 900.0), false)
+    // 滚到 1000：原来会因为"y 很大"被误判成可见；减掉 scroll 后上面那些要裁掉
+    @Expect(cardVisibleInScrollFrame(0.0, 100.0, 1000.0, 900.0), false)
+    @Expect(cardVisibleInScrollFrame(500.0, 100.0, 1000.0, 900.0), false)
+    @Expect(cardVisibleInScrollFrame(1000.0, 100.0, 1000.0, 900.0), true)
+    @Expect(cardVisibleInScrollFrame(1800.0, 100.0, 1000.0, 900.0), true)
+    @Expect(cardVisibleInScrollFrame(2500.0, 100.0, 1000.0, 900.0), false)
+    // 高度为 0 的卡永远不画
+    @Expect(cardVisibleInScrollFrame(100.0, 0.0, 0.0, 900.0), false)
+}

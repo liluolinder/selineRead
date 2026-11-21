@@ -84,7 +84,10 @@ public func diagFrame(state: AppState, tick: Int64, deltaMs: Float32): Unit {
         "scroll=${pageScroll} cells=${state.popular.value.size}/${state.booklists.value.size}/${state.favorites.value.size} " +
         "loading=${loading} slow=${slow} gcc=${getGCCount()} gct=${getGCTime()} freed=${getGCFreedSize()} " +
         "cards=${state.diagCardCount} cardms=${Int64(state.diagCardMs)} coverms=${Int64(state.diagCoverMs)} uploads=${state.diagUploadCount} uploadms=${Int64(state.diagUploadMs)} " +
-        "tex=${state.coverTextureCount()} dec=${state.decodedImageCount()}")
+        "tex=${state.coverTextureCount()} dec=${state.decodedImageCount()} " +
+        "ctotal=${state.diagCardTotal} ymin=${Int64(state.diagCardMinY)} " +
+        "ymax=${Int64(state.diagCardMaxY)} " +
+        "scroll=${Int64(state.booklistsScroll.value)}")
 }
 
 /** 关键事件标记（侧栏开关、数据到达、用户操作）。 */
