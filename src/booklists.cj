@@ -170,11 +170,13 @@ class BooklistCard <: Widget {
         if (frame.y > state.diagCardMaxY) {
             state.diagCardMaxY = frame.y
         }
-        // 卡片 frame 是内容坐标：必须减掉滚动偏移才是屏幕位置（见 cardVisibleInScrollFrame）
-        if (!cardVisibleInScrollFrame(frame.y, frame.h, state.booklistsScroll.value,
-            ctx.viewportHeight)) {
-            return
-        }
+        // 不再按滚动位置裁剪卡片。
+        //
+        // 原因：chui 只在渲染期夹取滚动偏移、不写回外部 State，而且 ScrollView 每帧
+        // 都重建（构建阶段读 metrics 全是 0）—— 任何基于"我以为的滚动位置"的裁剪
+        // 都会在滚过头/布局未定时误判，把本该可见的卡片全裁掉：实测书单页滚到底
+        // 整页空白，只剩最后一张卡（用户直接截图报告）。
+        // 卡片本身是自绘的，绘制成本很低；正确性优先。
         let cardT0 = PerformanceClock.ticksNanoseconds()
         state.diagCardCount += 1
         drawCardBody(ctx)

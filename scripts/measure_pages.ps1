@@ -86,27 +86,42 @@ function Measure-Run([string]$target) {
 
     # Parse line by line into objects -- never into flat arrays (trap 2 above).
     $rows = [System.Collections.Generic.List[object]]::new()
+    $pagesSeen = @{}
+    $scrollMax = 0
     foreach ($line in (Get-Content $log -ErrorAction SilentlyContinue)) {
         # F 行后面还跟着 gcc=/gct=（第 3 轮加的）；只锚定开头，别要求"整行只有两个数字"
         if ($line -match '^F (\d+) (\d+)') {
             $rows.Add([pscustomobject]@{ tick = [int]$Matches[1]; ms = [int]$Matches[2] })
         }
+        # 自检用：真正被量的那一页是哪个、有没有真的滚动。
+        # 只信 ms 数字是不够的 —— 静止页也是 17ms，量它等于没量。
+        if ($line -like "FRAME *") {
+            if ($line -match "page=(\S+)") { $pagesSeen[$Matches[1]] = 1 }
+            if ($line -match " scroll=(\d+)") {
+                if ([int]$Matches[1] -gt $scrollMax) { $scrollMax = [int]$Matches[1] }
+            }
+        }
     }
+    $pageList = @($pagesSeen.Keys | Sort-Object)
     if ($rows.Count -lt 100) {
-        return [pscustomobject]@{ Page = $target; Samples = 0; Median = 0; P90 = 0; Slow = 0 }
+        return [pscustomobject]@{ Page = $target; Samples = 0; Median = 0; P90 = 0; Slow = 0;
+            PagesSeen = $pageList; Scrolled = $false }
     }
 
     $win = @($rows | Where-Object { $_.tick -ge $WindowFrom -and $_.tick -le $WindowTo } |
         ForEach-Object { $_.ms } | Sort-Object)
     if ($win.Count -lt 20) {
-        return [pscustomobject]@{ Page = $target; Samples = $win.Count; Median = 0; P90 = 0; Slow = 0 }
+        return [pscustomobject]@{ Page = $target; Samples = $win.Count; Median = 0; P90 = 0; Slow = 0;
+            PagesSeen = $pageList; Scrolled = ($scrollMax -gt 0) }
     }
     return [pscustomobject]@{
-        Page    = $target
-        Samples = $win.Count
-        Median  = $win[[int]($win.Count / 2)]
-        P90     = $win[[int]($win.Count * 0.9)]
-        Slow    = @($win | Where-Object { $_ -gt $SlowMs }).Count
+        Page      = $target
+        Samples   = $win.Count
+        Median    = $win[[int]($win.Count / 2)]
+        P90       = $win[[int]($win.Count * 0.9)]
+        Slow      = @($win | Where-Object { $_ -gt $SlowMs }).Count
+        PagesSeen = $pageList
+        Scrolled  = ($scrollMax -gt 0)
     }
 }
 
@@ -121,22 +136,42 @@ function Measure-One([string]$target) {
     $second
 }
 
+# 目标名 -> 诊断 FRAME 行里的 page= 名。自检用：量的到底是不是这一页。
+$expectedPage = @{
+    home = "home"; search = "search"; favorites = "favorites"; booklists = "booklists"
+    detail = "detail"; downloads = "downloads"; settings = "settings"; account = "account"
+    booklistdetail = "booklist-detail"
+}
+
 Write-Host "scroll perf (debug + --perf, window tick $WindowFrom..$WindowTo, slow > ${SlowMs}ms)"
-Write-Host ("{0,-16} {1,8} {2,9} {3,8} {4,8}" -f "page", "samples", "median", "p90", "slow")
+Write-Host ("{0,-16} {1,8} {2,9} {3,8} {4,8}  {5}" -f "page", "samples", "median", "p90", "slow", "state")
 $bad = 0
 foreach ($t in $Targets) {
     $r = Measure-One $t
+    $want = If ($expectedPage.ContainsKey($t)) { $expectedPage[$t] } Else { $t }
+    $seen = If ($r.PagesSeen -and $r.PagesSeen.Count -gt 0) { $r.PagesSeen -join "+" } Else { "?" }
+    $rightPage = ($r.PagesSeen -contains $want)
     if ($r.Samples -eq 0) {
         Write-Host ("{0,-16} {1,8}  (not enough samples -- check the probe fired)" -f $r.Page, $r.Samples)
         $bad += 1
         continue
     }
-    Write-Host ("{0,-16} {1,8} {2,7}ms {3,6}ms {4,8}" -f $r.Page, $r.Samples, $r.Median, $r.P90, $r.Slow)
+    $stateText = If (-not $rightPage) {
+        "WRONG PAGE (saw $seen, want $want)"
+    } ElseIf (-not $r.Scrolled) {
+        "NOT SCROLLED"
+    } Else {
+        "ok ($seen, scrolled)"
+    }
+    Write-Host ("{0,-16} {1,8} {2,7}ms {3,6}ms {4,8}  {5}" -f $r.Page, $r.Samples, $r.Median,
+        $r.P90, $r.Slow, $stateText)
+    # 自检不过 = 这次测量没有意义：不拿它的数字判断性能
+    if (-not $rightPage -or -not $r.Scrolled) { $bad += 1; continue }
     if ($r.Median -gt 25 -or $r.Slow -gt 10) { $bad += 1 }
 }
 Write-Host ""
 if ($bad -eq 0) {
-    Write-Host "OK: every page scrolls near vsync with few slow frames -- no obvious jank."
+    Write-Host "OK: every page was really open + scrolled, and near vsync with few slow frames."
 } else {
-    Write-Host "WARN: $bad page(s) need attention (median > 25ms or slow > 10)."
+    Write-Host "WARN: $bad page(s) need attention (wrong page / not scrolled / median > 25ms / slow > 10)."
 }

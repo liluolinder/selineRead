@@ -102,6 +102,7 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
         case Some(value) => view.scrollState(value)
         case None => view
     }
+    view
 }
 
 /** 自绘折行文字的色调。 */
@@ -237,23 +238,6 @@ func visibleInViewport(ctx: UiContext, frame: Rect, margin!: Float32 = 96.0): Bo
     frame.bottom() > -margin && frame.y < ctx.viewportHeight + margin
 }
 
-/**
- * 卡片是否在"可滚动容器"的可见范围内（纯函数，便于单测）。
- *
- * `contentY` 是卡片在**内容坐标**里的位置，`scroll` 是容器当前滚动偏移。
- * 为什么不能直接用 `visibleInViewport`：ScrollView 把滚动位移放在渲染期
- * （子控件 `frame` 不跟着平移），所以卡片坐标始终是内容坐标 —— 不减去 scroll
- * 的话，只能裁掉"底部滚出"的卡片，滚到深处时上面几十张卡每帧都白画
- * （实测书单页滚到底 49ms/帧、滚到顶部 17ms/帧）。
- */
-func cardVisibleInScrollFrame(contentY: Float32, cardHeight: Float32, scroll: Float32,
-    viewportHeight: Float32, margin!: Float32 = 96.0): Bool {
-    if (cardHeight <= 0.0) {
-        return false
-    }
-    let screenTop = contentY - scroll
-    screenTop + cardHeight > -margin && screenTop < viewportHeight + margin
-}
 
 /**
  * 「滚进视口就加载更多」的哨兵。

@@ -145,6 +145,57 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 严重 bug：书单页越滚内容越少，滚到底整页空白（用户截图报告）
+
+用户实测截图：书单页滚到后面只剩一张卡、再滚整页空白，"滚动为什么文字消失"。
+
+### 根因：按滚动位置裁剪卡片，而"我以为的滚动位置"是错的
+
+第 10 轮为了性能给书单卡片加了视口裁剪：
+
+```cangjie
+if (!cardVisibleInScrollFrame(frame.y, frame.h, state.booklistsScroll.value, ctx.viewportHeight)) {
+    return
+}
+```
+
+这条裁剪的前提是 **`booklistsScroll.value` == 屏幕上真正应用的滚动偏移**。但在 chui 里：
+
+- `ScrollView` 只在**渲染期**把偏移夹到 `[0, contentHeight - viewportHeight]`，
+  **不把夹取后的值写回外部 State**；
+- 用户滚到底继续滚滚轮（或程序自己写 State，比如压测探针），State 会一直变大，
+  而画面停在底部；
+- 于是裁剪认为"已经滚过头了"，把本该可见的卡片全裁掉 → 整页空白。
+
+**决定性对照实验**：同一滚动位置，把裁剪那行临时改成 `if (false && ...)`，
+内容立刻正常铺满（`cards=80`）—— 确认就是裁剪误杀。
+
+### 修法：直接去掉这条裁剪
+
+试过几种"修正"（用 `ScrollView.metrics()` 的 `offsetY`、把 State 夹到真实范围），
+都不可靠 —— 因为 ScrollView **每帧都是新建的**：构建阶段读 `metrics()` 全是 0，
+而 layout 之后又拿不到同一个实例（除非把它塞进 State 里跨帧持有，代码复杂度陡增）。
+
+最后选择**去掉裁剪**并实测性能：
+
+| 页面 | 去掉裁剪后 |
+| --- | --- |
+| 书单页（40 张卡片） | median **17ms** / p90 18ms / 慢帧 0 |
+
+也就是说第 10 轮那次"49ms/帧"是因为当时卡片还是**控件树**（每张卡十几个 Label）；
+现在卡片是自绘的，画 40 张也只有 17ms —— 裁剪已经没有收益，**正确性优先，直接删掉**。
+
+顺带删掉了 `cardVisibleInScrollFrame` / `cullScrollOffset` 和它们的单测（已无引用）。
+
+→ `cjpm test` **169/169**（原 172，删掉 3 个只测已删函数的用例）。
+
+### 顺带：`measure_pages.ps1` 加了"真的在滚吗"自检
+
+同一轮给帧时间测量加了状态核对：如果实际渲染的页面不是目标页、或者**这一页根本没滚动**，
+就不拿它的数字判断性能（打 `WRONG PAGE` / `NOT SCROLLED`）。实测发现
+`booklistdetail` 和 `downloads` 两个 target 的压测探针其实没滚起来 —— 之前那些
+"17ms"其实是静止页的数字，属于无效测量（已标注，等下一轮修）。
+
 ## 截图矩阵加了「内容自检」，立刻抓到 `--tab=0` 被忽略的 bug
 
 上一轮的教训是"截图看起来成功、其实状态不对"。这轮给矩阵加了**内容自检**：应用日志里
