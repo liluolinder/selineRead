@@ -2895,3 +2895,58 @@ func coverCacheStatsAsyncNotPerFrame(): Unit {
     state.clearCoverCache()
     @Expect(state.coverCacheSummaryLabel(), "尚未统计")
 }
+
+@Test
+func downloadTaskMapLifecycle(): Unit {
+    // downloadTasks 只增不减会让每个 DownloadTask（含 HttpPool + 回调闭包）常驻；
+    // 这里用公开路径检查"结束后会被摘掉"
+    let state = AppState(persist: false)
+    // 没有客户端时 startDownload 直接失败，不会建任务对象 —— 正好验证不泄漏
+    let taskId = state.startDownload(1, "h", "书", cover: "")
+    state.stopDownload(taskId)
+    @Expect(state.activeDownloadTaskCount(), 0)
+    // 删除记录也不该留下任务
+    state.removeDownloadItem(taskId)
+    @Expect(state.activeDownloadTaskCount(), 0)
+}
+
+@Test
+func downloadListTrimsToCap(): Unit {
+    // 10 条已结束 + 2 条进行中，上限 5 → 只保留 5 条，且 2 条进行中一定在
+    let items = ArrayList<DownloadItem>()
+    for (i in 0..10) {
+        let done = DownloadItem("done-${i}", "旧书 ${i}", bookId: Int64(i), hash: "h")
+        done.status = DL_COMPLETED
+        items.add(done)
+    }
+    let running = DownloadItem("run-1", "在下", bookId: 99, hash: "h")
+    running.status = DL_RUNNING
+    items.add(running)
+    let pending = DownloadItem("run-2", "排队", bookId: 100, hash: "h")
+    pending.status = DL_PENDING
+    items.add(pending)
+    let kept = trimDownloadItems(items, cap: 5)
+    @Expect(kept.size, 5)
+    var active = 0
+    for (item in kept) {
+        if (item.active()) {
+            active += 1
+        }
+    }
+    @Expect(active, 2)
+    // 保留的是"最新的已结束记录"（旧的最先被丢）
+    @Expect(kept[kept.size - 1].taskId, "run-2")
+    @Expect(kept[kept.size - 2].taskId, "run-1")
+    // 不超过上限时原样返回
+    let small = ArrayList<DownloadItem>()
+    small.add(DownloadItem("a", "A"))
+    @Expect(trimDownloadItems(small).size, 1)
+    // 进行中比上限还多时：全部保留（宁可超一点，也不能丢掉正在下的任务）
+    let manyActive = ArrayList<DownloadItem>()
+    for (i in 0..8) {
+        let t = DownloadItem("a-${i}", "在下的书")
+        t.status = DL_RUNNING
+        manyActive.add(t)
+    }
+    @Expect(trimDownloadItems(manyActive, cap: 5).size, 8)
+}

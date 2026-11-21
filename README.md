@@ -2113,6 +2113,39 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 下载任务对象 `downloadTasks` 只增不减（下完一本泄一个）
+
+`downloadTasks: HashMap<String, DownloadTask>` 是"按 taskId 找任务"的索引，用来实现
+「停止」。但**代码里只有插入、没有删除**：`downloadTasks.remove` 全仓 0 处。
+
+- 每个 `DownloadTask` 持有 `HttpPool`（连接组）、完整配置、以及一串**捕获了
+  `AppState` / `DownloadItem` 的回调闭包**；
+- 一次会话下 100 本书 → 100 个对象永不释放（还牵着连接池条目），长会话内存持续涨；
+- 停止/失败的任务同样留着，但它们**再也不会被用到**（重试会新建 taskId）。
+
+**修法**：`forgetDownloadTask(taskId)`，在这些"任务已经终结"的时刻摘除：
+
+| 时机 | 说明 |
+| --- | --- |
+| 下载完成 | 不再需要停止它 |
+| 下载失败 | 引擎已终止；重试会建新任务 |
+| 取消完成（`cancelCallback`） | `.tmp` 已落盘，任务对象没用了 |
+| `stopDownload()` 里 `cancel()` 之后 | 用户点了停止 |
+| `removeDownloadItem()` | 记录都删了 |
+
+另加 `activeDownloadTaskCount()` 供测试/诊断断言"结束时回到 0"。
+
+### 顺带：内存里的下载列表也没有上限
+
+落盘 `downloads.json` 一直有 `DOWNLOAD_HISTORY_CAP=200` 的上限，但**内存里的
+`downloadItems` 没有**：一次会话连下几百本，列表一直涨，下载页每帧还要多画一堆行。
+新增 `trimDownloadItems(items, cap)`：**进行中的一条都不丢**，只丢最旧的已结束记录
+（列表是插入顺序，从尾部往前挑）；进行中数量超过上限时宁可超一点也全保留。
+`startDownload()` 与「扫描目录导入」之后都会裁一次。
+
+单测覆盖：2 条进行中 + 10 条已结束、上限 5 → 保留 5 条且 2 条进行中都在、
+最新的已结束记录优先保留；进行中比上限多时全部保留。→ `cjpm test` **161/161**。
+
 ## 设置页「下载设置」55ms/帧：在渲染路径上扫目录
 
 `--profile` 显示设置页瓶颈在 **layout 14.8ms**（不是 draw）。逐个 tab 量：

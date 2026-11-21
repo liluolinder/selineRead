@@ -132,6 +132,51 @@ private func twoDecimals(bytes: Int64, unit: Int64): String {
     "${whole}.${frac}"
 }
 
+/**
+ * 把下载列表裁剪到上限：**进行中的一条都不丢**，只丢最旧的已结束记录。
+ *
+ * 落盘（downloads.json）本来就有 200 条上限，但内存里的 `downloadItems` 没有：
+ * 一次会话里连下几百本，列表会一直涨，下载页每帧也要多画一堆行。
+ * 列表是插入顺序（旧的在前），所以从尾部往前挑保留即可。
+ */
+func trimDownloadItems(items: ArrayList<DownloadItem>,
+    cap!: Int64 = DOWNLOAD_HISTORY_CAP): ArrayList<DownloadItem> {
+    if (Int64(items.size) <= cap) {
+        return items
+    }
+    var activeCount: Int64 = 0
+    for (item in items) {
+        if (item.active()) {
+            activeCount += 1
+        }
+    }
+    // 已结束的记录还能留这么多；进行中的无论多少都保留
+    var budget = cap - activeCount
+    if (budget < 0) {
+        budget = 0
+    }
+    let kept = ArrayList<DownloadItem>()
+    var index = Int64(items.size) - 1
+    while (index >= 0) {
+        let item = items[index]
+        if (item.active()) {
+            kept.add(item)
+        } else if (budget > 0) {
+            kept.add(item)
+            budget -= 1
+        }
+        index -= 1
+    }
+    // 反向收集过：倒回来保持"旧的在前"的展示顺序
+    let ordered = ArrayList<DownloadItem>()
+    var i = Int64(kept.size) - 1
+    while (i >= 0) {
+        ordered.add(kept[i])
+        i -= 1
+    }
+    ordered
+}
+
 /** 正在下载的条目数（等待中 + 下载中）。 */
 func activeDownloadCount(items: ArrayList<DownloadItem>): Int64 {
     var count: Int64 = 0

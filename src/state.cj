@@ -6708,6 +6708,8 @@ public class AppState {
         let taskId = "${bookId}-${downloadSeq}"
         let item = DownloadItem(taskId, title, cover: cover, bookId: bookId, hash: hash)
         downloadItems.value.add(item)
+        // 内存列表也套上限（只有落盘截断的话，会话内连下几百本会一直涨）
+        downloadItems.value = trimDownloadItems(downloadItems.value)
         downloadsTick.value += 1
         writeDebugLog("download start: ${taskId} ${title}")
         ensureDownloadLog()
@@ -6807,6 +6809,8 @@ public class AppState {
                         writeDebugLog("download complete: ${taskId} ${fileName}")
                         // 完成时 .tmp 续存点已被引擎删掉：设置页的"未完成下载"数字要跟着变
                         invalidatePartialDownloadScan()
+                        // 任务已结束：对象没必要再留着（否则 downloadTasks 只增不减）
+                        forgetDownloadTask(taskId)
                         showToast("《${item.title}》下载完成", kind: ToastKind.Success)
                         persistDownloadHistory()
                     })
@@ -6824,6 +6828,7 @@ public class AppState {
                         writeDebugLog("download failed: ${taskId} ${failure.message}")
                         // 失败可能留下 .tmp 续存点
                         invalidatePartialDownloadScan()
+                        forgetDownloadTask(taskId)
                         showToast("《${item.title}》下载失败：${shortDownloadError(failure.message)}",
                             kind: ToastKind.Error)
                         persistDownloadHistory()
@@ -6841,6 +6846,7 @@ public class AppState {
                         downloadsTick.value += 1
                         // 停止会保留 .tmp 续存点：设置页"未完成下载"要重新数
                         invalidatePartialDownloadScan()
+                        forgetDownloadTask(taskId)
                         persistDownloadHistory()
                     })
                 })
@@ -6880,6 +6886,26 @@ public class AppState {
         taskId
     }
 
+    /**
+     * 把任务对象从 `downloadTasks` 里摘掉。
+     *
+     * 这个 map 原来**只增不减**：每个 `DownloadTask` 持有 HttpPool、配置、以及一串
+     * 捕获了 AppState/DownloadItem 的回调闭包；下完 100 本书就是 100 个永不释放的
+     * 对象常驻（还牵着连接池）。终态（完成/失败/停止）之后它再没有任何用处。
+     */
+    private func forgetDownloadTask(taskId: String): Unit {
+        synchronized(downloadTaskLock) {
+            let _ = downloadTasks.remove(taskId)
+        }
+    }
+
+    /** 当前还活着的任务对象数（诊断/测试用：正常应该在结束时回到 0）。 */
+    public func activeDownloadTaskCount(): Int64 {
+        synchronized(downloadTaskLock) {
+            Int64(downloadTasks.size)
+        }
+    }
+
     /** 停止下载（新引擎会保留 .tmp/ 续存点，再次下载从断点继续）。 */
     public func stopDownload(taskId: String): Unit {
         let task = synchronized(downloadTaskLock) {
@@ -6896,6 +6922,7 @@ public class AppState {
                 } catch (_: Exception) {
                     ()
                 }
+                forgetDownloadTask(taskId)
             case None => writeDebugLog("download cancel: task not found ${taskId}")
         }
     }
@@ -7048,6 +7075,7 @@ public class AppState {
         for (item in found) {
             downloadItems.value.add(item)
         }
+        downloadItems.value = trimDownloadItems(downloadItems.value)
         downloadsTick.value += 1
         persistDownloadHistory()
         let capped = found.size > DOWNLOAD_HISTORY_CAP
@@ -7110,7 +7138,9 @@ public class AppState {
     }
 
     /** 从列表里删掉一条（按 taskId）。 */
-    private func removeDownloadItem(taskId: String): Unit {
+    /** 删除一条下载记录（同时摘掉它的任务对象）。 */
+    public func removeDownloadItem(taskId: String): Unit {
+        forgetDownloadTask(taskId)
         let kept = ArrayList<DownloadItem>()
         for (item in downloadItems.value) {
             if (item.taskId != taskId) {
