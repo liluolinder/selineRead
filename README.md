@@ -145,6 +145,47 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 截图矩阵加了「内容自检」，立刻抓到 `--tab=0` 被忽略的 bug
+
+上一轮的教训是"截图看起来成功、其实状态不对"。这轮给矩阵加了**内容自检**：应用日志里
+每帧都有 `page=<name> loading=<true|false>`，截图后读最后一行 FRAME，和期望页面比对，
+不一致就判失败。
+
+### 自检第一次跑就抓到问题
+
+```
+ok   home-dark-desktop.png  [page=home loading=false]
+FAIL home-light-desktop.png (state mismatch: page=account, expected home)
+```
+
+`home-light-desktop.png` 里其实是**账号页**。根因在应用代码：
+
+```cangjie
+if (options.initialTab > 0) {        // ← 0 被当成"没指定"
+    state.setRootTab(options.initialTab)
+} else {
+    state.restoreLastTab()           // ← 于是把上次停留的页签恢复回来
+}
+```
+
+也就是说 **`--tab=0` 一直是个空操作**：想截首页，结果拍到上次停留的那页。
+之前几轮矩阵里"某些图看起来是别的页面"的怪现象，根因就在这里。
+
+修法：用 `-1` 当"未指定"哨兵，`--tab=0` 正常生效；越界参数也回落到 -1。
+
+### 其他改进
+
+| 改进 | 原因 |
+| --- | --- |
+| 默认 settle 220 → **420 帧** | 220 帧时首页/收藏/书单还在加载，拍到骨架 |
+| `loading=true` 打**警告** | 骨架图用于"核对内容"没意义，但不该算失败——明确提示而不是静默接受 |
+| `loading=` 正则修成 `true/false` | 实际输出是布尔，原来按 0/1 解析永远拿不到值 |
+
+实测：桌面矩阵 **14/14**，`home-light` 现在真的是首页（12 张封面全部加载）；
+4 张因为网络慢仍在加载，脚本会明确警告"may show skeleton"。
+
+→ `cjpm test` **170/170**。
+
 ## 截图矩阵其实一直没拍到"加载完成的详情页"
 
 核对"详情页在手机上会不会挤"时，先看了矩阵里的 `detail-*-mobile.png` —— 结果两张都是

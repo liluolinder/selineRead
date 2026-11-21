@@ -23,7 +23,9 @@ param(
     [string]$OutDir = "",
     [switch]$Mobile,
     [string]$ExeDir = "",
-    [int]$SettleFrames = 220
+    # 420 帧（~7s）：网络页面基本加载完，又还没到"UI 空闲不再出帧"的阶段。
+    # 220 太早（首页/收藏/书单常拍到骨架），详情页更是不够（见 README）。
+    [int]$SettleFrames = 420
 )
 
 $ErrorActionPreference = "Stop"
@@ -39,16 +41,16 @@ $suffix = if ($Mobile) { "mobile" } else { "desktop" }
 
 # 页面 -> 额外参数。详情页用真实书；书单详情需要先打开第一份书单。
 $pages = @(
-    @{ name = "home"; args = @("--tab=0") },
-    @{ name = "favorites"; args = @( "--tab=1") },
-    @{ name = "booklists"; args = @("--tab=2") },
-    @{ name = "downloads"; args = @("--tab=3") },
-    @{ name = "settings"; args = @("--tab=4") },
-    @{ name = "account"; args = @("--tab=5") },
+    @{ name = "home"; args = @("--tab=0"); expect = "home" },
+    @{ name = "favorites"; args = @("--tab=1"); expect = "favorites" },
+    @{ name = "booklists"; args = @("--tab=2"); expect = "booklists" },
+    @{ name = "downloads"; args = @("--tab=3"); expect = "downloads" },
+    @{ name = "settings"; args = @("--tab=4"); expect = "settings" },
+    @{ name = "account"; args = @("--tab=5"); expect = "account" },
     # 详情页要等真实数据回来（慢网络 5~10 秒），220 帧只拍到"(加载中...)"骨架
     # 详情页要等真实数据；但 settle 太大时 chui 可能等不到足够"呈现帧"
     #（UI 空闲后不再出帧），所以兜底用 150 帧 —— 至少能拍到当时的状态。
-    @{ name = "detail"; args = @("--tab=0", "--book=6070294|82ace0"); settle = 700; fallback = 150 }
+    @{ name = "detail"; args = @("--tab=0", "--book=6070294|82ace0"); settle = 700; fallback = 150; expect = "detail" }
 )
 
 $themes = @(
@@ -68,6 +70,7 @@ foreach ($stale in @(Get-Process main -ErrorAction SilentlyContinue)) {
 }
 
 $made = 0
+$loadingShots = 0
 $failed = @()
 foreach ($theme in $themes) {
     foreach ($page in $pages) {
@@ -110,8 +113,40 @@ foreach ($theme in $themes) {
         }
         foreach ($key in $theme.env.Keys) { Remove-Item -Path ("env:" + $key) -ErrorAction SilentlyContinue }
         if (Test-Path $shot) {
-            Write-Host ("  ok   " + (Split-Path -Leaf $shot))
-            $made += 1
+            # 内容自检：截图"看起来成功"不代表拍对了状态（曾拍到骨架页/别的页面）。
+            # 日志里每帧都有 `page=<name> loading=<0|1>`，用最后一行核对实际页面。
+            $expect = If ($page.ContainsKey("expect")) { $page.expect } Else { $page.name }
+            $frameLog = Join-Path $env:TEMP "seline_read_debug.log"
+            $pageSeen = ""
+            $loadingSeen = ""
+            if (Test-Path $frameLog) {
+                $lastFrame = @(Get-Content $frameLog -ErrorAction SilentlyContinue |
+                    Where-Object { $_ -like "FRAME *" } | Select-Object -Last 1)
+                if ($lastFrame.Count -gt 0 -and $lastFrame[0] -match "page=(\S+)") {
+                    $pageSeen = $Matches[1]
+                }
+                if ($lastFrame.Count -gt 0 -and $lastFrame[0] -match "loading=(true|false)") {
+                    $loadingSeen = $Matches[1]
+                }
+            }
+            if ($pageSeen -ne "" -and $pageSeen -ne $expect) {
+                Write-Host ("  FAIL " + (Split-Path -Leaf $shot) +
+                    " (state mismatch: page=$pageSeen, expected $expect)")
+                $failed += ($page.name + "/" + $theme.name)
+            } else {
+                $stateNote = if ($pageSeen -eq "") { "state unknown (no FRAME line)" }
+                    else { "page=$pageSeen loading=$loadingSeen" }
+                if ($loadingSeen -eq "true") {
+                    # 页面还在加载：截图内容是骨架，用来核对"内容"意义不大 —— 明确提示，
+                    # 不静默当成好图。
+                    Write-Host ("  ok   " + (Split-Path -Leaf $shot) + "  [" + $stateNote + "]")
+                    Write-Host "       warn: still loading -- screenshot may show skeleton"
+                    $loadingShots += 1
+                } else {
+                    Write-Host ("  ok   " + (Split-Path -Leaf $shot) + "  [" + $stateNote + "]")
+                }
+                $made += 1
+            }
         } else {
             Write-Host ("  FAIL " + (Split-Path -Leaf $shot))
             # 失败时留下日志，否则下次只能靠猜（detail 页偶尔拍不到，
@@ -130,6 +165,9 @@ foreach ($theme in $themes) {
 
 Write-Host ""
 Write-Host ("screenshots: " + $made + " written to " + $OutDir)
+if ($loadingShots -gt 0) {
+    Write-Host ("warning: " + $loadingShots + " shot(s) were still loading (skeleton content)")
+}
 if ($failed.Count -gt 0) {
     Write-Host ("failed: " + ($failed -join ", "))
     exit 1

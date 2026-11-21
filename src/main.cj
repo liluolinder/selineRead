@@ -87,7 +87,9 @@ class LaunchOptions {
 /** 解析验收开关（不影响正常使用）。 */
 func parseLaunchOptions(args: Array<String>): LaunchOptions {
     var shotPath = ""
-    var initialTab: Int64 = 0
+    // -1 = 没指定；0 是合法值（首页）。用 0 当哨兵时 `--tab=0` 会被当成"没指定"，
+    // 接着 restoreLastTab() 会把上次的页签恢复回来（截图矩阵拍首页实际拍到上次那页）。
+    var initialTab: Int64 = -1
     var keyword = ""
     var railOpen = false
     var login = false
@@ -119,7 +121,7 @@ func parseLaunchOptions(args: Array<String>): LaunchOptions {
             // 这里直接告警并忽略，日志里能看出是参数写错了而不是程序坏了
             if (parsed < 0 || parsed > TAB_ACCOUNT) {
                 writeDebugLog("ignore --tab=${parsed}: only 0..${TAB_ACCOUNT} are valid")
-                initialTab = 0
+                initialTab = -1
             } else {
                 initialTab = parsed
             }
@@ -246,7 +248,7 @@ main(args: Array<String>): Int64 {
         state.error.value = "初始化失败：${failure.message}"
     }
     writeDebugLog("bootstrap: local done")
-    if (options.initialTab > 0) {
+    if (options.initialTab >= 0) {
         state.setRootTab(options.initialTab)
     } else {
         // 没显式指定页签：恢复上次停留的那一页（截图/验收用 --tab= 时不恢复）
