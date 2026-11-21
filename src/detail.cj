@@ -967,6 +967,47 @@ private let wrapCache = HashMap<String, ArrayList<String>>()
 private let WRAP_CACHE_LIMIT: Int64 = 1024
 
 /** 把文本按像素宽度折行（贪心 + 二分查找每行结尾，结果缓存）。 */
+/** 行首禁则标点集合。 */
+let NO_LINE_START_RUNES: String = "，。、；：！？）》」』】〕｝”’…—～·％‰℃"
+
+/** 行尾禁则标点集合（开括号/开引号）。 */
+let NO_LINE_END_RUNES: String = "（《「『【〔｛“‘"
+
+/**
+ * 行首禁则标点（CJK 排版）：这些字符不能出现在一行的开头。
+ *
+ * 为什么需要：chui 的折行只按"字宽塞得下就塞"，不看标点规则 —— 对话框里实测出现过
+ * 「…仍保留在下载目录\n，不会被删除。」这种**逗号顶到下一行行首**的排版。
+ */
+func isNoLineStartRune(r: Rune): Bool {
+    // 用一个常量串做成员判断（仓颉的 match 不支持"多个 case 值写一行"）
+    NO_LINE_START_RUNES.contains(r.toString())
+}
+
+/** 行尾禁则标点（CJK 排版）：开括号/开引号不能留在行尾。 */
+func isNoLineEndRune(r: Rune): Bool {
+    NO_LINE_END_RUNES.contains(r.toString())
+}
+
+/**
+ * 把"刚好塞得下"的断点往前挪到符合禁则的位置（纯函数，便于单测）。
+ *
+ * - 断点后第一个字符是行首禁则标点 → 往前挪一格（让标点留在上一行）；
+ * - 断点前一个字符是行尾禁则标点（开括号）→ 也往前挪（把开括号带到下一行）。
+ * 只会往前挪，不会越过 `start + 1`，因此折行一定向前推进。
+ */
+func cjkAdjustedBreak(runes: Array<Rune>, start: Int64, best: Int64): Int64 {
+    var adjusted = best
+    while (adjusted > start + 1 && adjusted < Int64(runes.size) &&
+        isNoLineStartRune(runes[adjusted])) {
+        adjusted -= 1
+    }
+    while (adjusted > start + 1 && isNoLineEndRune(runes[adjusted - 1])) {
+        adjusted -= 1
+    }
+    adjusted
+}
+
 func wrapTextByWidth(ctx: UiContext, text: String, width: Float32, pointSize: Float32,
     family: String): ArrayList<String> {
     let bucket = Int64(width / 8.0) * 8
@@ -1003,6 +1044,8 @@ func wrapTextByWidth(ctx: UiContext, text: String, width: Float32, pointSize: Fl
                     high = mid - 1
                 }
             }
+            // 按标点规则微调断点（避免"，"顶到行首、"（"留在行尾）
+            best = cjkAdjustedBreak(runes, start, best)
             out.add(runesSlice(runes, start, best))
             start = best
         }

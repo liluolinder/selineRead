@@ -3,6 +3,7 @@
  */
 package seline_read
 
+import std.collection.ArrayList
 import chui.*
 import std.env.getVariable
 import std.convert.*
@@ -100,6 +101,111 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
     match (scrollState) {
         case Some(value) => view.scrollState(value)
         case None => view
+    }
+}
+
+/** 自绘折行文字的色调。 */
+enum AppTextTone <: ToString {
+    | Normal
+    | Muted
+    | Faint
+    | Danger
+
+    public func toString(): String {
+        match (this) {
+            case Normal => "normal"
+            case Muted => "muted"
+            case Faint => "faint"
+            case Danger => "danger"
+        }
+    }
+}
+
+/**
+ * 自绘折行文字（带 CJK 禁则），用于对话框说明、设置小提示这类多行文字。
+ *
+ * 为什么不用 `Label(...).wrap()`：
+ * 1. chui 的折行只按字宽塞字符，**没有 CJK 禁则** —— 实测对话框里出现过
+ *    「…仍保留在下载目录」+ 下一行以「，不会被删除。」开头的排版；
+ * 2. `Label` 每帧都要重新测量/折行，自绘版按宽度缓存，滚动/重绘更便宜。
+ */
+class AppWrappedText <: Widget {
+    private let text: String
+    private let pointSize: Float32
+    private let tone: AppTextTone
+    private var frame = Rect.zero()
+    private var cachedWidth: Float32 = -1.0
+    private var cachedLines = ArrayList<String>()
+
+    init(text: String, pointSize!: Float32, tone!: AppTextTone = AppTextTone.Normal) {
+        this.text = text
+        this.pointSize = pointSize
+        this.tone = tone
+        emit(this)
+    }
+
+    private func lineHeight(): Float32 {
+        pointSize + 6.0
+    }
+
+    private func lines(ctx: UiContext, width: Float32): ArrayList<String> {
+        if (cachedWidth == width) {
+            return cachedLines
+        }
+        let theme = selineTheme()
+        cachedLines = wrapTextByWidth(ctx, text, max(40.0, width), pointSize,
+            theme.fontFamily)
+        cachedWidth = width
+        cachedLines
+    }
+
+    private func color(): Color {
+        let palette = selineTheme().palette
+        match (tone) {
+            case Normal => palette.text
+            case Muted => palette.textMuted
+            case Faint => palette.textFaint
+            case Danger => palette.danger
+        }
+    }
+
+    public func measure(ctx: UiContext, available: Size): Size {
+        let content = lines(ctx, available.w)
+        let lineCount = if (content.isEmpty()) {
+            Int64(1)
+        } else {
+            Int64(content.size)
+        }
+        Size(available.w, lineHeight() * Float32(lineCount))
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        let content = lines(ctx, frame.w)
+        let lineH = lineHeight()
+        let col = color()
+        var index: Int64 = 0
+        while (index < Int64(content.size)) {
+            paintText(ctx.renderer, content[index],
+                Rect(frame.x, frame.y + Float32(index) * lineH, frame.w, lineH), col,
+                pointSize, family: selineTheme().fontFamily)
+            index += 1
+        }
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+
+    public func acceptsStretch(_: Axis): Bool {
+        false
     }
 }
 

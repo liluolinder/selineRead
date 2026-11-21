@@ -323,7 +323,7 @@ func settingsHint(icon: String, text: String): Unit {
     let palette = theme.palette
     HStack(spacing: vp(SELINE_SPACE_SM)) {
         SelineIcon(icon, size: 14.0, color: palette.textFaint)
-        Label(text).fontSize(theme.fontCaption).muted().wrap()
+        AppWrappedText(text, pointSize: theme.fontCaption, tone: AppTextTone.Muted).flex()
     }.hug().fillWidth()
 }
 
@@ -709,8 +709,7 @@ func loginDialogPanel(state: AppState): Unit {
             Spacer()
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 Label("登录 Z-Library").fontSize(theme.fontHeading).bold()
-            Label("登录后可下载图书；账号会保存到 ~/.seline-app/SelineRead，可随时切换。")
-                .fontSize(theme.fontCaption).muted().wrap()
+            AppWrappedText("登录后可下载图书；账号会保存到 ~/.seline-app/SelineRead，可随时切换。", pointSize: theme.fontCaption, tone: AppTextTone.Muted)
             SelineTextField(state.loginEmail.value,
                 {text => state.loginEmail.value = text},
                 placeholder: "邮箱", glyph: "person_fill", height: 38.0, width: 340.0)
@@ -719,8 +718,7 @@ func loginDialogPanel(state: AppState): Unit {
                 placeholder: "密码", glyph: "clock_fill", height: 38.0, width: 340.0,
                 secure: true, onSubmit: {=> state.submitLogin()})
             if (!state.loginMessage.value.isEmpty() && state.loginMessage.value.contains("失败")) {
-                Label(state.loginMessage.value).fontSize(theme.fontCaption)
-                    .foregroundColor(palette.danger).wrap()
+                AppWrappedText(state.loginMessage.value, pointSize: theme.fontCaption, tone: AppTextTone.Danger)
             }
             HStack(spacing: vp(SELINE_SPACE_SM)) {
                 Spacer()
@@ -751,8 +749,7 @@ func accountNoteDialogPanel(state: AppState): Unit {
                 Spacer()
                 VStack(spacing: vp(SELINE_SPACE_MD)) {
                     Label("账号备注").fontSize(theme.fontHeading).bold()
-                    Label("只给自己看，用来区分「工作号 / 小号」这类账号；清空就是删除备注。")
-                        .fontSize(theme.fontCaption).muted().wrap()
+                    AppWrappedText("只给自己看，用来区分「工作号 / 小号」这类账号；清空就是删除备注。", pointSize: theme.fontCaption, tone: AppTextTone.Muted)
                     SelineTextField(state.accountNoteText.value,
                         {text => state.accountNoteText.value = text},
                         placeholder: "例如：工作号", glyph: "list", height: 38.0,
@@ -786,8 +783,7 @@ func profileEditDialogPanel(state: AppState): Unit {
                 Spacer()
                 VStack(spacing: vp(SELINE_SPACE_MD)) {
                     Label("编辑账号资料").fontSize(theme.fontHeading).bold()
-                    Label("只提交改动过的字段；要清空 Kindle 邮箱请去网页端。")
-                        .fontSize(theme.fontCaption).muted().wrap()
+                    AppWrappedText("只提交改动过的字段；要清空 Kindle 邮箱请去网页端。", pointSize: theme.fontCaption, tone: AppTextTone.Muted)
                     SelineTextField(state.profileEditName.value,
                         {text => state.profileEditName.value = text},
                         placeholder: "昵称", glyph: "person_fill", height: 38.0,
@@ -797,8 +793,7 @@ func profileEditDialogPanel(state: AppState): Unit {
                         placeholder: "Kindle 推送邮箱（可留空）", glyph: "doc", height: 38.0,
                         width: 340.0)
                     if (!state.profileEditMessage.value.isEmpty()) {
-                        Label(state.profileEditMessage.value).fontSize(theme.fontCaption)
-                            .foregroundColor(palette.danger).wrap()
+                        AppWrappedText(state.profileEditMessage.value, pointSize: theme.fontCaption, tone: AppTextTone.Danger)
                     }
                     HStack(spacing: vp(SELINE_SPACE_SM)) {
                         Spacer()
@@ -878,11 +873,9 @@ func deleteDownloadDialog(state: AppState): Unit {
                 VStack(spacing: vp(SELINE_SPACE_MD)) {
                     Label("删除下载文件？").fontSize(theme.fontHeading).bold()
                     Label("《${title}》").fontSize(theme.fontBody)
-                    Label("文件会从磁盘删除，无法恢复（下载记录也会一起移除）。")
-                        .fontSize(theme.fontCaption).muted().wrap()
+                    AppWrappedText("文件会从磁盘删除，无法恢复（下载记录也会一起移除）。", pointSize: theme.fontCaption, tone: AppTextTone.Muted)
                     // 路径可能很长：单独一行小字，避免把按钮挤走
-                    Label(path).fontSize(theme.fontCaption)
-                        .foregroundColor(palette.textFaint).wrap()
+                    AppWrappedText(path, pointSize: theme.fontCaption, tone: AppTextTone.Faint)
                     HStack(spacing: vp(SELINE_SPACE_SM)) {
                         Spacer()
                         SelineButton("取消", {=> state.cancelDeleteDownloadedFile()},
@@ -912,9 +905,9 @@ func clearRecordsDialog(state: AppState): Unit {
                 Spacer()
                 VStack(spacing: vp(SELINE_SPACE_MD)) {
                     Label("清空已结束的下载记录？").fontSize(theme.fontHeading).bold()
-                    Label("只会从列表里移除已结束/失败/已停止的记录；" +
-                        "已经下载好的文件仍保留在下载目录，不会被删除。")
-                        .fontSize(theme.fontCaption).muted().wrap()
+                    AppWrappedText("只会从列表里移除已结束/失败/已停止的记录；" +
+                        "已经下载好的文件仍保留在下载目录，不会被删除。",
+                        pointSize: theme.fontCaption, tone: AppTextTone.Muted)
                     HStack(spacing: vp(SELINE_SPACE_SM)) {
                         Spacer()
                         SelineButton("取消", {=> state.cancelClearFinishedDownloads()},
@@ -946,9 +939,9 @@ func removeAccountDialog(state: AppState): Unit {
                 VStack(spacing: vp(SELINE_SPACE_MD)) {
                     Label("删除这个账号？").fontSize(theme.fontHeading).bold()
                     Label(state.pendingRemoveAccountLabel()).fontSize(theme.fontBody)
-                    Label("会从本机移除保存的账号信息；如果它正在登录，会同时退出登录。" +
-                        "以后要再用需要重新输入密码登录。")
-                        .fontSize(theme.fontCaption).muted().wrap()
+                    AppWrappedText("会从本机移除保存的账号信息；如果它正在登录，会同时退出登录。" +
+                        "以后要再用需要重新输入密码登录。",
+                        pointSize: theme.fontCaption, tone: AppTextTone.Muted)
                     HStack(spacing: vp(SELINE_SPACE_SM)) {
                         Spacer()
                         SelineButton("取消", {=> state.cancelRemoveAccount()},
@@ -989,11 +982,10 @@ func partialCleanDialog(state: AppState): Unit {
                 Spacer()
                 VStack(spacing: vp(SELINE_SPACE_MD)) {
                     Label("清理未完成下载？").fontSize(theme.fontHeading).bold()
-                    Label("会删除下载目录里的 ${state.partialDownloadCount.value} 个 .tmp 续存点" +
-                        "（共 ${formatBytes(state.partialDownloadBytes.value)}）。")
-                        .fontSize(theme.fontBody).wrap()
-                    Label("已经下载好的书不受影响；这些半成品删掉后，下次下载从头开始。")
-                        .fontSize(theme.fontCaption).muted().wrap()
+                    AppWrappedText("会删除下载目录里的 ${state.partialDownloadCount.value} 个 .tmp 续存点" +
+                        "（共 ${formatBytes(state.partialDownloadBytes.value)}）。",
+                        pointSize: theme.fontBody)
+                    AppWrappedText("已经下载好的书不受影响；这些半成品删掉后，下次下载从头开始。", pointSize: theme.fontCaption, tone: AppTextTone.Muted)
                     HStack(spacing: vp(SELINE_SPACE_SM)) {
                         Spacer()
                         SelineButton("取消", {=> state.cancelCleanPartialDownloads()},

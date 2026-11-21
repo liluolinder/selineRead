@@ -2991,3 +2991,38 @@ func settingsSectionIconsExist(): Unit {
         @Expect(hasGlyph(name), true)
     }
 }
+
+@Test
+func cjkLineBreakRules(): Unit {
+    // 行首禁则标点识别（Rune 没有字符串构造，用单字符取首个 rune）
+    let comma = "，".toRuneArray()[0]
+    let period = "。".toRuneArray()[0]
+    let closeParen = "）".toRuneArray()[0]
+    let han = "字".toRuneArray()[0]
+    let ascii = "a".toRuneArray()[0]
+    let openParen = "（".toRuneArray()[0]
+    let bookQuote = "《".toRuneArray()[0]
+    @Expect(isNoLineStartRune(comma), true)
+    @Expect(isNoLineStartRune(period), true)
+    @Expect(isNoLineStartRune(closeParen), true)
+    @Expect(isNoLineStartRune(han), false)
+    @Expect(isNoLineStartRune(ascii), false)
+    // 行尾禁则（开括号）
+    @Expect(isNoLineEndRune(openParen), true)
+    @Expect(isNoLineEndRune(bookQuote), true)
+    @Expect(isNoLineEndRune(han), false)
+
+    // 断点后是逗号 → 往前挪一格，让逗号留在上一行
+    let runes: Array<Rune> = "下载目录，不会被删除".toRuneArray()
+    // 若"刚好塞得下"到 index 5（下一个字符是"录"），不该动
+    @Expect(cjkAdjustedBreak(runes, 0, 5), 5)
+    // 下一个字符是"、"或"，" → 收缩
+    let text2: Array<Rune> = "目录，不会".toRuneArray()
+    @Expect(cjkAdjustedBreak(text2, 0, 2), 1)   // runes[2] == "，"
+    // 行尾是开括号 → 也收缩（开括号带到下一行）
+    let text3: Array<Rune> = "他说（其实）".toRuneArray()
+    @Expect(cjkAdjustedBreak(text3, 0, 3), 2)   // runes[2] == "（"
+    // 不会收缩到 start 之前（必须能向前推进）
+    let text4: Array<Rune> = "，，，，".toRuneArray()
+    @Expect(cjkAdjustedBreak(text4, 0, 1), 1)
+}
