@@ -145,6 +145,57 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 收官验收（第 17 轮，网络恢复后的真实环境）
+
+第 16 轮跑的时候外网全挂，只能测离线。这轮网络恢复（`zh.friday101.ru` 200），补上
+**真实站点**下才能验的项目。
+
+### 1. 「连接恢复后自动重试」端到端跑通了
+
+第 4 轮加 `recoverFromOfflineErrors()` 时只能靠单测（真实"断网→恢复"没法在自动化里造）。
+这轮加了探针 `SELINE_READ_TEST_OFFLINE_RECOVERY=1`：先把 4 个分区写成「站点未连接」，
+3 秒后走一遍恢复路径。日志（真实网络）：
+
+```
+offline recovery test: seeded errors (popular/favorites/booklists/serverDownloads)
+offline recovery test: before=4
+recovered from offline errors: 4 section(s)
+offline recovery test: after=0
+favorites loaded: page=1 count=1 current=1 total=1
+server downloads: page=1 count=24 total=103 next=2
+booklists: cells=13 nextPage=2
+```
+
+不只错误被清掉，四个分区**确实重新拉到了数据**。这补上了第 4 轮"正向路径只有单测"
+的缺口。
+
+### 2. 九个页面滚动（真实网络 + 真实数据）
+
+| 页面 | samples | median | p90 | >33ms |
+| --- | --- | --- | --- | --- |
+| 首页 / 搜索 / 收藏 / 书单 / 详情 / 下载 / 设置 / 书单详情 | 345~346 | **17ms** | **18ms** | 0 |
+| 账号 | 346 | **17ms** | 21ms | 1 |
+
+与离线那次一致（缓存热了之后同样是 vsync 水平）。
+
+### 3. 真实详情页
+
+`--book=6070294|82ace0`：封面 / 标题 / 作者 / `epub · 207 KB` / 简介 / ISBN /
+出版社 / 2020 / 208 页全部正确渲染（截图核对）。
+
+### 4. 真实换站
+
+`SELINE_READ_SWITCH_SITE=https://zh.eva101.ru`：`client retired (will close in 120s)`
+→ `client rebuilt` → `site changed: content reset`，无异常，`config.json` SHA 仍是
+`03F7E52C6153`（用户数据没被污染）。
+
+> ### 踩坑：`--shot` 配 `--settle` 在静态页面可能永远不触发
+>
+> `--settle=N` 等的是**帧数**，不是毫秒。桌面版有"脏帧才重绘"机制：页面静止后就不再请求
+> 帧，`settle` 永远数不完 → 截图不出现（本轮第一次跑真实详情页就是这样，100 秒没出图，
+> 但日志显示帧率正常 17ms）。
+> **办法：加 `--perf`**（它持续请求帧），或者把 `--settle` 调小到页面还在动画/加载的阶段。
+
 ## 收官验收（第 16 轮，离线环境下的全量复跑）
 
 > 跑这一轮时外网整体不可达（`zh.friday101.ru` 与 google.com 都超时），
@@ -218,7 +269,7 @@ RESULT: PASS -- steady-state: ws 227 -> 226.9MB (0%), handles 782 -> 779 (delta 
 > "README index: 0"）。脚本里改成显式 `[System.IO.File]::ReadAllText(..., UTF8)`，
 > 写回也用无 BOM UTF-8（`Set-Content -Encoding utf8` 在 5.1 会加 BOM，污染 diff）。
 
-## 验收探针索引（共 121 个）
+## 验收探针索引（共 122 个）
 
 `probeEnv()` 读的全部环境变量开关（`--perf`/`--shot` 这类命令行参数见「验收开关」小节）。
 这份清单由 `scripts/check_probe_docs.ps1` 与代码比对，**新增探针忘了写文档会被它挑出来**。
@@ -242,18 +293,18 @@ RESULT: PASS -- steady-state: ws 227 -> 226.9MB (0%), handles 782 -> 779 (delta 
 | `SELINE_READ_BOOKLIST_SEARCH` | `SELINE_READ_FAKE_DETAIL` | `SELINE_READ_RAIL_TOGGLE_MS` | `SELINE_READ_TEST_DL_TWICE` |
 | `SELINE_READ_BOOKLISTS_COUNT` | `SELINE_READ_FAKE_LOGGED_IN` | `SELINE_READ_REFRESH_SITE` | `SELINE_READ_TEST_MOCK_RACE` |
 | `SELINE_READ_BOOKLISTS_MINE` | `SELINE_READ_FAKE_SEARCH` | `SELINE_READ_REMOVE_ACCOUNT` | `SELINE_READ_TEST_NAV` |
-| `SELINE_READ_CLEAN_PARTIAL_DOWNLOADS` | `SELINE_READ_FAKE_SEARCH_PAGE` | `SELINE_READ_SAVED_BADGE` | `SELINE_READ_TEST_RACE` |
-| `SELINE_READ_CLEAR_RECORDS` | `SELINE_READ_FALLBACK_FONT` | `SELINE_READ_SCAN_DIR` | `SELINE_READ_TEST_SEARCH_PAGING` |
-| `SELINE_READ_CLEAR_SEARCH_MS` | `SELINE_READ_FAVORITE_MS` | `SELINE_READ_SCAN_DIR_SHOT` | `SELINE_READ_TEST_STALE` |
-| `SELINE_READ_CLICK_DOWNLOAD_MS` | `SELINE_READ_FAVORITE2_MS` | `SELINE_READ_SCROLL` | `SELINE_READ_THEME_MS` |
-| `SELINE_READ_CLIENT_RETIRE_MS` | `SELINE_READ_FAVORITES_FILTER` | `SELINE_READ_SCROLL_AFTER_MS` | `SELINE_READ_THEME_TOGGLE_MS` |
-| `SELINE_READ_CLIENT_STALL_TEST` | `SELINE_READ_FAVORITES_SEED` | `SELINE_READ_SCROLL_PERF` | `SELINE_READ_TOAST_TEST` |
-| `SELINE_READ_COPY_BOOK_LINK` | `SELINE_READ_FAVORITES_SELECT` | `SELINE_READ_SCROLL_PERF_DELAY_MS` | `SELINE_READ_TOGGLE_THEME_MS` |
-| `SELINE_READ_COPY_DIAG` | `SELINE_READ_FORCE_ERRORS` | `SELINE_READ_SCROLL_PERF_TARGET` | `SELINE_READ_UI_SCALE` |
-| `SELINE_READ_COVER_CAP` | `SELINE_READ_FORCE_TAB` | `SELINE_READ_SCROLL_RESTORE` | `SELINE_READ_VIEW_PREFS` |
-| `SELINE_READ_CYCLE_DETAIL` | `SELINE_READ_HISTORY_SELECT` | `SELINE_READ_SCROLL_TOP` | `ZLIB_TEST_EMAIL` |
-| `SELINE_READ_CYCLE_MS` | `SELINE_READ_HOME_SCROLL` | `SELINE_READ_SEARCH` | `ZLIB_TEST_PASSWORD` |
-| `SELINE_READ_CYCLE_TABS` | `SELINE_READ_HOME_SEARCH` | `SELINE_READ_SEARCH_AUTHOR` |  |
+| `SELINE_READ_CLEAN_PARTIAL_DOWNLOADS` | `SELINE_READ_FAKE_SEARCH_PAGE` | `SELINE_READ_SAVED_BADGE` | `SELINE_READ_TEST_OFFLINE_RECOVERY` |
+| `SELINE_READ_CLEAR_RECORDS` | `SELINE_READ_FALLBACK_FONT` | `SELINE_READ_SCAN_DIR` | `SELINE_READ_TEST_RACE` |
+| `SELINE_READ_CLEAR_SEARCH_MS` | `SELINE_READ_FAVORITE_MS` | `SELINE_READ_SCAN_DIR_SHOT` | `SELINE_READ_TEST_SEARCH_PAGING` |
+| `SELINE_READ_CLICK_DOWNLOAD_MS` | `SELINE_READ_FAVORITE2_MS` | `SELINE_READ_SCROLL` | `SELINE_READ_TEST_STALE` |
+| `SELINE_READ_CLIENT_RETIRE_MS` | `SELINE_READ_FAVORITES_FILTER` | `SELINE_READ_SCROLL_AFTER_MS` | `SELINE_READ_THEME_MS` |
+| `SELINE_READ_CLIENT_STALL_TEST` | `SELINE_READ_FAVORITES_SEED` | `SELINE_READ_SCROLL_PERF` | `SELINE_READ_THEME_TOGGLE_MS` |
+| `SELINE_READ_COPY_BOOK_LINK` | `SELINE_READ_FAVORITES_SELECT` | `SELINE_READ_SCROLL_PERF_DELAY_MS` | `SELINE_READ_TOAST_TEST` |
+| `SELINE_READ_COPY_DIAG` | `SELINE_READ_FORCE_ERRORS` | `SELINE_READ_SCROLL_PERF_TARGET` | `SELINE_READ_TOGGLE_THEME_MS` |
+| `SELINE_READ_COVER_CAP` | `SELINE_READ_FORCE_TAB` | `SELINE_READ_SCROLL_RESTORE` | `SELINE_READ_UI_SCALE` |
+| `SELINE_READ_CYCLE_DETAIL` | `SELINE_READ_HISTORY_SELECT` | `SELINE_READ_SCROLL_TOP` | `SELINE_READ_VIEW_PREFS` |
+| `SELINE_READ_CYCLE_MS` | `SELINE_READ_HOME_SCROLL` | `SELINE_READ_SEARCH` | `ZLIB_TEST_EMAIL` |
+| `SELINE_READ_CYCLE_TABS` | `SELINE_READ_HOME_SEARCH` | `SELINE_READ_SEARCH_AUTHOR` | `ZLIB_TEST_PASSWORD` |
 | `SELINE_READ_DELETABLE_DOWNLOAD` | `SELINE_READ_KINDLE_BUTTON` | `SELINE_READ_SEARCH_FILTERS` |  |
 | `SELINE_READ_DESC_OFFSET` | `SELINE_READ_KINDLE_MENU` | `SELINE_READ_SEARCH_HISTORY_SEED` |  |
 

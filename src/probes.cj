@@ -728,6 +728,22 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             })
         }
     }
+    if ((probeEnv("SELINE_READ_TEST_OFFLINE_RECOVERY")) == "1") {
+        // 验收「连接恢复后自动重试」：先造 4 个分区的「站点未连接」错误，
+        // 3 秒后走一遍恢复路径，日志里应看到错误被清空 + 各分区重新加载
+        let _ = spawn {=>
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=>
+                state.seedOfflineErrorsForTest()
+                writeDebugLog("offline recovery test: before=${state.offlineErrorSectionCount()}")
+            })
+            sleep(3000 * Duration.millisecond)
+            app.postToUi({=>
+                state.recoverFromOfflineErrors()
+                writeDebugLog("offline recovery test: after=${state.offlineErrorSectionCount()}")
+            })
+        }
+    }
     let retireEnv = probeEnv("SELINE_READ_CLIENT_RETIRE_MS")
     if (!retireEnv.isEmpty()) {
         // 验收：把"旧客户端延迟关闭"调短，几秒内就能验证到点真的关了

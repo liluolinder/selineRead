@@ -3352,6 +3352,44 @@ public class AppState {
     }
 
     /**
+     * 验收用：把各分区的错误写成「站点未连接」（模拟断网期打开应用）。
+     *
+     * 为什么要专门制造：`recoverFromOfflineErrors` 只在 `fireClientReady()` 里跑，
+     * 而真实"断网 → 恢复"很难在自动化里复现（网络开关不由应用控制）。
+     */
+    @When[debug]
+    public func seedOfflineErrorsForTest(): Unit {
+        error.value = "站点未连接，请检查网络后重试"
+        favoritesError.value = "站点未连接，请检查网络后重试"
+        booklistsError.value = "站点未连接，请检查网络后重试"
+        serverDownloadsError.value = "站点未连接，请检查网络后重试"
+        favoritesLoaded = false
+        booklistsLoaded = false
+        serverDownloadsLoaded = false
+        writeDebugLog("offline recovery test: seeded errors " +
+            "(popular/favorites/booklists/serverDownloads)")
+    }
+
+    /** 验收用：当前还有几个分区停在「站点未连接」。 */
+    @When[debug]
+    public func offlineErrorSectionCount(): Int64 {
+        var count: Int64 = 0
+        if (isTransientOfflineError(error.value)) {
+            count += 1
+        }
+        if (isTransientOfflineError(favoritesError.value)) {
+            count += 1
+        }
+        if (isTransientOfflineError(booklistsError.value)) {
+            count += 1
+        }
+        if (isTransientOfflineError(serverDownloadsError.value)) {
+            count += 1
+        }
+        count
+    }
+
+    /**
      * 客户端就绪时，把"连不上站点"留下的错误清掉并按当前页面重新拉取。
      *
      * 场景：断网/站点抽风时打开应用 → 各分区都写「站点未连接」错误，而各 `ensure*`
