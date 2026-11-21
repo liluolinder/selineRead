@@ -145,6 +145,38 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 浅色主题全页面截图矩阵（14 张，未发现对比度问题）
+
+之前所有截图验收都在深色主题下做，浅色只在很早以前看过一次；而这几轮改了十几个
+自绘控件（书籍信息行、折行文字、空态卡、设置行），它们都从调色板取色 —— 浅色下
+取错色就会变成"白底白字"。
+
+这轮把 **7 个页面 × 2 个主题** 的截图一次性拍出来逐张看（新增
+`scripts/shot_matrix.ps1`，支持 `-Mobile` 拍 390x844）：
+
+| 检查项 | 结果 |
+| --- | --- |
+| 首页 / 收藏 / 书单 / 下载 / 设置 / 账号 / 详情 | 深色与浅色都正常 |
+| 卡片底色 / 正文 / 次要文字对比度 | 浅色下为白卡 + 深字 + 灰色说明，可读 |
+| 自绘控件（书籍信息行、设置行文字、折行说明、空态卡） | 取色走调色板，浅色下正确 |
+| 弹窗（清空记录确认） | 遮罩变暗、白底弹窗、深浅文字都正确 |
+| 图标 | 浅色下图标颜色（accent/textMuted/textFaint）正常可见 |
+
+**结论：浅色主题没有发现对比度或取色问题**（这轮没有代码改动，只是验证）。
+
+### 新增 `scripts/shot_matrix.ps1`
+
+```powershell
+pwsh -NoProfile -File scripts\shot_matrix.ps1                  # 7 页 x 2 主题（桌面）
+pwsh -NoProfile -File scripts\shot_matrix.ps1 -Mobile          # 390x844
+pwsh -NoProfile -File scripts\shot_matrix.ps1 -OutDir $env:TEMP\matrix
+```
+
+- 全程带 `--perf`（否则静态页面不请求帧、`--settle` 永远数不完 —— 这个坑见上文）；
+- 每个组合**失败自动重试一次**（settle 放大 3 倍）：本轮第一次跑书单页就偶发失败，
+  重试后正常 —— 工具偶发失败不该被误报成页面问题；
+- 只清理"本 exe 且超过 5 分钟"的陈旧实例，不碰用户/其它脚本的窗口。
+
 ## 禁则规则推广到全局长文本（简介 / 空态 / 错误卡 / 账号下载记录）
 
 上一轮只在设置页对话框和提示里接了 `AppWrappedText`（带 CJK 禁则的自绘折行）。
