@@ -45,7 +45,10 @@ $pages = @(
     @{ name = "downloads"; args = @("--tab=3") },
     @{ name = "settings"; args = @("--tab=4") },
     @{ name = "account"; args = @("--tab=5") },
-    @{ name = "detail"; args = @("--book=6070294|82ace0") }
+    # 详情页要等真实数据回来（慢网络 5~10 秒），220 帧只拍到"(加载中...)"骨架
+    # 详情页要等真实数据；但 settle 太大时 chui 可能等不到足够"呈现帧"
+    #（UI 空闲后不再出帧），所以兜底用 150 帧 —— 至少能拍到当时的状态。
+    @{ name = "detail"; args = @("--tab=0", "--book=6070294|82ace0"); settle = 700; fallback = 150 }
 )
 
 $themes = @(
@@ -75,8 +78,19 @@ foreach ($theme in $themes) {
         # 不要把"工具偶发失败"误报成"页面有问题"。
         foreach ($attempt in 1..2) {
             Remove-Item $shot -ErrorAction SilentlyContinue
-            $frames = if ($attempt -eq 1) { $SettleFrames } else { $SettleFrames * 3 }
+            $base = If ($page.ContainsKey("settle")) { $page.settle } Else { $SettleFrames }
+            if ($attempt -eq 1) {
+                $frames = $base
+            } else {
+                # 第二次换"小 settle"兜底（不是放大）：放大反而更容易等不到帧
+                $frames = If ($page.ContainsKey("fallback")) {
+                    $page.fallback
+                } Else {
+                    [int]($base / 2)
+                }
+            }
             $argList = @("--window=$window", "--perf", "--settle=$frames", "--shot=$shot") + $page.args
+            Remove-Item (Join-Path $env:TEMP "seline_read_debug.log") -ErrorAction SilentlyContinue
             $proc = Start-Process -FilePath $exe -WorkingDirectory $repo -ArgumentList $argList -PassThru -WindowStyle Hidden
             for ($i = 0; $i -lt 200; $i++) {
                 Start-Sleep -Milliseconds 500
@@ -84,7 +98,13 @@ foreach ($theme in $themes) {
                 if ($proc.HasExited) { break }
             }
             Start-Sleep -Milliseconds 600
-            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+            if (-not $proc.HasExited) {
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                # 等它真的退出：上一个实例还在关（图像工作线程有 2s 的有界等待）时
+                # 立刻启下一个，实测会让新实例拍不到图（详情页连续两次失败）。
+                $null = $proc.WaitForExit(6000)
+                Start-Sleep -Milliseconds 500
+            }
             if (Test-Path $shot) { break }
             Write-Host ("  retry " + (Split-Path -Leaf $shot))
         }
@@ -94,6 +114,15 @@ foreach ($theme in $themes) {
             $made += 1
         } else {
             Write-Host ("  FAIL " + (Split-Path -Leaf $shot))
+            # 失败时留下日志，否则下次只能靠猜（detail 页偶尔拍不到，
+            # 是应用提前退出、还是没到 settle 帧数，看日志一眼就知道）。
+            $logSrc = Join-Path $env:TEMP "seline_read_debug.log"
+            if (Test-Path $logSrc) {
+                $logDst = Join-Path $OutDir ("{0}-{1}-{2}.log" -f $page.name, $theme.name, $suffix)
+                Copy-Item $logSrc $logDst -Force
+                $tail = @(Get-Content $logSrc | Select-Object -Last 3)
+                foreach ($line in $tail) { Write-Host ("       log: " + $line) }
+            }
             $failed += $page.name + "/" + $theme.name
         }
     }
