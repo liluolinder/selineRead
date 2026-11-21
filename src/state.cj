@@ -4629,11 +4629,16 @@ public class AppState {
     @When[debug]
     public func postMobileDetailSectionForTest(index: Int64): Unit {
         let _ = spawn {=>
+            // 同 postDetailSectionForTest：openBook 会重置分段，真实数据晚到会盖掉，
+            // 所以隔一会儿再切几次（最后一次确保在网络数据都到位之后）。
             sleep(3000 * Duration.millisecond)
-            postToUi({=>
-                selectDetailMobileSection(index)
-                writeDebugLog("mobile detail section -> ${detailMobileSection.value}")
-            })
+            var attempt: Int64 = 0
+            while (attempt < 6) {
+                postToUi({=> selectDetailMobileSection(index) })
+                sleep(2500 * Duration.millisecond)
+                attempt += 1
+            }
+            postToUi({=> writeDebugLog("mobile detail section (probe) -> ${detailMobileSection.value}") })
         }
     }
 
@@ -7596,11 +7601,16 @@ public class AppState {
     @When[debug]
     public func postDetailSectionForTest(section: Int64): Unit {
         let _ = spawn {=>
+            // 重复切几次：`openBook` 会把分段重置成 0，而真实详情数据可能在
+            // 探针第一次切换之后才回来（慢网络实测 5~10 秒），只切一次会被盖掉。
             sleep(2500 * Duration.millisecond)
-            postToUi({=>
-                selectDetailSection(section)
-                writeDebugLog("detail section (delayed) -> ${detailSection.value}")
-            })
+            var attempt: Int64 = 0
+            while (attempt < 6) {
+                postToUi({=> selectDetailSection(section) })
+                sleep(2500 * Duration.millisecond)
+                attempt += 1
+            }
+            postToUi({=> writeDebugLog("detail section (probe) -> ${detailSection.value}") })
         }
     }
 

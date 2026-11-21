@@ -312,10 +312,10 @@ func mobileDescriptionSection(state: AppState): Unit {
             Label("暂无简介").fontSize(theme.fontBody).muted()
             ()
         } else {
-            // 手机不嵌内部滚动条：整段简介直接在校验里排版完（页面自己滚），
+            // 手机不嵌内部滚动条：整段简介直接排版完（页面自己滚），
             // 用户明确要求"简介不需要用滚动条，直接渲染完"。
-            Label(state.detailDescription.value)
-                .fontSize(theme.fontBody).wrap().fillWidth()
+            // 用自绘折行：chui 的 Label 折行没有 CJK 禁则，长简介会出现"，"顶到行首。
+            AppWrappedText(state.detailDescription.value, pointSize: theme.fontBody).fillWidth()
             ()
         }
     }.padding(DETAIL_CARD_PAD)

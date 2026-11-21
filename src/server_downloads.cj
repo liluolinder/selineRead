@@ -53,11 +53,12 @@ func serverDownloadsSection(state: AppState): Unit {
                 kind: SelineButtonKind.Ghost, compact: true,
                 busy: state.serverDownloadsLoading.value)
         }.hug().fillWidth()
-        Label("这个账号在网站上的下载记录（含其它设备）；本机「下载」页只记本应用发起的下载。")
-            .fontSize(theme.fontCaption).muted().wrap()
+        AppWrappedText("这个账号在网站上的下载记录（含其它设备）；" +
+            "本机「下载」页只记本应用发起的下载。", pointSize: theme.fontCaption,
+            tone: AppTextTone.Muted)
         if (!state.serverDownloadsError.value.isEmpty()) {
-            Label(state.serverDownloadsError.value).fontSize(theme.fontCaption)
-                .foregroundColor(palette.danger).wrap()
+            AppWrappedText(state.serverDownloadsError.value, pointSize: theme.fontCaption,
+                tone: AppTextTone.Danger)
         } else if (state.serverDownloadsLoading.value &&
             state.serverDownloads.value.isEmpty()) {
             bookSkeletonGrid(count: 6)

@@ -137,10 +137,14 @@ class AppWrappedText <: Widget {
     private var cachedWidth: Float32 = -1.0
     private var cachedLines = ArrayList<String>()
 
-    init(text: String, pointSize!: Float32, tone!: AppTextTone = AppTextTone.Normal) {
+    private let centered: Bool
+
+    init(text: String, pointSize!: Float32, tone!: AppTextTone = AppTextTone.Normal,
+        centered!: Bool = false) {
         this.text = text
         this.pointSize = pointSize
         this.tone = tone
+        this.centered = centered
         emit(this)
     }
 
@@ -187,11 +191,20 @@ class AppWrappedText <: Widget {
         let content = lines(ctx, frame.w)
         let lineH = lineHeight()
         let col = color()
+        let family = selineTheme().fontFamily
         var index: Int64 = 0
         while (index < Int64(content.size)) {
-            paintText(ctx.renderer, content[index],
-                Rect(frame.x, frame.y + Float32(index) * lineH, frame.w, lineH), col,
-                pointSize, family: selineTheme().fontFamily)
+            let line = content[index]
+            let y = frame.y + Float32(index) * lineH
+            if (centered) {
+                // 居中：按实测行宽偏移（drawGlyph/paintText 都不吃 align 参数）
+                let w = ctx.renderer.textWidth(line, pointSize: pointSize, font: family)
+                paintText(ctx.renderer, line, Rect(frame.x + (frame.w - w) / 2.0, y, w, lineH),
+                    col, pointSize, family: family)
+            } else {
+                paintText(ctx.renderer, line, Rect(frame.x, y, frame.w, lineH), col,
+                    pointSize, family: family)
+            }
             index += 1
         }
     }
@@ -354,8 +367,8 @@ func clientStalledCard(state: AppState): Unit {
         VStack(spacing: vp(SELINE_SPACE_SM)) {
             SelineIcon("cloud", size: 34.0, color: palette.textMuted)
             Label("站点连接失败").fontSize(theme.fontHeading).bold()
-            Label(state.error.value).fontSize(theme.fontBody).muted()
-                .wrap().textAlign(TextAlign.Center)
+            AppWrappedText(state.error.value, pointSize: theme.fontBody,
+                tone: AppTextTone.Muted, centered: true).fillWidth()
             HStack(spacing: vp(SELINE_SPACE_SM)) {
                 SelineButton("重试", {=> state.retryClientBootstrap()},
                     glyph: "refresh", kind: SelineButtonKind.Secondary, compact: true)
@@ -387,8 +400,8 @@ func errorStateCard(title: String, detail: String, retry!: Option<() -> Unit> = 
                 Label(title).fontSize(theme.fontHeading).bold()
                 Spacer()
             }.hug().fillWidth()
-            Label(stripErrorPrefix(detail)).fontSize(theme.fontCaption).muted()
-                .wrap().textAlign(TextAlign.Center)
+            AppWrappedText(stripErrorPrefix(detail), pointSize: theme.fontCaption,
+                tone: AppTextTone.Muted, centered: true).fillWidth()
             if (let Some(action) <- retry) {
                 HStack(spacing: vp(0.0)) {
                     Spacer()
@@ -423,8 +436,8 @@ func emptyBlock(glyph: String, title: String, detail: String,
             Label(title).fontSize(theme.fontBody).bold()
             Spacer()
         }.hug().fillWidth()
-        Label(detail).fontSize(theme.fontCaption).muted().wrap()
-            .textAlign(TextAlign.Center)
+        AppWrappedText(detail, pointSize: theme.fontCaption,
+            tone: AppTextTone.Muted, centered: true).fillWidth()
         if (!actionLabel.isEmpty() && (let Some(action) <- onAction)) {
             HStack(spacing: vp(0.0)) {
                 Spacer()
