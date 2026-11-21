@@ -87,7 +87,8 @@ function Measure-One([string]$target) {
     # Parse line by line into objects -- never into flat arrays (trap 2 above).
     $rows = [System.Collections.Generic.List[object]]::new()
     foreach ($line in (Get-Content $log -ErrorAction SilentlyContinue)) {
-        if ($line -match '^F (\d+) (\d+)$') {
+        # F 行后面还跟着 gcc=/gct=（第 3 轮加的）；只锚定开头，别要求"整行只有两个数字"
+        if ($line -match '^F (\d+) (\d+)') {
             $rows.Add([pscustomobject]@{ tick = [int]$Matches[1]; ms = [int]$Matches[2] })
         }
     }

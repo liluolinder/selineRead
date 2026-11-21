@@ -1147,6 +1147,12 @@ func isTransientOfflineError(text: String): Bool {
     !text.isEmpty() && text.contains("站点未连接")
 }
 
+/** 封面缓存目录统计的临时容器（闭包不能捕获 `var`，只能捕获不可变引用 + 可变字段）。 */
+private class CoverCacheScanResult {
+    var files: Int64 = 0
+    var bytes: Int64 = 0
+}
+
 /** 评论折行缓存的 key（纯函数，便于单测；宽度按 8px 分桶，缩放变化会自然换桶）。 */
 func commentWrapCacheKey(commentId: Int64, tag: String, width: Float32,
     pointSize: Float32): String {
@@ -7787,34 +7793,71 @@ public class AppState {
         }
     }
 
-    /** 封面缓存文件数。 */
-    public func coverCacheCount(): Int64 {
+    /**
+     * 封面缓存统计（文件数 / 字节数）。
+     *
+     * **不能在渲染路径上直接扫目录**：这两个值原来由 `coverCacheCount()` /
+     * `coverCacheBytes()` 每次调用都 `Directory.readFrom` 一遍，而设置页每帧重建
+     * → 每帧扫 2 次目录（实测「下载设置」55ms/帧，是文件 I/O 卡住了 UI 线程）。
+     * 现在改成"进页面时后台统计一次 + 缓存 + 清理后失效"。
+     */
+    public var coverCacheFiles = State<Int64>(0)
+    public var coverCacheByteSize = State<Int64>(0)
+    private var coverCacheStatsKnown = false
+    private var coverCacheStatsBusy = false
+
+    /** 确保封面缓存统计可用（后台扫一次；已统计/正在统计时直接返回）。 */
+    public func ensureCoverCacheStats(): Unit {
+        if (coverCacheStatsKnown || coverCacheStatsBusy) {
+            return
+        }
         let directory = coverCacheDir()
         if (directory.isEmpty()) {
-            return 0
+            coverCacheStatsKnown = true
+            return
         }
-        try {
-            Int64(Directory.readFrom(Path(directory)).size)
-        } catch (_: Exception) {
-            0
+        coverCacheStatsBusy = true
+        // 闭包不能捕获 var（逃逸闭包限制），统计结果放进一个小对象里带回 UI 线程
+        let result = CoverCacheScanResult()
+        let _ = spawn {=>
+            try {
+                for (info in Directory.readFrom(Path(directory))) {
+                    result.files += 1
+                    result.bytes += info.size
+                }
+            } catch (_: Exception) {
+                ()
+            }
+            postToUi({=>
+                coverCacheFiles.value = result.files
+                coverCacheByteSize.value = result.bytes
+                coverCacheStatsKnown = true
+                coverCacheStatsBusy = false
+            })
         }
     }
 
-    /** 封面缓存占用字节数。 */
+    /** 统计失效（清理缓存 / 换站点后重新统计）。 */
+    public func invalidateCoverCacheStats(): Unit {
+        coverCacheStatsKnown = false
+    }
+
+    /** 设置页展示用的封面缓存摘要（统计未就绪时给"统计中…"，别显示假的 0 张）。 */
+    public func coverCacheSummaryLabel(): String {
+        if (!coverCacheStatsKnown) {
+            return if (coverCacheStatsBusy) { "正在统计…" } else { "尚未统计" }
+        }
+        "${coverCacheFiles.value} 张 · ${formatBytes(coverCacheByteSize.value)}"
+    }
+
+    /** 封面缓存文件数（缓存的统计值；没统计过时为 0）。 */
+    public func coverCacheCount(): Int64 {
+        coverCacheFiles.value
+    }
+
+    /** 封面缓存占用字节数（缓存的统计值；没统计过时为 0）。 */
     public func coverCacheBytes(): Int64 {
-        let directory = coverCacheDir()
-        if (directory.isEmpty()) {
-            return 0
-        }
-        var bytes: Int64 = 0
-        try {
-            for (info in Directory.readFrom(Path(directory))) {
-                bytes += info.size
-            }
-        } catch (_: Exception) {
-            ()
-        }
-        bytes
+        coverCacheByteSize.value
     }
 
     /** 清空封面磁盘缓存 + 内存里的纹理/解码结果（设置页按钮）。 */
@@ -7837,6 +7880,10 @@ public class AppState {
         coverFailureCounts.clear()
         coverRetryFrame.clear()
         decodeRetries.clear()
+        // 统计值失效：下次进「下载设置」重新扫（不能在 UI 线程同步扫）
+        invalidateCoverCacheStats()
+        coverCacheFiles.value = 0
+        coverCacheByteSize.value = 0
         showToastNow("已清理封面缓存", kind: ToastKind.Success)
     }
 

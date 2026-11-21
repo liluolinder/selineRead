@@ -1005,6 +1005,8 @@ func partialCleanDialog(state: AppState): Unit {
 }
 
 func downloadSettings(state: AppState): Unit {
+    // 封面缓存统计走后台扫一次 + 缓存：以前这里每帧 `Directory.readFrom` 两次命中磁盘
+    state.ensureCoverCacheStats()
     let theme = selineTheme()
     let palette = theme.palette
     settingsSection("download", "下载目录", hint: "不存在会自动创建") {
@@ -1034,7 +1036,7 @@ func downloadSettings(state: AppState): Unit {
         // 所以手机改成两行：统计一行、按钮一行。
         if (isMobileLayout()) {
             VStack(spacing: vp(SELINE_SPACE_SM)) {
-                Label("${state.coverCacheCount()} 张 · ${formatBytes(state.coverCacheBytes())}")
+                Label(state.coverCacheSummaryLabel())
                     .fontSize(theme.fontBody).muted()
                 HStack(spacing: vp(SELINE_SPACE_SM)) {
                     SelineButton("清理缓存", {=> state.clearCoverCache()}, glyph: "trash",
@@ -1046,7 +1048,7 @@ func downloadSettings(state: AppState): Unit {
             }.hug().fillWidth()
         } else {
             HStack(spacing: vp(SELINE_SPACE_SM)) {
-                Label("${state.coverCacheCount()} 张 · ${formatBytes(state.coverCacheBytes())}")
+                Label(state.coverCacheSummaryLabel())
                     .fontSize(theme.fontBody).muted()
                 Spacer()
                 SelineButton("清理缓存", {=> state.clearCoverCache()}, glyph: "trash",

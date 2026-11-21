@@ -2879,3 +2879,19 @@ func scrollFrameCullingRules(): Unit {
     // 高度为 0 的卡永远不画
     @Expect(cardVisibleInScrollFrame(100.0, 0.0, 0.0, 900.0), false)
 }
+
+@Test
+func coverCacheStatsAsyncNotPerFrame(): Unit {
+    // 统计缓存：没统计过时读数 0、摘要显示"尚未统计"（不能显示假的 0 张）
+    let state = AppState(persist: false)
+    @Expect(state.coverCacheCount(), 0)
+    @Expect(state.coverCacheBytes(), 0)
+    @Expect(state.coverCacheSummaryLabel(), "尚未统计")
+    // 触发一次统计（没有 store 时直接判定 known，不 spawn 线程）
+    state.ensureCoverCacheStats()
+    state.ensureCoverCacheStats()
+    @Expect(state.coverCacheCount(), 0)
+    // 清理缓存后统计要失效（下次进页面重新扫）
+    state.clearCoverCache()
+    @Expect(state.coverCacheSummaryLabel(), "尚未统计")
+}

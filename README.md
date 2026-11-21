@@ -2113,6 +2113,36 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 `shutdown: begin -> workers joined -> shutdown: end`；
 修复前同样的场景会卡在 `shutdown: begin` 超过 10 秒。
 
+## 设置页「下载设置」55ms/帧：在渲染路径上扫目录
+
+`--profile` 显示设置页瓶颈在 **layout 14.8ms**（不是 draw）。逐个 tab 量：
+
+| 设置子页 | 改前 median | 改后 median |
+| --- | --- | --- |
+| 显示设置 | 27ms | **17ms** |
+| 下载设置 | **55ms** | **17ms** |
+| 网络设置 | 32ms | **18ms** |
+
+**根因**：「封面缓存」那一行显示 `N 张 · X MB`，而 `coverCacheCount()` / `coverCacheBytes()`
+是**每次调用都 `Directory.readFrom` 扫一遍目录**（字节数还要遍历全部文件取 size）。
+设置页每帧重建 → **每帧 2 次目录扫描**，文件多了就是几毫秒到几十毫秒的同步 I/O 卡在 UI 线程上。
+
+**修法**：改成"后台扫一次 + 缓存 + 失效重扫"：
+
+- `ensureCoverCacheStats()`：进入「下载设置」时触发**后台线程**统计（`spawn` + `postToUi`），
+  统计中/已统计都直接返回（不重复扫）；
+- UI 只读 `coverCacheFiles` / `coverCacheByteSize` 两个 State，渲染路径上**零 I/O**；
+- 统计未就绪时显示「正在统计…」而不是假的 `0 张`（截图确认显示 `356 张 · 5.33 MB`）；
+- 「清理缓存」后 `invalidateCoverCacheStats()`，下次进页面重新统计。
+
+> 顺带：闭包捕获 `var` 会编译不过（逃逸闭包限制），统计结果放进小对象
+> `CoverCacheScanResult` 带回 UI 线程。
+
+### 工具修复：`measure_pages.ps1` 之前其实一直在"测空气"
+
+给 `F` 行加上 `gcc=/gct=` 后，脚本里 `'^F (\d+) (\d+)$'` 的**行尾锚定**就匹配不上了，
+输出变成 `0 samples (not enough samples)`。改成只锚定开头。→ `cjpm test` **159/159**。
+
 ## 书单页滚到底 49ms/帧：卡片"视口裁剪"一直只裁了底部
 
 打开书单页滚到深处，`--perf` 显示 **49ms/帧**（滚到顶部才 17ms），而且一屏明明只有十几张卡，
