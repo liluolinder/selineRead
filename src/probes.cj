@@ -716,6 +716,38 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             app.postToUi({=> state.setDownloadConcurrency(wanted) })
         }
     }
+    if ((probeEnv("SELINE_READ_ASK_CLEAN_PARTIAL")) == "1") {
+        // 截图用：在 %TEMP% 造两个 .tmp 续存点，把下载目录临时指过去，只弹确认框（不确认）。
+        // 不要写进用户真实下载目录 —— 探针不该留垃圾（SELINE_READ_DELETABLE_DOWNLOAD 踩过）。
+        let probeRoot = Path(getVariable("TEMP") ?? ".").join("seline-partial-probe").toString()
+        let _ = spawn {=>
+            sleep(1500 * Duration.millisecond)
+            try {
+                Directory.create(Path(probeRoot), recursive: true)
+                Directory.create(Path(probeRoot).join("测试书一.epub.tmp"), recursive: true)
+                Directory.create(Path(probeRoot).join("测试书二.pdf.tmp"), recursive: true)
+                File.writeTo(Path(probeRoot).join("测试书一.epub.tmp").join("state.json"),
+                    "{}".toArray())
+                File.writeTo(Path(probeRoot).join("测试书二.pdf.tmp").join("part.bin"),
+                    "0123456789".toArray())
+            } catch (_: Exception) {
+                ()
+            }
+            app.postToUi({=>
+                state.downloadDir.value = probeRoot
+                state.setRootTab(TAB_SETTINGS)
+                state.selectSettingsTab(1)
+                state.ensurePartialDownloadsScanned()
+                writeDebugLog("ask clean partial probe: downloadDir=${probeRoot}")
+            })
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=>
+                writeDebugLog("ask clean partial probe: count=${state.partialDownloadCount.value} " +
+                    "bytes=${state.partialDownloadBytes.value}")
+                state.askCleanPartialDownloads()
+            })
+        }
+    }
     if ((probeEnv("SELINE_READ_CLEAN_PARTIAL_DOWNLOADS")) == "1") {
         // 验收：启动 8s 后点一次「清理未完成下载」（含确认），验证 .tmp 续存点真的被删
         let _ = spawn {=>

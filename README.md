@@ -145,6 +145,33 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## UI 验收补完：移动端矩阵 + 最后一个没看过的弹窗
+
+### 1. 移动端 7 页 × 2 主题（390x844）
+
+`shot_matrix.ps1 -Mobile` 一次拍 14 张，逐张核对：**深色/浅色、桌面/移动两个维度都正常**
+（白卡深字、分段控件、底部胶囊、书籍信息单列、长作者名折行、图标可见）。
+
+### 2. 「清理未完成下载」确认框（最后一个未截图验收的弹窗）
+
+这个弹窗要看画面必须有 `.tmp` 续存点，而原来的探针 `SELINE_READ_CLEAN_PARTIAL_DOWNLOADS`
+是"问完立刻确认"（弹窗一闪而过，截不到），且会去扫**用户真实下载目录**。
+
+新增探针 `SELINE_READ_ASK_CLEAN_PARTIAL=1`：
+
+- 在 `%TEMP%\seline-partial-probe\` 造两个 `.tmp` 续存点（含 `state.json` / `part.bin`）；
+- 把 `downloadDir` 临时指过去（**不写用户下载目录**）；
+- 进「下载设置」跑一次统计，再**只弹确认框不确认**。
+
+实测日志：`partial downloads scanned: count=2 bytes=12` →
+弹窗显示「会删除下载目录里的 **2** 个 .tmp 续存点（共 **12 B**）」，背景区块同步显示「2 个 · 12 B」，
+按钮/说明/标点折行全部正常。用户下载目录**零污染**。
+
+至此**全部 6 个确认类弹窗**都做过画面验收：删除下载文件、清空记录、清理未完成下载、
+删除账号、编辑账号资料、账号备注。
+
+→ `cjpm test` **165/165**；探针索引 **123/123** 一致。
+
 ## 浅色主题全页面截图矩阵（14 张，未发现对比度问题）
 
 之前所有截图验收都在深色主题下做，浅色只在很早以前看过一次；而这几轮改了十几个
@@ -416,17 +443,18 @@ RESULT: PASS -- steady-state: ws 227 -> 226.9MB (0%), handles 782 -> 779 (delta 
 > "README index: 0"）。脚本里改成显式 `[System.IO.File]::ReadAllText(..., UTF8)`，
 > 写回也用无 BOM UTF-8（`Set-Content -Encoding utf8` 在 5.1 会加 BOM，污染 diff）。
 
-## 验收探针索引（共 122 个）
+## 验收探针索引（共 123 个）
 
 `probeEnv()` 读的全部环境变量开关（`--perf`/`--shot` 这类命令行参数见「验收开关」小节）。
 这份清单由 `scripts/check_probe_docs.ps1` 与代码比对，**新增探针忘了写文档会被它挑出来**。
 
 | 探针 | 探针 | 探针 | 探针 |
 | --- | --- | --- | --- |
-| `SELINE_READ_ACCOUNT_BADGE` | `SELINE_READ_DETAIL_COMMENTS` | `SELINE_READ_KINDLE_SECTION` | `SELINE_READ_SEARCH_RACE_B` |
-| `SELINE_READ_ACCOUNT_NOTE` | `SELINE_READ_DETAIL_DESC_PARAS` | `SELINE_READ_LIGHT` | `SELINE_READ_SEARCH_RACE_DELAY_MS` |
-| `SELINE_READ_ACTIVE_DOWNLOAD` | `SELINE_READ_DETAIL_ONLY` | `SELINE_READ_MAXIMIZE` | `SELINE_READ_SEARCH_SCROLL` |
-| `SELINE_READ_ALLOW_CONFIG_WRITE` | `SELINE_READ_DETAIL_SCROLL` | `SELINE_READ_MOBILE_DETAIL_SECTION` | `SELINE_READ_SEARCH_TIMEOUT_SHOT` |
+| `SELINE_READ_ACCOUNT_BADGE` | `SELINE_READ_DESC_OFFSET` | `SELINE_READ_KINDLE_MENU` | `SELINE_READ_SEARCH_HISTORY_SEED` |
+| `SELINE_READ_ACCOUNT_NOTE` | `SELINE_READ_DETAIL_COMMENTS` | `SELINE_READ_KINDLE_SECTION` | `SELINE_READ_SEARCH_RACE_B` |
+| `SELINE_READ_ACTIVE_DOWNLOAD` | `SELINE_READ_DETAIL_DESC_PARAS` | `SELINE_READ_LIGHT` | `SELINE_READ_SEARCH_RACE_DELAY_MS` |
+| `SELINE_READ_ALLOW_CONFIG_WRITE` | `SELINE_READ_DETAIL_ONLY` | `SELINE_READ_MAXIMIZE` | `SELINE_READ_SEARCH_SCROLL` |
+| `SELINE_READ_ASK_CLEAN_PARTIAL` | `SELINE_READ_DETAIL_SCROLL` | `SELINE_READ_MOBILE_DETAIL_SECTION` | `SELINE_READ_SEARCH_TIMEOUT_SHOT` |
 | `SELINE_READ_ASK_DELETE` | `SELINE_READ_DETAIL_SECTION` | `SELINE_READ_OFFLINE` | `SELINE_READ_SERVER_DOWNLOADS` |
 | `SELINE_READ_ASSETS` | `SELINE_READ_DOWNLOAD_BOOK_MS` | `SELINE_READ_OPEN_BOOKLIST_INDEX` | `SELINE_READ_SETTINGS_SCROLL` |
 | `SELINE_READ_AUTO_DOWNLOAD` | `SELINE_READ_DOWNLOAD_CONCURRENCY` | `SELINE_READ_OPEN_DL_MENU_AFTER_MS` | `SELINE_READ_SETTINGS_TAB` |
@@ -453,7 +481,6 @@ RESULT: PASS -- steady-state: ws 227 -> 226.9MB (0%), handles 782 -> 779 (delta 
 | `SELINE_READ_CYCLE_MS` | `SELINE_READ_HOME_SCROLL` | `SELINE_READ_SEARCH` | `ZLIB_TEST_EMAIL` |
 | `SELINE_READ_CYCLE_TABS` | `SELINE_READ_HOME_SEARCH` | `SELINE_READ_SEARCH_AUTHOR` | `ZLIB_TEST_PASSWORD` |
 | `SELINE_READ_DELETABLE_DOWNLOAD` | `SELINE_READ_KINDLE_BUTTON` | `SELINE_READ_SEARCH_FILTERS` |  |
-| `SELINE_READ_DESC_OFFSET` | `SELINE_READ_KINDLE_MENU` | `SELINE_READ_SEARCH_HISTORY_SEED` |  |
 
 ## 导航
 
