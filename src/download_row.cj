@@ -144,9 +144,27 @@ class DownloadRowView <: Widget {
         let headerY = contentTop
         let headerH: Float32 = 18.0
         // 状态 + 进度文字先量，标题用剩下的宽度（超长省略号由 fittedText 处理）
-        let statusW: Float32 = ctx.renderer.textWidth(item.status, pointSize: theme.fontCaption) + 8.0
-        let progress = item.progressText()
-        let progressW = ctx.renderer.textWidth(progress, pointSize: theme.fontCaption)
+        // 窄行（手机）放不下"标题 + 状态 + 完整进度文字"：把百分比并进状态，
+        // 右侧进度文字整段不画。否则 `right - progressW` 会跑到标题左边，两段字叠在一起
+        //（手机 390 宽实测叠成一团）。
+        let narrow = available < 260.0
+        let statusLabel = if (narrow && !item.percentText().isEmpty()) {
+            "${item.status} ${item.percentText()}"
+        } else {
+            item.status
+        }
+        var progress = if (narrow) { "" } else { item.progressText() }
+        var progressW = if (progress.isEmpty()) {
+            Float32(0.0)
+        } else {
+            ctx.renderer.textWidth(progress, pointSize: theme.fontCaption)
+        }
+        // 进度文字占掉一半以上可用宽度 → 标题会被挤没：干脆不画进度文字（标题优先）。
+        if (!progress.isEmpty() && progressW > available * 0.55) {
+            progress = ""
+            progressW = 0.0
+        }
+        var statusW: Float32 = ctx.renderer.textWidth(statusLabel, pointSize: theme.fontCaption) + 8.0
         let titleMax: Float32 = max(Float32(60.0), available - statusW - progressW - 16.0)
         let title = state.fittedText(ctx, item.title, titleMax, theme.fontBody, true,
             theme.fontFamily)
@@ -155,13 +173,18 @@ class DownloadRowView <: Widget {
             family: theme.fontFamily)
         let titleW = min(titleMax, ctx.renderer.textWidth(title, pointSize: theme.fontBody,
             style: selineFontStyle(bold: true)))
-        paintText(ctx.renderer, item.status,
+        paintText(ctx.renderer, statusLabel,
             Rect(left + titleW + 8.0, headerY, statusW, headerH),
             if (item.status == DL_FAILED) { palette.danger } else { palette.textMuted },
             theme.fontCaption, family: theme.fontFamily)
-        paintText(ctx.renderer, progress,
-            Rect(right - progressW, headerY, progressW, headerH), palette.textMuted,
-            theme.fontCaption, family: theme.fontFamily)
+        if (!progress.isEmpty()) {
+            let progressX = downloadRowProgressX(left, titleW, statusW, right, progressW)
+            if (progressX >= 0.0) {
+                paintText(ctx.renderer, progress,
+                    Rect(progressX, headerY, progressW, headerH), palette.textMuted,
+                    theme.fontCaption, family: theme.fontFamily)
+            }
+        }
 
         // 进度条
         let barY = headerY + headerH + 4.0
@@ -242,5 +265,26 @@ class DownloadRowView <: Widget {
 
     public func acceptsStretch(_: Axis): Bool {
         true
+    }
+}
+
+/**
+ * 右侧进度文字的起始 x；放不下时返回 -1（调用方就不画）。
+ *
+ * 原来的写法是 `right - progressW`：进度文字比可用宽度还宽时它会跑到标题左边，
+ * 两段文字直接叠在一起（手机 390 宽、加上"剩余 x 秒"后必现）。
+ */
+func downloadRowProgressX(left: Float32, titleW: Float32, statusW: Float32,
+    right: Float32, progressW: Float32): Float32 {
+    if (progressW <= 0.0) {
+        return -1.0
+    }
+    let minX = left + titleW + statusW + 8.0
+    let naturalX = right - progressW
+    let x = if (naturalX > minX) { naturalX } else { minX }
+    if (x + progressW > right + 0.5) {
+        -1.0
+    } else {
+        x
     }
 }

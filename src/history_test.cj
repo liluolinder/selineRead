@@ -3026,3 +3026,67 @@ func cjkLineBreakRules(): Unit {
     let text4: Array<Rune> = "，，，，".toRuneArray()
     @Expect(cjkAdjustedBreak(text4, 0, 1), 1)
 }
+
+@Test
+func downloadEtaTextCases(): Unit {
+    // 未知（没有总大小 / 没有速度）→ 空串，调用方就不显示这一段
+    @Expect(downloadEtaText(0, 100), "")
+    @Expect(downloadEtaText(100, 0), "")
+    @Expect(downloadEtaText(-1, 100), "")
+    // 快到了
+    @Expect(downloadEtaText(100, 51200), "剩余不到 5 秒")
+    // 秒级
+    @Expect(downloadEtaText(512000, 102400), "剩余 5 秒")
+    @Expect(downloadEtaText(59 * 1024, 1024), "剩余 59 秒")
+    // 分钟级（向上取整）
+    @Expect(downloadEtaText(60 * 1024, 1024), "剩余 1 分")
+    @Expect(downloadEtaText(90 * 1024, 1024), "剩余 2 分")
+    @Expect(downloadEtaText(59 * 60 * 1024, 1024), "剩余 59 分")
+    // 小时级
+    @Expect(downloadEtaText(60 * 60 * 1024, 1024), "剩余 1 小时")
+    @Expect(downloadEtaText(3 * 3600 * 1024, 1024), "剩余 3 小时")
+}
+
+@Test
+func downloadRowShowsEtaWhileRunning(): Unit {
+    let item = DownloadItem("1-1", "书", bookId: 1, hash: "h")
+    item.status = DL_RUNNING
+    item.totalBytes = 2 * 1024 * 1024
+    item.downloadedBytes = 1024 * 1024
+    item.speedText = "512 KB/s"
+    item.speedBytes = 512 * 1024
+    // 1MB 剩余 / 512KB/s ≈ 2 秒
+    @Expect(item.progressText().contains("剩余"), true)
+    @Expect(item.progressText().contains("512 KB/s"), true)
+    // 已结束的记录不显示速度和剩余时间
+    item.status = DL_COMPLETED
+    item.speedText = ""
+    item.speedBytes = 0
+    @Expect(item.progressText().contains("剩余"), false)
+}
+
+@Test
+func downloadRowNeverOverlapsTitle(): Unit {
+    // 宽行：进度文字靠右，不会压到标题/状态
+    let wide = downloadRowProgressX(0.0, 200.0, 50.0, 800.0, 240.0)
+    @Expect(wide, 560.0)
+    // 窄行：放不下 → -1（调用方不画），而不是画到标题左边
+    let narrow = downloadRowProgressX(0.0, 60.0, 50.0, 185.0, 250.0)
+    @Expect(narrow, -1.0)
+    // 刚好放得下
+    let ok = downloadRowProgressX(0.0, 60.0, 50.0, 300.0, 100.0)
+    @Expect(ok, 200.0)
+    // 空进度文字
+    @Expect(downloadRowProgressX(0.0, 10.0, 10.0, 100.0, 0.0), -1.0)
+}
+
+@Test
+func downloadPercentTextCases(): Unit {
+    let item = DownloadItem("1-1", "书", bookId: 1, hash: "h")
+    @Expect(item.percentText(), "")            // 总量未知
+    item.totalBytes = 1000
+    item.downloadedBytes = 450
+    @Expect(item.percentText(), "45%")
+    item.downloadedBytes = 0
+    @Expect(item.percentText(), "0%")
+}

@@ -34,6 +34,8 @@ public class DownloadItem <: ToString {
     public var totalBytes: Int64
     public var downloadedBytes: Int64
     public var speedText: String
+    /** 瞬时速度（字节/秒）；0 = 未知。用来估算剩余时间。 */
+    public var speedBytes: Int64
     public var status: String
     public var error: String
 
@@ -49,6 +51,7 @@ public class DownloadItem <: ToString {
         this.totalBytes = 0
         this.downloadedBytes = 0
         this.speedText = ""
+        this.speedBytes = 0
         this.status = DL_PENDING
         this.error = ""
     }
@@ -73,6 +76,15 @@ public class DownloadItem <: ToString {
         }
     }
 
+    /** 百分比文案（`45%`）；总量未知时返回空串。窄行里用它代替整段进度文字。 */
+    public func percentText(): String {
+        if (totalBytes <= 0) {
+            return ""
+        }
+        let value = Int64(percent())
+        "${value}%"
+    }
+
     /** 进度文案：`1.2 MB / 2.8 MB · 512 KB/s`。 */
     public func progressText(): String {
         if (totalBytes <= 0) {
@@ -80,7 +92,13 @@ public class DownloadItem <: ToString {
         }
         let base = "${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}"
         if (!speedText.isEmpty() && active()) {
-            "${base} · ${speedText}"
+            // 速度后面再带"剩余多久"：只有总大小和速度都已知时才算得出来
+            let eta = downloadEtaText(totalBytes - downloadedBytes, speedBytes)
+            if (eta.isEmpty()) {
+                "${base} · ${speedText}"
+            } else {
+                "${base} · ${speedText} · ${eta}"
+            }
         } else {
             base
         }
@@ -89,6 +107,31 @@ public class DownloadItem <: ToString {
     public func toString(): String {
         "${title} [${status}] ${progressText()}"
     }
+}
+
+/**
+ * 剩余时间文案（纯函数，便于单测）。
+ *
+ * 只在"剩余字节 > 0 且速度 > 0"时给文案；其余返回空串，调用方就不显示这一段。
+ * 用粗略单位（秒 / 分 / 小时）而不是 `12:34`：下载速度抖动很大，精确到秒反而骗人。
+ */
+func downloadEtaText(remainingBytes: Int64, speedBytesPerSec: Int64): String {
+    if (remainingBytes <= 0 || speedBytesPerSec <= 0) {
+        return ""
+    }
+    let seconds = (remainingBytes + speedBytesPerSec - 1) / speedBytesPerSec
+    if (seconds < 5) {
+        return "剩余不到 5 秒"
+    }
+    if (seconds < 60) {
+        return "剩余 ${seconds} 秒"
+    }
+    let minutes = (seconds + 59) / 60
+    if (minutes < 60) {
+        return "剩余 ${minutes} 分"
+    }
+    let hours = (minutes + 59) / 60
+    "剩余 ${hours} 小时"
 }
 
 /** 下载行「重试」按钮的文字：已停止 = 继续下载（有续存点），失败 = 重试，已完成 = 重新下载。 */

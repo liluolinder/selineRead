@@ -6886,6 +6886,7 @@ public class AppState {
                         item.downloadedBytes = progress.downloadedBytes
                         item.totalBytes = progress.totalBytes
                         item.speedText = progress.formattedSpeed
+                        item.speedBytes = progress.speed
                         item.fileName = fileName
                         item.savePath = savePath
                         if (item.status != DL_STOPPED) {
@@ -6898,6 +6899,7 @@ public class AppState {
                     postToUi({=>
                         item.downloadedBytes = item.totalBytes
                         item.speedText = ""
+                        item.speedBytes = 0
                         item.status = DL_COMPLETED
                         downloadsTick.value += 1
                         // 服务端下载记录多了一条、今日配额也用掉一次：
@@ -6928,6 +6930,7 @@ public class AppState {
                         "elapsed=${elapsedMs / 1000}s")
                     postToUi({=>
                         item.speedText = ""
+                        item.speedBytes = 0
                         item.status = DL_FAILED
                         // 引擎消息可能是 "下载失败: HTTP 522（不可重试）：<html>..."，
                         // 完整内容在下载日志里；行里只放一行短提示
@@ -6948,6 +6951,7 @@ public class AppState {
                 task.setCancelCallback({=>
                     postToUi({=>
                         item.speedText = ""
+                        item.speedBytes = 0
                         if (item.status != DL_COMPLETED) {
                             item.status = DL_STOPPED
                         }
@@ -7493,6 +7497,9 @@ public class AppState {
     public func seedActiveDownloadForTest(): Unit {
         let item = testDownloadItem("9100-1", "三体全集（下载中）", DL_RUNNING, 450_000)
         item.totalBytes = 1_000_000
+        // 截图验收：带上速度和剩余时间（450KB 已下 / 1MB 总大小，速度 ~150KB/s → 剩余约 4 秒）
+        item.speedText = "150 KB/s"
+        item.speedBytes = 150 * 1024
         downloadItems.value = ArrayList<DownloadItem>([item])
         downloadsTick.value += 1
         writeDebugLog("active download seeded: ${activeDownloadsText()}")
