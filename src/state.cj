@@ -7781,9 +7781,9 @@ public class AppState {
 
     /** 验收用：直接用假数据打开一份书单详情（离线截图用，不发请求）。 */
     @When[debug]
-    public func seedBooklistDetailForTest(): Unit {
+    public func seedBooklistDetailForTest(count!: Int64 = 7): Unit {
         let books = ArrayList<BookCell>()
-        for (index in 0..6) {
+        for (index in 0..count) {
             books.add(BookCell(Int64(7000 + index), "blhash${index}",
                 "书单里的书 ${index + 1}", "作者 ${index + 1}", "epub · 1.2 MB", ""))
         }

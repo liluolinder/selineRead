@@ -75,6 +75,16 @@ function Measure-Run([string]$target) {
 
     $env:SELINE_READ_SCROLL_PERF_TARGET = $target
     $env:SELINE_READ_SCROLL_PERF = "$Steps"
+    # 每个 target 需要的种子数据（否则内容撑不满一屏 → 根本滚不动，量出来是静止页）
+    $seeds = @{
+        downloads      = @{ SELINE_READ_DOWNLOADS_SEED = "63" }
+        booklistdetail = @{ SELINE_READ_BOOKLIST_BOOKS = "40" }
+        # 账号页：种两个账号把它撑高，否则内容一屏放得下、根本滚不动
+        account        = @{ SELINE_READ_ACCOUNT_NOTE = "1" }
+    }
+    if ($seeds.ContainsKey($target)) {
+        foreach ($k in $seeds[$target].Keys) { Set-Item -Path ("env:" + $k) -Value $seeds[$target][$k] }
+    }
     $proc = Start-Process -FilePath $exe -WorkingDirectory $repo `
         -ArgumentList @("--window=1280x820", "--perf", "--settle=900") `
         -PassThru -WindowStyle Hidden
@@ -83,6 +93,10 @@ function Measure-Run([string]$target) {
 
     Remove-Item Env:SELINE_READ_SCROLL_PERF_TARGET -ErrorAction SilentlyContinue
     Remove-Item Env:SELINE_READ_SCROLL_PERF -ErrorAction SilentlyContinue
+    foreach ($k in @("SELINE_READ_DOWNLOADS_SEED", "SELINE_READ_BOOKLIST_BOOKS",
+        "SELINE_READ_ACCOUNT_NOTE")) {
+        Remove-Item -Path ("env:" + $k) -ErrorAction SilentlyContinue
+    }
 
     # Parse line by line into objects -- never into flat arrays (trap 2 above).
     $rows = [System.Collections.Generic.List[object]]::new()

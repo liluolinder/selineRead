@@ -26,7 +26,9 @@ param(
     [switch]$SkipSmoke,
     [switch]$SkipSiblings,
     [int]$SecondsPerPage = 9,
-    [double]$MaxMedianMs = 20,
+    # 与 measure_pages 自己的判定保持一致（median > 25ms 才算问题）：
+    # 17ms 是 vsync 目标，但机器负载高时 22~24ms 属正常抖动，20 会随机红。
+    [double]$MaxMedianMs = 25,
     [double]$MaxSlowPercent = 3.0
 )
 
@@ -115,20 +117,29 @@ if (-not $SkipPerf) {
     $totalSlow = 0
     $totalSamples = 0
     $pages = 0
+    $invalid = @()
     foreach ($line in ($out -split "`r?`n")) {
-        if ($line -match '^(\S+)\s+(\d+)\s+(\d+)ms\s+(\d+)ms\s+(\d+)\s*$') {
+        # 现在的行尾还有状态列（"ok (home, scrolled)" / "NOT SCROLLED" / "WRONG PAGE ..."）
+        if ($line -match '^(\S+)\s+(\d+)\s+(\d+)ms\s+(\d+)ms\s+(\d+)\s+(.*)$') {
             $pages += 1
             $median = [int]$Matches[3]
             $totalSamples += [int]$Matches[2]
             $slow = [int]$Matches[5]
+            $state = $Matches[6]
+            # 测量自检没过的页不参与性能判定，但要记下来 —— 那说明这一页根本没量到
+            if (-not $state.StartsWith("ok")) { $invalid += ($Matches[1] + " (" + $state + ")") }
             if ($median -gt $worstMedian) { $worstMedian = $median }
             $totalSlow += $slow
         }
     }
     # 慢帧按比例判定：偶发 GC 慢帧是正常的，绝对值阈值会随机器负载随机红。
     $slowPct = if ($totalSamples -gt 0) { [math]::Round(100.0 * $totalSlow / $totalSamples, 2) } else { 100.0 }
-    $ok = ($pages -ge 8) -and ($worstMedian -le $MaxMedianMs) -and ($slowPct -le $MaxSlowPercent)
-    Add-Result "frame times" $ok ("$pages pages, worst median ${worstMedian}ms (limit ${MaxMedianMs}ms), slow $totalSlow/$totalSamples = ${slowPct}% (limit ${MaxSlowPercent}%)")
+    $ok = ($pages -ge 8) -and ($invalid.Count -eq 0) -and ($worstMedian -le $MaxMedianMs) -and ($slowPct -le $MaxSlowPercent)
+    $detail = "$pages pages, worst median ${worstMedian}ms (limit ${MaxMedianMs}ms), slow $totalSlow/$totalSamples = ${slowPct}% (limit ${MaxSlowPercent}%)"
+    if ($invalid.Count -gt 0) {
+        $detail += "; invalid measurements: " + ($invalid -join ", ")
+    }
+    Add-Result "frame times" $ok $detail
 }
 
 # ---------------------------------------------------------------- 5. smoke tour

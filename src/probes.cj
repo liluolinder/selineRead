@@ -528,7 +528,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     }
     if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "booklistdetail") {
         // 书单详情滚动压测（种子书单详情）
-        state.seedBooklistDetailForTest()
+        // 默认 7 本撑不满一屏 → 滚不动（measure_pages 的自检会报 NOT SCROLLED）；
+        // 用 SELINE_READ_BOOKLIST_BOOKS 调到能滚起来的数量
+        let bldBooks = Int64.parse(probeEnv("SELINE_READ_BOOKLIST_BOOKS", fallback: "7"))
+        state.seedBooklistDetailForTest(count: bldBooks)
         let bldSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(bldSteps, target: "booklistdetail")
     }
