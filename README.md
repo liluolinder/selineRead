@@ -145,6 +145,31 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 验收探针会往用户下载目录里写垃圾文件（已修）
+
+做「删除下载文件」确认框的截图验收时发现：`SELINE_READ_DELETABLE_DOWNLOAD=1` 会真的在
+**用户的下载目录**里创建 `seline-delete-test.epub`：
+
+```
+deletable download seeded: C:\Users\liluo\Downloads\SelineRead\seline-delete-test.epub
+```
+
+如果验收时没有走完"确认删除"，这个 1KB 的假书就**永久留在用户目录里**；更糟的是
+下次「扫描目录」会把它当成一本已下载的书登记进下载列表（`isBookFileName` 认 .epub）。
+
+**修法**：探针改成写到 `%TEMP%\seline-delete-probe\`（和 `SELINE_READ_SCAN_DIR_SHOT`
+早就用的做法一致 —— 那个探针一直是对的）。验证：探针跑完
+`deletable download seeded: ...\Temp\seline-delete-probe\...`，
+用户下载目录**没有被污染**。
+
+### 顺带：三个弹窗截图验收（之前只看过代码，没看过画面）
+
+| 弹窗 | 结果 |
+| --- | --- |
+| 删除下载文件确认 | 标题 /《书名》/ 删除说明 / 文件完整路径 / 取消·删除 全部正常 |
+| 收藏页多选模式 | 「完成 · 已选 2 本」+ 全选 / 取消选中 / 取消收藏 2 本 + 勾选态正确 |
+| 删除账号确认 | 渲染正常 |
+
 ## 设置页有 4 个分区图标是"空白方块"（图标名根本不存在）
 
 这轮做**移动端布局回归**（390x844 逐页截图）时，在截图里看到「关于 / 诊断」分区的图标位置

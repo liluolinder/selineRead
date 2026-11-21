@@ -7534,13 +7534,17 @@ public class AppState {
     /** 验收用：种入一条记录，并在下载目录里真的建一个同名空文件（测删除流程）。 */
     @When[debug]
     public func seedDeletableDownloadForTest(): Unit {
+        // 写进 %TEMP% 而不是用户的下载目录：探针不该在用户目录里留垃圾文件
+        //（之前 1KB 的 seline-delete-test.epub 会真的留在 Downloads\SelineRead 里，
+        // 下次「扫描目录」还会把它当成一本已下载的书登记进去）。
+        let probeDir = Path(getVariable("TEMP") ?? ".").join("seline-delete-probe").toString()
         try {
-            Directory.create(Path(downloadDir.value), recursive: true)
+            Directory.create(Path(probeDir), recursive: true)
         } catch (_: Exception) {
             ()
         }
         let name = "seline-delete-test.epub"
-        let path = Path(downloadDir.value).join(name).toString()
+        let path = Path(probeDir).join(name).toString()
         try {
             File.writeTo(Path(path), Array<Byte>())
         } catch (_: Exception) {
