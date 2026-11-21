@@ -145,6 +145,61 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 收官验收（第 16 轮，离线环境下的全量复跑）
+
+> 跑这一轮时外网整体不可达（`zh.friday101.ru` 与 google.com 都超时），
+> 所以这里测的是**离线/缓存态**的表现；需要真实站点的项目（登录、下载、配额）不在本轮范围。
+
+### 1. 九个页面滚动帧时间（debug + `--perf`，滚动 150 步）
+
+| 页面 | samples | median | p90 | >33ms |
+| --- | --- | --- | --- | --- |
+| 首页 / 搜索 / 收藏 / 书单 / 详情 / 下载 / 设置 / 账号 | 346 | **17ms** | **18ms** | 0~4 |
+| 书单详情 | 205 | **17ms** | **18ms** | **0** |
+
+全部贴着 vsync（16.7ms），最差一页也只有 4 帧超过 33ms。
+
+### 2. 启动耗时（debug，连续 5 次冷启动）
+
+| 指标 | median | min | max |
+| --- | --- | --- | --- |
+| 进程启动 → `window ready` | **683ms** | 634ms | 732ms |
+| → 第一帧 `FRAME` | ~810ms | 792ms | 904ms |
+
+### 3. 浸泡 60 秒（40 次切页，`scripts/soak.ps1`）
+
+```
+t=15s ws=411.6MB handles=767 threads=81
+t=30s ws=253.6MB handles=787 threads=81
+t=45s ws=227MB   handles=782 threads=80
+t=60s ws=226.9MB handles=779 threads=77
+RESULT: PASS -- steady-state: ws 227 -> 226.9MB (0%), handles 782 -> 779 (delta -3)
+```
+
+> 注意一个**测量陷阱**：把 `-Seconds` 设成超过调用方超时（本轮用 120 秒、工具上限 120 秒）时，
+> 运行器会连孩子进程树一起杀 —— 应用表现为"自己在 120 秒时退出、exitCode=-1、
+> 日志停在一帧中间"，看着像崩溃。**没有 `shutdown:` 行、没有异常**就是被杀的特征。
+> 这条已经写进 `scripts/soak.ps1` 的头部注释，并把脚本改成短跑（2 个采样）也能出结论。
+
+### 4. 冒烟巡检 21/21
+
+`SELINE_READ_SMOKE_TOUR=1`：6 个页签 / 4 个设置页签 / 详情 3 个分段 / 书单详情 /
+快捷键面板 / 搜索历史 / 下载菜单 / 书籍菜单 / 下载筛选 / 收藏排序 —— **全部完成，无异常行**。
+
+### 5. 离线缓存是真的能用
+
+断网状态下打开首页：**缓存的热门列表 + 全部封面照常显示**（`popular_cache.json` +
+磁盘封面缓存），不是错误页。空态/错误页才用「站点未连接，请检查网络后重试」+ 重试按钮。
+
+### 6. 四个仓库的单测
+
+| 仓库 | 结果 |
+| --- | --- |
+| `seline_read` | **163/163** |
+| `seline_ui` | **113/113** |
+| `selineDownload` | **31/31** |
+| `zlibraryAPI4CJ` | **77/77** |
+
 ## 文档与代码对齐：探针索引 + 自动校验脚本
 
 这几轮陆续加了 `SELINE_READ_COVER_CAP`、`SELINE_READ_CLIENT_RETIRE_MS`、

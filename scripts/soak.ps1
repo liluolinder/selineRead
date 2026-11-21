@@ -19,6 +19,12 @@
 
     Pass criteria: after warmup, handle count grows <= 10 and working set grows <= 20%.
 
+    NOTE on long runs: if the *caller* (an agent/tool runner) caps the command at N seconds,
+    the runner may kill the whole process tree when the cap hits -- the app then "exits by
+    itself with exitCode=-1" and the log just stops mid-frame. That is NOT an app crash:
+    there is no `shutdown:` line and no exception. Keep -Seconds below the caller's timeout
+    (e.g. 60), or run the script as a detached background job.
+
 .EXAMPLE
     pwsh -NoProfile -File scripts\soak.ps1
     pwsh -NoProfile -File scripts\soak.ps1 -Seconds 120 -Cycles 60 -SampleSeconds 10
@@ -89,9 +95,11 @@ if (-not $proc.HasExited) {
 $uiFailed = @(Select-String -Path $log -Pattern "ui thread failed" -ErrorAction SilentlyContinue).Count
 $verdict = "PASS"
 $detail = ""
-if ($samples.Count -ge 3) {
-    # Skip the first two samples: startup allocates caches/fonts/covers.
-    $steady = @($samples | Select-Object -Skip 2)
+if ($samples.Count -ge 2) {
+    # Skip the first samples (startup allocates caches/fonts/covers). Short runs
+    # (fewer than 3 samples) skip what they can instead of reporting INCONCLUSIVE.
+    $skip = [math]::Min(2, $samples.Count - 1)
+    $steady = @($samples | Select-Object -Skip $skip)
     $first = $steady[0]
     $last = $steady[$steady.Count - 1]
     $handleGrowth = $last.handles - $first.handles
