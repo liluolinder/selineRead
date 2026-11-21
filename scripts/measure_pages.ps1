@@ -68,7 +68,7 @@ function Clear-StaleInstances() {
     }
 }
 
-function Measure-One([string]$target) {
+function Measure-Run([string]$target) {
     Clear-StaleInstances
     Start-Sleep -Milliseconds 600
     Remove-Item $log -ErrorAction SilentlyContinue
@@ -108,6 +108,17 @@ function Measure-One([string]$target) {
         P90     = $win[[int]($win.Count * 0.9)]
         Slow    = @($win | Where-Object { $_ -gt $SlowMs }).Count
     }
+}
+
+# 包一层重试：实测偶尔某一页会"探针没触发/没采到样本"（0 samples），
+# 重跑一次几乎都能拿到 —— 不要把工具偶发失败当成性能回归。
+function Measure-One([string]$target) {
+    $result = Measure-Run $target
+    if ($result.Samples -ge 20) { return $result }
+    Write-Host ("  retry: " + $target + " (samples=" + $result.Samples + ")")
+    $second = Measure-Run $target
+    if ($second.Samples -ge 20) { return $second }
+    $second
 }
 
 Write-Host "scroll perf (debug + --perf, window tick $WindowFrom..$WindowTo, slow > ${SlowMs}ms)"

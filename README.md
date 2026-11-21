@@ -145,6 +145,49 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 一条命令跑完整回归：`scripts/verify_all.ps1`
+
+之前每次验收都要记住"跑哪几个脚本、看哪几个字段"，而且每个步骤的坑都是踩出来的。
+现在收敛成一条命令：
+
+```powershell
+pwsh -NoProfile -File scripts\verify_all.ps1
+pwsh -NoProfile -File scripts\verify_all.ps1 -SkipPerf -SkipSmoke      # 快速冒烟
+```
+
+| 步骤 | 判定 |
+| --- | --- |
+| `cjpm build -g` | 退出码 0（探针只在 debug 里有） |
+| `cjpm test` × 4 仓 | 退出码 0，并报出**项目级**用例总数 |
+| `check_probe_docs.ps1` | README 探针索引与代码一致 |
+| `measure_pages.ps1` | 9 页最差 median ≤ 20ms，且慢帧占比 ≤ 3% |
+| 冒烟巡检 | 21 步全过、无 `ui thread failed`、无异常 |
+
+**实测输出（本轮）**：
+
+```
+[PASS] cjpm build -g -- debug build ok
+[PASS] tests: seline_read -- 165 cases ... exit=0
+[PASS] tests: seline_ui -- 113 cases ... exit=0
+[PASS] tests: selineDownload -- 31 cases ... exit=0
+[PASS] tests: zlibraryAPI4CJ -- 148 cases (10 summaries, last = project total), exit=0
+[PASS] probe docs -- code probes: 123, README index: 123
+[PASS] frame times -- 9 pages, worst median 17ms, slow 7/3114 = 0.22% (limit 3%)
+[PASS] smoke tour -- steps=21, uiThreadFailed=0, exceptions=0
+ALL GREEN (8 checks)
+```
+
+### 写这个脚本时又踩到两个"统计口径"的坑
+
+1. **`cjpm test` 会打印多行 `Summary: TOTAL:`**：每个测试包一行，最后一行才是**项目级合计**。
+   第一版取第一行，把 `zlibraryAPI4CJ` 报成 "77 cases"（实际 148）；第二版改成求和，
+   又把只有单个包的 `seline_read` 报成 "330"（单包合计被重复算了一次）。
+   正确做法：**取最后一行**。
+2. **慢帧用绝对条数当阈值会随机红**：9 页 × 346 帧 = 3114 帧，偶发 GC 慢帧本来就是
+   个位数；固定"≤ 12 条"会因为机器负载波动误报。改成**比例阈值（≤ 3%）**后稳定。
+   另外给 `measure_pages.ps1` 加了**单页重试**（偶尔一页 0 采样，重跑即好）——
+   工具偶发失败不该被当成性能回归。
+
 ## UI 验收补完：移动端矩阵 + 最后一个没看过的弹窗
 
 ### 1. 移动端 7 页 × 2 主题（390x844）
