@@ -247,11 +247,10 @@ class BooklistCard <: Widget {
                 Rect(textX, coverTop + 33.0, textW, 15.0), palette.textFaint,
                 theme.fontCaption, family: theme.fontFamily)
         }
-        // 统计行已经是 fittedText（一定放得下），不需要再 pushClip/popClip：
-        // 每次裁剪都是一次渲染状态切换，卡片多了这开销很可观。
-        let meta = state.fittedText(ctx,
-            "${cell.booksCount} 本 · 浏览 ${cell.viewsCount} · 收藏 ${cell.favoritesCount}",
-            textW, theme.fontCaption, false, theme.fontFamily)
+        // 统计行分级降级：放不下就依次去掉"收藏""浏览"，而不是把文字从中间截断
+        //（手机窄卡实测会变成 "214 本 · 浏览 34847 · 收…"，最后一项永远看不全）。
+        // 也不需要 pushClip/popClip：选中的一定是放得下的文案。
+        let meta = booklistMetaFitting(ctx, cell, textW, theme.fontCaption, theme.fontFamily)
         paintText(ctx.renderer, meta,
             Rect(textX, coverTop + BOOKLIST_PREVIEW_H - 15.0, textW, 15.0), palette.textFaint,
             theme.fontCaption, family: theme.fontFamily)
@@ -281,5 +280,33 @@ class BooklistCard <: Widget {
 
     public func acceptsStretch(_: Axis): Bool {
         false
+    }
+}
+
+/**
+ * 书单卡片统计行的文案候选：从完整到最短。
+ *
+ * 手机窄卡片放不下完整行，按"收藏 → 浏览 → 只留本数"的顺序降级；
+ * 之前的做法是 `fittedText` 直接截断，结果最后一项永远只显示半个字。
+ */
+func booklistMetaVariants(cell: BooklistCell): Array<String> {
+    let all = "${cell.booksCount} 本 · 浏览 ${cell.viewsCount} · 收藏 ${cell.favoritesCount}"
+    let noFavorites = "${cell.booksCount} 本 · 浏览 ${cell.viewsCount}"
+    let booksOnly = "${cell.booksCount} 本"
+    [all, noFavorites, booksOnly]
+}
+
+/** 选第一个放得下的统计行文案；全放不下就用最短的（"N 本"）。 */
+func booklistMetaFitting(ctx: UiContext, cell: BooklistCell, maxWidth: Float32,
+    pointSize: Float32, family: String): String {
+    let variants = booklistMetaVariants(cell)
+    for (variant in variants) {
+        if (ctx.renderer.textWidth(variant, pointSize: pointSize, font: family) <= maxWidth) {
+            return variant
+        }
+    }
+    match (variants.size) {
+        case 0 => ""
+        case _ => variants[variants.size - 1]
     }
 }

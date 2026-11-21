@@ -3090,3 +3090,17 @@ func downloadPercentTextCases(): Unit {
     item.downloadedBytes = 0
     @Expect(item.percentText(), "0%")
 }
+
+@Test
+func booklistMetaDegradesGracefully(): Unit {
+    let cell = BooklistCell(1, "书单", "作者", "描述",
+        214, 34847, 0, ArrayList<String>())
+    let variants = booklistMetaVariants(cell)
+    @Expect(variants.size, 3)
+    @Expect(variants[0], "214 本 · 浏览 34847 · 收藏 0")
+    @Expect(variants[1], "214 本 · 浏览 34847")
+    @Expect(variants[2], "214 本")
+    // 逐级变短（宽度单调不增）
+    @Expect(variants[0].size > variants[1].size, true)
+    @Expect(variants[1].size > variants[2].size, true)
+}
