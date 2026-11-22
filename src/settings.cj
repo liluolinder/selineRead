@@ -542,7 +542,8 @@ func accountRow(state: AppState, entry: AccountEntry): Unit {
             AccountAvatar(entry.label(), 44.0, accent: isCurrent)
             VStack(spacing: vp(2.0)) {
                 HStack(spacing: vp(SELINE_SPACE_XS)) {
-                    Label(entry.label()).fontSize(theme.fontBody).bold()
+                    SingleLineText(state, entry.label(), textSize: theme.fontBody, bold: true)
+                        .flex()
                     if (entry.isDefault) {
                         Label("默认").fontSize(theme.fontCaption)
                             .foregroundColor(palette.accent)
@@ -562,12 +563,12 @@ func accountRow(state: AppState, entry: AccountEntry): Unit {
                         }
                     }
                 }.hug()
-                Label(if (entry.email.isEmpty()) {
+                SingleLineText(state, if (entry.email.isEmpty()) {
                     "uid ${entry.userId}"
                 } else {
                     "${entry.email} · uid ${entry.userId}"
-                }).fontSize(theme.fontCaption).muted()
-            }.hug()
+                }, textSize: theme.fontCaption, tone: AppTextTone.Muted)
+            }.flex()
             Spacer()
             if (!isMobileLayout()) {
                 accountRowActions(state, entry, isCurrent)

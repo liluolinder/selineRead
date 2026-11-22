@@ -105,6 +105,69 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
     view
 }
 
+/**
+ * 单行文字（超出容器宽度自动省略号）。
+ *
+ * 为什么不用 `Label`：chui 的 Label 不截断也不裁剪，放进窄容器（账号页的昵称/邮箱）
+ * 会直接溢出到卡片外（手机 390 宽实测）。
+ */
+class SingleLineText <: Widget {
+    private let state: AppState
+    private let text: String
+    private let textSize: Float32
+    private let tone: AppTextTone
+    private let isBold: Bool
+    private var frame = Rect.zero()
+
+    init(state: AppState, text: String, textSize!: Float32,
+        tone!: AppTextTone = AppTextTone.Normal, bold!: Bool = false) {
+        this.state = state
+        this.text = text
+        this.textSize = textSize
+        this.tone = tone
+        this.isBold = bold
+        emit(this)
+    }
+
+    private func color(): Color {
+        let palette = selineTheme().palette
+        match (tone) {
+            case Normal => palette.text
+            case Muted => palette.textMuted
+            case Faint => palette.textFaint
+            case Danger => palette.danger
+        }
+    }
+
+    public func measure(_: UiContext, available: Size): Size {
+        Size(available.w, textSize + 6.0)
+    }
+
+    public func layout(_: UiContext, rect: Rect): Unit {
+        frame = rect
+    }
+
+    public func draw(ctx: UiContext): Unit {
+        let theme = selineTheme()
+        let width = if (frame.w > 4.0) { frame.w } else { Float32(4.0) }
+        let shown = state.fittedText(ctx, text, width, textSize, isBold, theme.fontFamily)
+        paintText(ctx.renderer, shown, Rect(frame.x, frame.y, width, frame.h), color(),
+            textSize, style: selineFontStyle(bold: isBold), family: theme.fontFamily)
+    }
+
+    public func handle(_: UiContext, _: UiEvent): Bool {
+        false
+    }
+
+    public func isFlexible(): Bool {
+        false
+    }
+
+    public func acceptsStretch(_: Axis): Bool {
+        false
+    }
+}
+
 /** 自绘折行文字的色调。 */
 enum AppTextTone <: ToString {
     | Normal

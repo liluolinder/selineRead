@@ -764,16 +764,28 @@ class CommentRowView <: Widget {
                 theme.fontCaption, family: theme.fontFamily)
             x += 34.0
         }
-        let authorWidth = ctx.renderer.textWidth(comment.author, pointSize: theme.fontLabel)
-        paintText(ctx.renderer, comment.author, Rect(x, y, authorWidth + 8.0, caption),
+        // 头行宽度必须按"卡片可用宽度 - 日期/赞的预留"来夹，否则超长作者名会一路
+        // 冲出卡片右边、把日期和赞挤到屏幕外（手机实测）。
+        let dateW = ctx.renderer.textWidth(comment.dateRelative, pointSize: theme.fontCaption)
+        let likesText = if (comment.likes > 0) { "赞 ${comment.likes}" } else { "" }
+        let likesW = if (likesText.isEmpty()) {
+            Float32(0.0)
+        } else {
+            ctx.renderer.textWidth(likesText, pointSize: theme.fontCaption)
+        }
+        let authorLimit = commentAuthorWidthLimit(frame.x + frame.w - pad(), x, dateW, likesW)
+        let shownAuthor = state.fittedText(ctx, comment.author, authorLimit, theme.fontLabel,
+            true, theme.fontFamily)
+        let authorWidth = ctx.renderer.textWidth(shownAuthor, pointSize: theme.fontLabel)
+        paintText(ctx.renderer, shownAuthor, Rect(x, y, authorWidth + 2.0, caption),
             palette.text, theme.fontLabel, style: selineFontStyle(bold: true),
             family: theme.fontFamily)
         x += authorWidth + 10.0
-        paintText(ctx.renderer, comment.dateRelative, Rect(x, y, 120.0, caption),
+        paintText(ctx.renderer, comment.dateRelative, Rect(x, y, dateW + 2.0, caption),
             palette.textMuted, theme.fontCaption, family: theme.fontFamily)
-        x += ctx.renderer.textWidth(comment.dateRelative, pointSize: theme.fontCaption) + 10.0
-        if (comment.likes > 0) {
-            paintText(ctx.renderer, "赞 ${comment.likes}", Rect(x, y, 80.0, caption),
+        x += dateW + 10.0
+        if (!likesText.isEmpty()) {
+            paintText(ctx.renderer, likesText, Rect(x, y, likesW + 2.0, caption),
                 palette.textMuted, theme.fontCaption, family: theme.fontFamily)
         }
         y += caption
@@ -1073,4 +1085,26 @@ func runesSlice(runes: Array<Rune>, start: Int64, end: Int64): String {
         index += 1
     }
     builder.toString()
+}
+
+/**
+ * 评论头行里作者名可用的最大宽度（纯函数，便于单测）。
+ *
+ * 头行结构是「作者 + 日期 + 赞」，后两者要留出位置：
+ * `limit = 右侧边界 - 当前 x - 日期宽 - 赞宽 - 间距`，并且至少留 48px 显示作者。
+ *
+ * 不夹取的后果：超长作者名会把日期和"赞"挤到卡片外（手机 390 宽实测溢出）。
+ */
+func commentAuthorWidthLimit(headerRight: Float32, startX: Float32, dateWidth: Float32,
+    likesWidth: Float32): Float32 {
+    var reserved = 10.0 + dateWidth
+    if (likesWidth > 0.0) {
+        reserved += 10.0 + likesWidth
+    }
+    let available = headerRight - startX - reserved
+    if (available < 48.0) {
+        48.0
+    } else {
+        available
+    }
 }

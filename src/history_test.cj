@@ -3122,3 +3122,13 @@ func downloadWindowRangeClampsOverscroll(): Unit {
     let negative = downloadWindowRange(-300.0, pitch, viewport, 10)
     @Expect(negative[0], Int64(0))
 }
+
+@Test
+func commentAuthorWidthLimitLeavesRoomForMeta(): Unit {
+    // 正常卡片：右侧 400、起点 40、日期 60、赞 40 → 400-40-(10+60+10+40) = 240
+    @Expect(commentAuthorWidthLimit(400.0, 40.0, 60.0, 40.0), 240.0)
+    // 没有赞：少预留 50
+    @Expect(commentAuthorWidthLimit(400.0, 40.0, 60.0, 0.0), 290.0)
+    // 极窄：至少保留 48px，不能变成负数（负数会让 fittedText 直接返回空）
+    @Expect(commentAuthorWidthLimit(120.0, 40.0, 60.0, 40.0), 48.0)
+}

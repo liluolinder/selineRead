@@ -7767,6 +7767,35 @@ public class AppState {
         writeDebugLog("detail seeded: comments=${cells.size}")
     }
 
+    /**
+     * 验收用：评论里塞**超长**作者名和超长正文。
+     *
+     * 评论行是自绘的（作者名 + 日期 + 赞 + 正文），作者名特别长时是否能正确截断，
+     * 之前没有任何测试覆盖。
+     */
+    @When[debug]
+    public func seedLongCommentsForTest(count!: Int64 = 6): Unit {
+        openFakeDetailForTest(9800, "longcomment", "超长评论测试书")
+        detailAuthor.value = longLabelForTest("作者：", 4)
+        let longAuthor = longLabelForTest("读者昵称：", 6)
+        let longBody = longLabelForTest("这是一条很长的评论正文：", 8)
+        let cells = ArrayList<CommentCell>()
+        var index: Int64 = 0
+        while (index < count) {
+            cells.add(CommentCell(9800 + index, 0, longAuthor, "${index + 1} 天前",
+                longBody, index, false, false))
+            index += 1
+        }
+        comments.value = cells
+        commentsLoaded = true
+        commentsLoading.value = false
+        commentsVisible.value = count
+        detailSection.value = 1
+        detailMobileSection.value = 2
+        writeDebugLog("long comments seeded: count=${cells.size} " +
+            "authorLen=${longAuthor.size} bodyLen=${longBody.size}")
+    }
+
     /** 验收用：填入两个假账号（其中一个带备注），截图账号页用。 */
     @When[debug]
     public func seedAccountsForTest(): Unit {
@@ -7924,6 +7953,15 @@ public class AppState {
         }
         downloadItems.value = items
         downloadsTick.value += 1
+        // 账号页：超长昵称 + 超长邮箱（真实用户的邮箱/昵称也可能很长）
+        let longName = longLabelForTest("超长昵称：", 3)
+        let longEmail = "very.long.email.address.for.layout.testing@example-subdomain.example.com"
+        accounts.value = ArrayList<AccountEntry>()
+        accounts.value.add(AccountEntry(longEmail, longName, "43928338", "fakekey",
+            "zh", true, note: longLabelForTest("备注：", 2)))
+        accountId.value = "43928338"
+        accountName.value = longName
+        accountKindleEmail.value = ""
         writeDebugLog("long text seeded: favorites=${favs.size} booklists=${lists.size} " +
             "downloads=${items.size} titleLen=${longTitle.size}")
     }
