@@ -286,7 +286,45 @@ try {
     Add-Check "A 续传只发剩余字节" ($sentA -gt 0 -and $sentA -lt ($Size * 0.95)) "bytesSent=$sentA size=$Size"
     Add-Check "B 没有被重新下载（文件未变）" (Test-DeterministicFile $fileB $Size) "concurrent-b.bin"
 
-    # ------------------------------------------------ 场景 8：用户数据没被污染
+    # ------------------------------------------------ 场景 8：网络抖动（中途断连）
+    Write-Host ""
+    Write-Host "[8] 中途断连（服务器第一次 GET 发到一半就断开）"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    Reset-ServerStats
+    $dropUrl = "http://127.0.0.1:$Port/file?size=$Size&drop_after=524288"
+    # 只看"本场景开始之后"的引擎日志：否则会匹配到前面失败场景留下的重试行（假通过）
+    $blipEnginePath = "$env:USERPROFILE\.seline-app\SelineRead\download-log.log"
+    $blipLogOffset = if (Test-Path $blipEnginePath) { (Get-Item $blipEnginePath).Length } else { 0 }
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$dropUrl|blip.bin"
+        SELINE_READ_DOWNLOAD_DIR = $work
+    } -seconds 90 -until { (Test-Path (Join-Path $work "blip.bin")) }
+    $blipFile = Join-Path $work "blip.bin"
+    Add-Check "断连后自动重试并下载完整" (Test-DeterministicFile $blipFile $Size) "blip.bin"
+    $blipLog = Get-DebugLog
+    Add-Check "应用日志记录完成" ($blipLog -match "download complete:") "debug log"
+    $blipTail = ""
+    if (Test-Path $blipEnginePath) {
+        $fs = [System.IO.File]::Open($blipEnginePath, [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            [void]$fs.Seek($blipLogOffset, [System.IO.SeekOrigin]::Begin)
+            $reader = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+            $blipTail = $reader.ReadToEnd()
+        } finally {
+            $fs.Close()
+        }
+    }
+    $retryLine = ""
+    $m2 = [regex]::Match($blipTail, "(?m)^[^\n]*准备第[^\n]*")
+    if ($m2.Success) { $retryLine = $m2.Value.Trim() }
+    Add-Check "引擎日志确认发生过重试（且是本场景）" ($blipTail -match "准备第") $retryLine
+    Add-Check "重试原因是连接中断而不是 HTTP 错误" (($blipTail -match "准备第") -and ($blipTail -notmatch "HTTP 500")) "ok"
+    $sentBlip = Get-ServerStat "bytesSent"
+    Add-Check "只多发了断掉的那部分（未整份重下）" ($sentBlip -lt ($Size * 1.35)) "bytesSent=$sentBlip size=$Size"
+
+    # ------------------------------------------------ 场景 9：用户数据没被污染
     $after = if (Test-Path $userDownloads) { (Get-FileHash $userDownloads -Algorithm SHA256).Hash } else { "absent" }
     Add-Check "用户 downloads.json 未被改动" ($before -eq $after) "probe writes are guarded"
 } finally {
