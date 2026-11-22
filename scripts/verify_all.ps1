@@ -100,6 +100,31 @@ if (-not $SkipSiblings) {
     }
 }
 
+# ------------------------------------------------- 2b. download engine (real HTTP)
+# selineDownload 有一组**真实网络**自测（本地 Range 服务器，不碰站点配额）：
+# 自动分片、暂停续存、伪造 Range、无 Content-Length、忽略 Range 回退、取消保留分片…
+# 这些是"下载能不能续传"的唯一端到端证据，值得进一键回归。
+if (-not $SkipSiblings) {
+    $engineDir = Join-Path (Split-Path -Parent $repo) "selineDownload"
+    $engineSelfTest = Join-Path $engineDir "tools\run-selftest.ps1"
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if ((Test-Path $engineSelfTest) -and $python) {
+        $rawOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $engineSelfTest 2>&1 | Out-String
+        $ok = $LASTEXITCODE -eq 0
+        # cjpm 的进度条带 ANSI 转义序列：先剥掉再匹配，否则摘要永远匹配不到
+        $clean = [regex]::Replace($rawOut, "\x1b\[[0-9;]*[A-Za-z]", "")
+        $m = [regex]::Match($clean, "Summary: TOTAL: (\d+)\s*\n\s*PASSED: (\d+)")
+        $summary = if ($m.Success) {
+            "total=" + $m.Groups[1].Value + " passed=" + $m.Groups[2].Value
+        } else {
+            "see output"
+        }
+        Add-Result "download engine selftest" $ok $summary
+    } else {
+        Add-Result "download engine selftest" $true "skipped (python or script missing)"
+    }
+}
+
 # ---------------------------------------------------------------- 3. probe docs
 $probeScript = Join-Path $repo "scripts\check_probe_docs.ps1"
 if (Test-Path $probeScript) {

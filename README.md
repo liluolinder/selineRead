@@ -145,6 +145,58 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 终于端到端验证了"下载能否续传"（本地 Range 服务器，不耗站点配额）
+
+一直没验证的路径是：**下载中断/停止后，重试是不是真的从断点续传、而不是从头下一遍**。
+站点侧验证会消耗每日下载配额（10/天），所以之前一直没做。
+
+这轮发现 `selineDownload` 本来就有这套自测：`tools/run-selftest.ps1` 会启动一个
+**本地 Range 测试服务器**（`tools/range_server.py`），把地址放进 `SELINE_TEST_BASE_URL`，
+然后跑一组真实 HTTP 集成测试 —— 完全不碰 Z-Library。
+
+### 但它根本跑不起来
+
+第一次执行就报解析错误：
+
+```
+The string is missing the terminator: ".
+```
+
+原因：`run-selftest.ps1` 是**无 BOM 的 UTF-8**，里面有中文提示串；PowerShell 5.1 按系统
+ANSI 码页读文件，中文被截断，整个脚本语法错误 —— 这个"真实网络自测入口"实际上一直是坏的。
+
+**修法**：改写为 UTF-8 **带单个 BOM**（与本项目其它 `.ps1` 一致）。
+
+### 修好后 31/31 全过（含最关键的续传）
+
+| 用例 | 覆盖 |
+| --- | --- |
+| `integrationPauseThenResumeReusesBytes` | **暂停后续传复用已有字节**（不是从头下） |
+| `integrationCancelKeepsPartialForRestart` | **取消保留分片**，之后可续传 |
+| `integrationAutoMultiThreadDownload` | 自动分片多线程 |
+| `integrationServerWithoutRangeUsesSingleStream` | 服务器不支持 Range → 单流 |
+| `integrationUnknownLengthFallsBackToSingleStream` | 无 Content-Length → 单流 |
+| `integrationFallsBackWhenServerLiesAboutRange` | 服务器谎报 Range → 回退 |
+| `integrationFollowsRedirectBeforeDownloading` | 下载前跟随重定向 |
+| `integrationRejectsCompressedBody` | 拒绝压缩响应（否则 Range 对不上） |
+| `integrationReadTimeoutIsEnforced` | 读超时生效 |
+| `integrationEmptyFileCompletes` / `integrationFileExistsActions` | 空文件 / 已存在文件处理 |
+
+`Summary: TOTAL: 31, PASSED: 31, FAILED: 0`
+
+### 已加进 `verify_all.ps1`
+
+新增第 6 步「download engine selftest」（没有 Python 时自动跳过），
+现在一条命令能同时验证**应用层**（build/tests/探针/帧时间/冒烟）和**下载引擎层**（真实 HTTP 续传）。
+
+```
+[PASS] download engine selftest -- total=31 passed=31
+ALL GREEN (9 checks)
+```
+
+> 顺带修了摘要解析：cjpm 的进度条带 ANSI 转义序列，不剥掉的话摘要永远匹配不到，
+> 只能显示 "see output"。
+
 ## 溢出模式扫尾：书单详情作者行、侧栏账号名
 
 继续按"全宽绘制不变长文本"扫剩下的 `paintText` 调用点：
