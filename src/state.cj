@@ -2808,8 +2808,10 @@ public class AppState {
         }
     }
 
-    public func fittedText(ctx: UiContext, text: String, maxWidth: Float32,
+    public func fittedText(ctx: UiContext, rawText: String, maxWidth: Float32,
         pointSize: Float32, bold: Bool, family: String): String {
+        // 先去掉字体渲染不出来的字符（emoji 等补充平面字符 → 豆腐块 □）
+        let text = displaySafeText(rawText)
         // 宽度按 8px 分桶（向下取整）：侧栏展开/窗口缩放时宽度每帧都在变，
         // 按像素做 key 会让每一帧都 miss 一次、把所有卡片文字重新测量一遍。
         // 分桶后宽度小幅变化直接命中缓存，文字略窄一点（≤8px）但完全看不出。
@@ -7994,7 +7996,13 @@ public class AppState {
         for (index in 0..count) {
             let covers = ArrayList<String>()
             covers.add("")
-            cells.add(BooklistCell(Int64(900 + index), "测试书单 ${index + 1}",
+            // 第 1 张卡带 emoji：验证 displaySafeText 会把字体渲染不出来的字符去掉
+            let title = if (index == 0) {
+                "🌱测试书单🍀 ${index + 1}"
+            } else {
+                "测试书单 ${index + 1}"
+            }
+            cells.add(BooklistCell(Int64(900 + index), title,
                 "书单作者 ${index + 1}", "这是一份用来验收的假书单。",
                 Int64(10 + index), Int64(100 + index * 7), Int64(3 + index), covers,
                 link: "/booklist/${900 + index}/abc${index}/test.html"))

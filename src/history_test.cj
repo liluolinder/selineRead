@@ -3132,3 +3132,14 @@ func commentAuthorWidthLimitLeavesRoomForMeta(): Unit {
     // 极窄：至少保留 48px，不能变成负数（负数会让 fittedText 直接返回空）
     @Expect(commentAuthorWidthLimit(120.0, 40.0, 60.0, 40.0), 48.0)
 }
+
+@Test
+func displaySafeTextStripsSupplementaryPlane(): Unit {
+    // 普通中文/ASCII/全角标点（BMP 内）原样保留
+    @Expect(displaySafeText("普通中文 abc"), "普通中文 abc")
+    @Expect(displaySafeText("《三体》· 全三册"), "《三体》· 全三册")
+    @Expect(displaySafeText(""), "")
+    // emoji 在补充平面（UTF-8 4 字节），字体没有字形 → 必须去掉，否则画成豆腐块
+    @Expect(displaySafeText("🌱书单🍀"), "书单")
+    @Expect(displaySafeText("🔥热门🔥"), "热门")
+}

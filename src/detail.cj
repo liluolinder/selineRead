@@ -1027,8 +1027,10 @@ func cjkAdjustedBreak(runes: Array<Rune>, start: Int64, best: Int64): Int64 {
     adjusted
 }
 
-func wrapTextByWidth(ctx: UiContext, text: String, width: Float32, pointSize: Float32,
+func wrapTextByWidth(ctx: UiContext, rawText: String, width: Float32, pointSize: Float32,
     family: String): ArrayList<String> {
+    // 去掉字体渲染不出来的字符（emoji 等），否则正文里会出现豆腐块
+    let text = displaySafeText(rawText)
     let bucket = Int64(width / 8.0) * 8
     let key = "${bucket}|${Int64(pointSize)}|${family}|${text}"
     match (wrapCache.get(key)) {

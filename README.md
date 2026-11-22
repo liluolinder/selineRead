@@ -145,6 +145,50 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 真实数据审计：大多数页面没问题，但暴露了两个真实世界才有的问题
+
+之前几轮验证几乎都跑在**假数据**上。这轮联网用真实数据过了一遍主要页面：
+
+| 页面 | 结果 |
+| --- | --- |
+| 搜索「三体」 | 500 条结果、封面正常、卡片布局正常 |
+| 真实详情页（89 条真实评论） | 中英混排标题、作者列表、繁中简介、评论/赞数全部正常 |
+| 公开书单列表 | 布局正常，但**部分书单名显示成豆腐块 □□□□** |
+| 收藏页 | 正常 |
+
+### 问题 1：部分书单名是豆腐块（字体缺字形）
+
+真实书单名里混了 emoji（🌱🍀🔥…）和其它脚本字符。这些字符当前字体没有字形，
+SDL_ttf 就画成方框。
+
+**已修一部分**：新增 `displaySafeText()`，显示前去掉**补充平面**字符（emoji 所在区，
+UTF-8 4 字节）；`fittedText` 与 `wrapTextByWidth` 入口统一过一遍。单测覆盖
+（`普通中文`/`《三体》· 全三册` 保留，`🌱书单🍀` → `书单`）。
+实测种一张带 emoji 的书单卡：title 正常显示、**没有豆腐块**。
+
+**还剩一部分**：真实数据里还有 BMP 内的其它脚本字符也缺字形（不是 emoji）。
+正确做法是给字体加 fallback 链 —— 调查发现 chui 支持
+`Fonts.register(name, path)` + `Fonts.useApplicationFamily(name)`，而且
+`TTF_AddFallbackFont` 已经在用。下一轮把它接上（注册 Windows 字体作为应用 fallback）。
+
+### 问题 2（真 bug）：命令行传中文，应用启动即崩
+
+```
+main.exe --search=三体
+→ IllegalArgumentException: Invalid UTF-8: byte sequence ... is not a valid 2-byte UTF-8 encoding
+→ 退出码 1，窗口都不出现，日志为空
+```
+
+原因在运行时就崩了：Windows 传的是 ANSI/UTF-16 混合字节，仓颉把 argv 按 UTF-8 解，
+转换失败抛异常，**发生在进入 `main` 之前**，应用内无法 try/catch。
+
+- 影响面：只有"命令行带非 ASCII 参数"时触发。用户双击启动不受影响；`--book=` 用的是
+  `id|hash`（ASCII）。所以影响小，但确实是"启动即崩且无任何提示"。
+- 规避：验收/脚本改用环境变量传非 ASCII（`SELINE_READ_SEARCH=三体` 实测正常，
+  日志 `submitSearch: '三体'`）。
+
+→ `cjpm test` 172/172。
+
 ## 系统性审计「种子数据会不会被异步覆盖」：7 个家族全部稳定
 
 上轮 detail 种子的教训说明：**种子写进去的数据可能被启动后的真实加载覆盖**，

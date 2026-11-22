@@ -106,6 +106,37 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
 }
 
 /**
+ * 把"字体渲染不出来的字符"换成安全字符，避免界面上出现豆腐块 `□`。
+ *
+ * 真实数据实测：Z-Library 的书单名大量带 emoji（🌱、🍀、🔥…），这些码点在
+ * **补充平面**（U+10000 以上），项目用的 CJK 字体不含对应字形，SDL_ttf 就画成方框。
+ * chui（只读依赖）没有 per-glyph fallback，所以只能显示前把补充平面字符去掉。
+ *
+ * 只处理补充平面：BMP 内的中文/假名/全角标点/常见符号字体都有。
+ */
+func displaySafeText(text: String): String {
+    // 不用 rune.value（仓颉 Rune 没有这个成员）：补充平面字符在 UTF-8 里是 4 字节，
+    // 按其 UTF-8 编码长度判断即可。
+    var needsFix = false
+    for (rune in text.toRuneArray()) {
+        if (("${rune}").toArray().size > 3) {
+            needsFix = true
+            break
+        }
+    }
+    if (!needsFix) {
+        return text
+    }
+    let buffer = StringBuilder()
+    for (rune in text.toRuneArray()) {
+        if (("${rune}").toArray().size <= 3) {
+            buffer.append(rune)
+        }
+    }
+    buffer.toString()
+}
+
+/**
  * 单行文字（超出容器宽度自动省略号）。
  *
  * 为什么不用 `Label`：chui 的 Label 不截断也不裁剪，放进窄容器（账号页的昵称/邮箱）
