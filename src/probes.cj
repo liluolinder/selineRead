@@ -566,10 +566,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.seedDetailWithCommentsForTest(count: commentCount,
             descriptionParagraphs: descParas)
         let steps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
-        // 详情页要等窗口/详情真正建好；启动太早时 postToUi 会被丢弃（实测 detailScroll 一直是 0）
-        let detailDelay = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF_DELAY_MS",
-            fallback: "3000"))
-        state.startScrollPerfForTest(steps, target: "detail", delayMs: detailDelay)
+        state.startScrollPerfForTest(steps, target: "detail")
     }
     if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "search") {
         // 搜索结果页滚动压测：默认 60 条假结果（必须比视口高，否则滚动被正常夹住）；
