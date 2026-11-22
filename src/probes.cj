@@ -1062,6 +1062,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if (!favoritesFilter.isEmpty()) {
         state.setFavoritesFilter(favoritesFilter)
     }
+    if ((probeEnv("SELINE_READ_DETAIL_LONG")) == "1") {
+        // 边界验收：极长书名/作者/简介的详情页
+        let _ = spawn {=>
+            sleep(2000 * Duration.millisecond)
+            app.postToUi({=> state.openLongDetailForTest() })
+        }
+    }
     if ((probeEnv("SELINE_READ_LONG_TEXT")) == "1") {
         // 边界验收：极长标题/作者/描述，验证截断与换行
         state.seedLongTextForTest()

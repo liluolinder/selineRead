@@ -4977,6 +4977,27 @@ public class AppState {
             "menu=${downloadMenuItems().size}")
     }
 
+    /**
+     * 验收用：用**极长**的书名/作者/简介打开详情页。
+     *
+     * 真实 Z-Library 书名经常带一长串副标题（中英对照 + 译者 + 出版社），
+     * 详情页顶部卡片在手机上很容易被撑破 —— 之前的假详情全是短标题。
+     */
+    @When[debug]
+    public func openLongDetailForTest(): Unit {
+        let longTitle = longLabelForTest("超长书名：", 6)
+        let longAuthor = longLabelForTest("作者：", 4)
+        openFakeDetailForTest(9700, "longdetail", longTitle)
+        detailAuthor.value = longAuthor
+        detailMeta.value = "EPUB · 12.3 MB"
+        detailDescription.value = longLabelForTest("简介：", 12)
+        detailPublisher.value = longLabelForTest("出版社：", 3)
+        detailIdentifier.value = "9787000000000,7200000000001"
+        detailMobileSection.value = 0
+        writeDebugLog("long detail seeded: titleLen=${detailTitle.value.size} " +
+            "authorLen=${detailAuthor.value.size}")
+    }
+
     /** 验收用：按热门列表下标打开一本书（走真实卡片路径，带封面）。 */
     @When[debug]
     public func openPopularForTest(index: Int64): Unit {

@@ -67,14 +67,21 @@ class AuthorLink <: Widget {
     public func draw(ctx: UiContext): Unit {
         let theme = selineTheme()
         let palette = theme.palette
-        let textW = ctx.renderer.textWidth(text(), pointSize: textSize)
+        // 先按 frame 宽度截断再居中：之前是"按全宽居中"——作者名超长时
+        // (frame.w - textW)/2 变成负数，文字从卡片左边一直溢出到右边（手机实测）。
+        let limit = if (frame.w > 4.0) { frame.w } else { Float32(4.0) }
+        let shown = state.fittedText(ctx, text(), limit, textSize, true, theme.fontFamily)
+        let textW = ctx.renderer.textWidth(shown, pointSize: textSize)
         var x = frame.x
         if (centered) {
             x = frame.x + (frame.w - textW) / 2.0
         }
+        if (x < frame.x) {
+            x = frame.x
+        }
         // 可点时悬停变强调色；不可点保持 muted
         let color = if (clickable() && hovered) { palette.accent } else { palette.textMuted }
-        paintText(ctx.renderer, text(), Rect(x, frame.y, textW + 2.0, frame.h), color,
+        paintText(ctx.renderer, shown, Rect(x, frame.y, textW + 2.0, frame.h), color,
             textSize, style: selineFontStyle(), family: theme.fontFamily)
         if (clickable() && hovered) {
             // 悬停下划线：暗示"可以点"
