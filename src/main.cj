@@ -273,6 +273,10 @@ main(args: Array<String>): Int64 {
                 writeDebugLog("fallback font: ${path}")
             case None => writeDebugLog("fallback font: none")
         }
+        // 第二层兜底：emoji（真实书单名常见）。注册成功就不必在显示层删字符。
+        let emojiFallback = installEmojiFallbackFont()
+        setDisplayFallbackFontInstalled(emojiFallback)
+        writeDebugLog("emoji fallback font: ${emojiFallback}")
         let app = DesktopApp(
             windowSpecFor(options),
             theme: selineChuiTheme(),
@@ -609,6 +613,32 @@ func windowSpecFor(options: LaunchOptions): WindowSpec {
  * 顺序：`SELINE_READ_FALLBACK_FONT` → 程序旁 `assets/fonts/` → Windows 自带字体。
  * 找不到返回 None（保持框架默认行为，不影响启动）。
  */
+/**
+ * 注册 emoji 兜底字体（Windows 自带的 Segoe UI Emoji），返回是否注册成功。
+ *
+ * 为什么需要：真实 Z-Library 书单名大量带 emoji（🌱🍀🔥…），当前主题字体没有对应字形，
+ * SDL_ttf 会画成豆腐块 □。chui 的字体链支持 `Fonts.register` + `useApplicationFamily`
+ * （链顺序：主题 → 应用 → bundled → 系统），把 emoji 字体放进"应用"这一槽即可，
+ * 主题字体里的中文仍优先命中。
+ */
+func installEmojiFallbackFont(): Bool {
+    let fontDir = match (getVariable("WINDIR")) {
+        case Some(value) => "${value}\\Fonts"
+        case None => "C:\\Windows\\Fonts"
+    }
+    let candidates = ["seguiemj.ttf", "seguisym.ttf"]
+    for (name in candidates) {
+        let path = "${fontDir}\\${name}"
+        if (!exists(Path(path))) {
+            continue
+        }
+        Fonts.register(EMOJI_FALLBACK_FAMILY, path)
+        Fonts.useApplicationFamily(EMOJI_FALLBACK_FAMILY)
+        return true
+    }
+    false
+}
+
 func resolveFallbackFont(): ?String {
     let custom = customFallbackFont()
     let candidates = [

@@ -105,6 +105,17 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
     view
 }
 
+/** emoji 兜底字体在 Fonts 注册表里的家族名。 */
+const EMOJI_FALLBACK_FAMILY: String = "SelineEmojiFallback"
+
+/** 是否已成功注册 emoji 兜底字体（由 main 启动时设置）。 */
+private var displayFallbackFontInstalled = false
+
+/** 启动时记录 emoji 兜底字体是否可用。 */
+func setDisplayFallbackFontInstalled(installed: Bool): Unit {
+    displayFallbackFontInstalled = installed
+}
+
 /**
  * 把"字体渲染不出来的字符"换成安全字符，避免界面上出现豆腐块 `□`。
  *
@@ -115,6 +126,10 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
  * 只处理补充平面：BMP 内的中文/假名/全角标点/常见符号字体都有。
  */
 func displaySafeText(text: String): String {
+    // 已注册 emoji 兜底字体 → 字符能正常渲染，保留原样（emoji 比删掉好看）
+    if (displayFallbackFontInstalled) {
+        return text
+    }
     // 不用 rune.value（仓颉 Rune 没有这个成员）：补充平面字符在 UTF-8 里是 4 字节，
     // 按其 UTF-8 编码长度判断即可。
     var needsFix = false

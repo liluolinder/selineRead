@@ -7996,11 +7996,13 @@ public class AppState {
         for (index in 0..count) {
             let covers = ArrayList<String>()
             covers.add("")
-            // 第 1 张卡带 emoji：验证 displaySafeText 会把字体渲染不出来的字符去掉
-            let title = if (index == 0) {
-                "🌱测试书单🍀 ${index + 1}"
-            } else {
-                "测试书单 ${index + 1}"
+            // 前几张卡故意带非中文字符：验证字体 fallback 覆盖（emoji/韩文/泰文/阿拉伯文）
+            let title = match (index) {
+                case 0 => "🌱测试书单🍀 ${index + 1}"
+                case 1 => "한국어 제목 ${index + 1}"
+                case 2 => "หนังสือไทย ${index + 1}"
+                case 3 => "العربية ${index + 1}"
+                case _ => "测试书单 ${index + 1}"
             }
             cells.add(BooklistCell(Int64(900 + index), title,
                 "书单作者 ${index + 1}", "这是一份用来验收的假书单。",

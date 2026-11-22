@@ -145,6 +145,45 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 字体 fallback：emoji 现在能正常渲染了（附带脚本覆盖的边界）
+
+上轮的办法是"把字体渲染不出来的字符删掉"，treat 症状不治本。调查 chui 的字体链后接了一个
+真正的 fallback：
+
+- chui 的字体链：`explicit → theme → 应用字体 → bundled → 系统`
+- `Fonts.register(name, path)` + `Fonts.useApplicationFamily(name)` 可以把字体塞进"应用"槽
+- 项目主题的 `fontFamily` 是 `None`，所以"应用字体"实际就是首选字体，后面的 bundled
+  （`msyh.ttc`，CJK）继续兜底
+
+于是启动时注册 **Segoe UI Emoji**（`C:\Windows\Fonts\seguiemj.ttf`）作为应用字体：
+
+```
+fallback font: C:\Windows\Fonts\msyh.ttc
+emoji fallback font: true
+```
+
+### 实测
+
+| 标题 | 结果 |
+| --- | --- |
+| `🌱测试书单🍀 1` | **emoji 正常渲染**（彩色小图标），不再是豆腐块 |
+| `한국어 제목 2`（韩文） | 仍是 `□□□ □□ 2` |
+| `หนังสือไทย 3`（泰文） | 仍是豆腐块 |
+| `العربية 4`（阿拉伯文） | 仍是豆腐块 |
+| `测试书单 5`（中文） | 正常 |
+
+**保留了一层保险**：如果系统没有 emoji 字体（注册失败），`displaySafeText` 仍会去掉
+补充平面字符，避免整屏豆腐块 —— 有无 fallback 由 main 启动时写入的开关决定。
+
+### 剩余限制
+
+chui 的链每个层级只能挂一个字体文件，已经用掉"应用"（emoji）和"bundled"（CJK）两个槽，
+所以韩文/泰文/阿拉伯文仍显示豆腐块。真实书单里这类标题占比不高（实测 33 份里 4~5 份），
+彻底解决需要 **一个覆盖 CJK+韩文+emoji 的复合字体**（如 Noto Sans CJK + Noto Color Emoji
+合并），这是后续可选项，不是现在的阻塞问题。
+
+→ `cjpm test` 172/172。
+
 ## 真实数据审计：大多数页面没问题，但暴露了两个真实世界才有的问题
 
 之前几轮验证几乎都跑在**假数据**上。这轮联网用真实数据过了一遍主要页面：
