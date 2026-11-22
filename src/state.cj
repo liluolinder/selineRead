@@ -8114,34 +8114,56 @@ public class AppState {
 
     /** 验收用：模拟连续滚动热门页（每 16ms 往下 12px），用来量滚动期帧时间。 */
     @When[debug]
+    /** 读当前页面对应的滚动量（滚动压测用）。 */
+    private func scrollForTargetForTest(target: String): Float32 {
+        match (target) {
+            case "favorites" => favoritesScroll.value
+            case "search" => searchScroll.value
+            case "detail" => detailScroll.value
+            case "downloads" => downloadsScroll.value
+            case "booklists" => booklistsScroll.value
+            case "settings" => settingsScroll.value
+            case "account" => accountScroll.value
+            case "booklistdetail" => booklistDetailScroll.value
+            case _ => homeScroll.value
+        }
+    }
+
+    /** 给当前页面的滚动量加一个增量（滚动压测用）。 */
+    private func addScrollForTargetForTest(target: String, delta: Float32): Unit {
+        match (target) {
+            case "favorites" => favoritesScroll.value = favoritesScroll.value + delta
+            case "search" => searchScroll.value = searchScroll.value + delta
+            case "detail" => detailScroll.value = detailScroll.value + delta
+            case "downloads" => downloadsScroll.value = downloadsScroll.value + delta
+            case "booklists" => booklistsScroll.value = booklistsScroll.value + delta
+            case "settings" => settingsScroll.value = settingsScroll.value + delta
+            case "account" => accountScroll.value = accountScroll.value + delta
+            case "booklistdetail" =>
+                booklistDetailScroll.value = booklistDetailScroll.value + delta
+            case _ => homeScroll.value = homeScroll.value + delta
+        }
+    }
+
     public func startScrollPerfForTest(steps: Int64, target!: String = "home",
         delayMs!: Int64 = 1200): Unit {
         let _ = spawn {=>
             // 等首屏封面/文字都就位，避免把启动帧算进滚动统计。
             // 真实数据页（书单页要联网拉 33 份书单）需要更长延迟，由探针传 delayMs。
             sleep(delayMs * Duration.millisecond)
-            writeDebugLog("scrollperf: begin steps=${steps} target=${target}")
+            // 自愈：UI 线程还没建好时 postToUi 会被丢弃，导致"启动了但一帧都没滚"
+            //（detail 页实测偶发）。先确认滚动真的生效，再进正式压测循环。
+            var warmup: Int64 = 0
+            while (warmup < 12 && scrollForTargetForTest(target) < 1.0) {
+                postToUi({=> addScrollForTargetForTest(target, 12.0) })
+                sleep(500 * Duration.millisecond)
+                warmup += 1
+            }
+            writeDebugLog("scrollperf: begin steps=${steps} target=${target} " +
+                "warmup=${warmup} scroll=${Int64(scrollForTargetForTest(target))}")
             var i: Int64 = 0
             while (i < steps) {
-                if (target == "favorites") {
-                    postToUi({=> favoritesScroll.value = favoritesScroll.value + 12.0 })
-                } else if (target == "search") {
-                    postToUi({=> searchScroll.value = searchScroll.value + 12.0 })
-                } else if (target == "detail") {
-                    postToUi({=> detailScroll.value = detailScroll.value + 12.0 })
-                } else if (target == "downloads") {
-                    postToUi({=> downloadsScroll.value = downloadsScroll.value + 12.0 })
-                } else if (target == "booklists") {
-                    postToUi({=> booklistsScroll.value = booklistsScroll.value + 12.0 })
-                } else if (target == "settings") {
-                    postToUi({=> settingsScroll.value = settingsScroll.value + 12.0 })
-                } else if (target == "account") {
-                    postToUi({=> accountScroll.value = accountScroll.value + 12.0 })
-                } else if (target == "booklistdetail") {
-                    postToUi({=> booklistDetailScroll.value = booklistDetailScroll.value + 12.0 })
-                } else {
-                    postToUi({=> homeScroll.value = homeScroll.value + 12.0 })
-                }
+                postToUi({=> addScrollForTargetForTest(target, 12.0) })
                 sleep(16 * Duration.millisecond)
                 i += 1
             }
