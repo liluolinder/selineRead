@@ -145,6 +145,32 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 本地持久化端到端验收：「写进去 → 重启读回来」+ 坏文件容错
+
+用户最在意的是"我的设置会不会丢""下载记录还在不在"。之前只有单元测试级别的读写断言，
+没有真的"跑一次应用写盘、再重启读回"。这轮补上 `scripts/persistence_e2e.ps1`（9 项检查）：
+
+| 阶段 | 检查 | 结果 |
+| --- | --- | --- |
+| 1 写入 | 种 3 条下载并落盘 → `downloads.json` 3 条 | ok |
+| 1 写入 | 切换主题并持久化 → `config.display.theme == light` | ok |
+| 2 重启读回 | 重启后主题仍是 light | ok |
+| 2 重启读回 | 下载页截图（应显示 3 个任务） | ok |
+| 3 容错 | `config.json` 写成坏 JSON，应用仍能启动出画面 | ok |
+| 3 容错 | 日志记录已忽略坏 config | ok |
+| 4 容错 | `downloads.json` 写成坏 JSON，应用仍能启动出画面 | ok |
+| 4 容错 | 日志记录已忽略坏下载记录 | ok |
+
+重启后的下载页截图实证：**3 个任务**（三体全集 已完成 / 人类简史 失败 / 活着 已停止）
+从磁盘读回，并且整界面是**切换后的浅色主题** —— 两条"写 → 重启 → 读"链路都闭环。
+
+已接入 `verify_all.ps1` 第 9 项（约 70 秒，`-SkipPersistenceE2E` 可跳过）。
+**安全性**：脚本全程备份并恢复用户 `config.json` / `downloads.json`（异常路径也在 finally 里恢复）；
+探针只有在 `SELINE_READ_ALLOW_CONFIG_WRITE=1` 时才允许写 config，平时验收不污染用户数据。
+
+> 踩到一个老坑：截图用 `--settle=900` 抓不到（settle 等的是"渲染过的帧"，页面静止后帧数增长慢）。
+> 换成 `--settle=400` 后正常 —— 这已经是第 N 次栽在 settle 语义上了。
+
 ## 字体 fallback：emoji 现在能正常渲染了（附带脚本覆盖的边界）
 
 上轮的办法是"把字体渲染不出来的字符删掉"，treat 症状不治本。调查 chui 的字体链后接了一个

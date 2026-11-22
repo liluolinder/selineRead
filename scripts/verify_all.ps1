@@ -27,6 +27,7 @@ param(
     [switch]$SkipSiblings,
     [switch]$SkipDownloadE2E,
     [switch]$SkipSeedAudit,
+    [switch]$SkipPersistenceE2E,
     [int]$SecondsPerPage = 9,
     # 与 measure_pages 自己的判定保持一致（median > 25ms 才算问题）：
     # 17ms 是 vsync 目标，但机器负载高时 22~24ms 属正常抖动，20 会随机红。
@@ -156,6 +157,21 @@ if (-not $SkipSeedAudit) {
         Add-Result "seed audit (probe data stable)" $auditOk ("families=" + $stableCount + "/7")
     } else {
         Add-Result "seed audit (probe data stable)" $true "skipped (script missing)"
+    }
+}
+
+# ------------------------------------------------- 2e. persistence e2e
+# 设置/下载记录"跑一次应用写盘 → 重启读回来"，外加坏 config/downloads.json 的容错。
+# 会临时改写用户 config/downloads（脚本内部备份并恢复）。
+if (-not $SkipPersistenceE2E) {
+    $persistScript = Join-Path $repo "scripts\persistence_e2e.ps1"
+    if (Test-Path $persistScript) {
+        $persistOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $persistScript 2>&1 | Out-String
+        $persistOk = $LASTEXITCODE -eq 0
+        $persistPass = ([regex]::Matches($persistOut, "(?m)^\s+ok\s")).Count
+        Add-Result "persistence e2e (write->restart)" $persistOk ("checks=" + $persistPass)
+    } else {
+        Add-Result "persistence e2e (write->restart)" $true "skipped (script missing)"
     }
 }
 
