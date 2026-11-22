@@ -67,7 +67,8 @@ function Invoke-App([hashtable]$probeEnv, [int]$seconds, [scriptblock]$until) {
 
 function Get-DebugLog() {
     $log = "$env:TEMP\seline_read_debug.log"
-    if (Test-Path $log) { Get-Content $log -Raw } else { "" }
+    # 日志是 UTF-8；不显式指定编码时 PS 5.1 会按 ANSI 读，中文变成乱码
+    if (Test-Path $log) { Get-Content $log -Raw -Encoding UTF8 } else { "" }
 }
 
 function Test-DeterministicFile([string]$path, [int64]$size) {
@@ -189,7 +190,50 @@ try {
     Add-Check "引擎日志确认走了续存" ($resumeLine -match "检测到可用的续存记录") $resumeLine.Trim()
     Add-Check "续传后 .tmp 已清理" (-not (Test-Path "$tmpDir")) ""
 
-    # ------------------------------------------------ 场景 3：用户数据没被污染
+    # ------------------------------------------------ 场景 3：失败路径（HTTP 500）
+    Write-Host ""
+    Write-Host "[3] 下载失败（服务器返回 500）"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    $failUrl = "http://127.0.0.1:$Port/file?size=$Size&status=500"
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$failUrl|$fileName"
+        SELINE_READ_DOWNLOAD_DIR = $work
+    } -seconds 45
+    $failLog = Get-DebugLog
+    Add-Check "失败时未产生完整文件" (-not (Test-Path $done)) ""
+    Add-Check "失败时没有残留 .tmp" (-not (Test-Path "$done.tmp")) ""
+    Add-Check "应用日志记录失败" ($failLog -match "download failed:") "debug log"
+    # 错误文案要求"人话"而不是整段 HTML：HTTP 500 时看到的是简短提示
+    $failLine = ""
+    $m = [regex]::Match($failLog, "download failed: \S+ (.*)")
+    if ($m.Success) { $failLine = $m.Groups[1].Value.Trim() }
+    Add-Check "失败原因是简短可读文案" ($failLine.Length -gt 0 -and $failLine.Length -lt 120) $failLine
+
+    # ------------------------------------------------ 场景 4：失败后重试成功
+    Write-Host ""
+    Write-Host "[4] 失败后重试（同一个保存路径）"
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$url|$fileName"
+        SELINE_READ_DOWNLOAD_DIR = $work
+    } -seconds 60 -until { (Test-Path $done) -and ((Get-Item $done).Length -eq $Size) }
+    Add-Check "重试后下载成功且字节正确" (Test-DeterministicFile $done $Size) "$Size bytes"
+
+    # ------------------------------------------------ 场景 5：同名文件已存在时不覆盖
+    Write-Host ""
+    Write-Host "[5] 文件名冲突时保留原文件（Rename 而不是覆盖）"
+    $firstHash = (Get-FileHash $done -Algorithm SHA256).Hash
+    # 引擎的 Rename 规则是 "e2e-download(1).bin"（括号前没有空格）
+    $renamed = Join-Path $work "e2e-download(1).bin"
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$url|$fileName"
+        SELINE_READ_DOWNLOAD_DIR = $work
+    } -seconds 60 -until { Test-Path $renamed }
+    Add-Check "冲突时新文件被改名（不覆盖）" (Test-Path $renamed) (Split-Path -Leaf $renamed)
+    Add-Check "原有文件内容未变" ((Get-FileHash $done -Algorithm SHA256).Hash -eq $firstHash) "sha256 unchanged"
+    Add-Check "改名后的文件也完整" (Test-DeterministicFile $renamed $Size) "$Size bytes"
+
+    # ------------------------------------------------ 场景 6：用户数据没被污染
     $after = if (Test-Path $userDownloads) { (Get-FileHash $userDownloads -Algorithm SHA256).Hash } else { "absent" }
     Add-Check "用户 downloads.json 未被改动" ($before -eq $after) "probe writes are guarded"
 } finally {
