@@ -7796,6 +7796,16 @@ public class AppState {
             "authorLen=${longAuthor.size} bodyLen=${longBody.size}")
     }
 
+    /** 验收用：超长书单名/作者/描述的书单详情页。 */
+    @When[debug]
+    public func openLongBooklistDetailForTest(): Unit {
+        seedBooklistDetailForTest(count: 12)
+        booklistTitle.value = longLabelForTest("超长书单名：", 6)
+        booklistAuthor.value = longLabelForTest("书单作者：", 4)
+        booklistDescription.value = longLabelForTest("描述：", 10)
+        writeDebugLog("long booklist detail seeded: titleLen=${booklistTitle.value.size}")
+    }
+
     /** 验收用：填入两个假账号（其中一个带备注），截图账号页用。 */
     @When[debug]
     public func seedAccountsForTest(): Unit {

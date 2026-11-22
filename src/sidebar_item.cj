@@ -195,7 +195,10 @@ class SidebarAccountChip <: Widget {
                 } else {
                     "未登录"
                 }
-                paintText(ctx.renderer, title,
+                // 侧栏宽度固定：账号名超长必须截断，否则会画到内容区上面
+                let shown = state.fittedText(ctx, title, textW, theme.fontLabel, false,
+                    theme.fontFamily)
+                paintText(ctx.renderer, shown,
                     Rect(textX, frame.y, textW, frame.h),
                     palette.text.withAlpha(Int64(255.0 * fade)), theme.fontLabel,
                     family: theme.fontFamily)

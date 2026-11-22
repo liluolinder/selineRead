@@ -43,8 +43,9 @@ func booklistDetailPage(state: AppState): Unit {
                     } else {
                         ""
                     }
+                    // 作者名可能很长（多人合编/机构名）：让它换行，否则会溢出页面右边界
                     Label("${authorText} · ${total} 本书${progress}")
-                        .fontSize(theme.fontCaption).muted()
+                        .fontSize(theme.fontCaption).muted().wrap()
                     if (!state.booklistDescription.value.isEmpty()) {
                         Label(plainText(state.booklistDescription.value))
                             .fontSize(theme.fontBody).muted().wrap()
