@@ -233,7 +233,60 @@ try {
     Add-Check "原有文件内容未变" ((Get-FileHash $done -Algorithm SHA256).Hash -eq $firstHash) "sha256 unchanged"
     Add-Check "改名后的文件也完整" (Test-DeterministicFile $renamed $Size) "$Size bytes"
 
-    # ------------------------------------------------ 场景 6：用户数据没被污染
+    # ------------------------------------------------ 场景 6：两个下载并发
+    Write-Host ""
+    Write-Host "[6] 两个下载并发（互不串进度）"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    Reset-ServerStats
+    # 放慢到 100 KB/s（每连接），2 MB 约 10 秒，保证两个任务确实重叠
+    $slowA = "http://127.0.0.1:$Port/file?size=$Size&rate=100000"
+    $slowB = "http://127.0.0.1:$Port/file?size=$Size&rate=100000&etag=concurrent-b"
+    $fileA = Join-Path $work "concurrent-a.bin"
+    $fileB = Join-Path $work "concurrent-b.bin"
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$slowA|concurrent-a.bin;$slowB|concurrent-b.bin"
+        SELINE_READ_DOWNLOAD_DIR = $work
+    } -seconds 90 -until { (Test-Path $fileA) -and (Test-Path $fileB) }
+    Add-Check "并发任务 A 完整" (Test-DeterministicFile $fileA $Size) "concurrent-a.bin"
+    Add-Check "并发任务 B 完整" (Test-DeterministicFile $fileB $Size) "concurrent-b.bin"
+    $concLog = Get-DebugLog
+    $completed = ([regex]::Matches($concLog, "download complete:")).Count
+    Add-Check "两个任务都记录完成" ($completed -eq 2) "download complete x$completed"
+    # 两个任务 ID 不同、各自都有进度：说明进度没有串到同一个 item 上
+    $ids = [regex]::Matches($concLog, "test download: task=(\S+)") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+    Add-Check "两个任务 ID 独立" ($ids.Count -eq 2) ($ids -join ",")
+
+    # ------------------------------------------------ 场景 7：并发时停止其中一个
+    Write-Host ""
+    Write-Host "[7] 并发时停止 A，B 仍要完成；A 的分片要保留"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    Reset-ServerStats
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$slowA|concurrent-a.bin;$slowB|concurrent-b.bin"
+        SELINE_READ_DOWNLOAD_DIR = $work
+        SELINE_READ_DOWNLOAD_STOP_MS = "2500"
+        SELINE_READ_DOWNLOAD_STOP_INDEX = "0"
+    } -seconds 40 -until { (Test-Path $fileB) }
+    Add-Check "停掉 A 后 B 仍然完整" (Test-DeterministicFile $fileB $Size) "concurrent-b.bin"
+    Add-Check "A 未产生完整文件" (-not (Test-Path $fileA)) ""
+    Add-Check "A 的分片被保留（可续传）" (Test-Path "$fileA.tmp") "$fileA.tmp"
+    $stopConcLog = Get-DebugLog
+    Add-Check "A 的停止没有影响 B 的完成记录" ($stopConcLog -match "download complete:") "debug log"
+
+    # 续传 A：只发剩余字节
+    Reset-ServerStats
+    Invoke-App -probeEnv @{
+        SELINE_READ_DOWNLOAD_URL = "$slowA|concurrent-a.bin"
+        SELINE_READ_DOWNLOAD_DIR = $work
+    } -seconds 90 -until { (Test-Path $fileA) -and ((Get-Item $fileA).Length -eq $Size) }
+    $sentA = Get-ServerStat "bytesSent"
+    Add-Check "A 续传后完整" (Test-DeterministicFile $fileA $Size) "concurrent-a.bin"
+    Add-Check "A 续传只发剩余字节" ($sentA -gt 0 -and $sentA -lt ($Size * 0.95)) "bytesSent=$sentA size=$Size"
+    Add-Check "B 没有被重新下载（文件未变）" (Test-DeterministicFile $fileB $Size) "concurrent-b.bin"
+
+    # ------------------------------------------------ 场景 8：用户数据没被污染
     $after = if (Test-Path $userDownloads) { (Get-FileHash $userDownloads -Algorithm SHA256).Hash } else { "absent" }
     Add-Check "用户 downloads.json 未被改动" ($before -eq $after) "probe writes are guarded"
 } finally {

@@ -6833,7 +6833,8 @@ public class AppState {
     public func startDownloadFromUrlForTest(url: String, fileName: String): String {
         downloadSeq += 1
         let taskId = "9900-${downloadSeq}"
-        let item = DownloadItem(taskId, "本地服务器测试书", bookId: 9900, hash: "testhash")
+        // 用文件名当标题：并行下载时截图里能分清哪一行是哪个任务
+        let item = DownloadItem(taskId, fileName, bookId: 9900, hash: "testhash")
         item.fileName = fileName
         downloadItems.value.add(item)
         downloadsTick.value += 1
