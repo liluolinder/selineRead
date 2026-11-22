@@ -7824,9 +7824,11 @@ public class AppState {
     @When[debug]
     public func seedDetailWithCommentsForTest(count!: Int64 = 40,
         descriptionParagraphs!: Int64 = 12): Unit {
-        openBook(BookCell(8802, "detailhash", "详情滚动测试书", "测试作者",
-            "epub · 1.2 MB", ""))
-        detailTitle.value = "详情滚动测试书"
+        // 必须走"假详情"而不是 openBook：openBook 会真的去请求 /book/8802/detailhash，
+        // 假哈希必然失败（"接口返回失败: 无效哈希"），失败回调随后把种子写的标题/简介/
+        // 分段全部覆盖掉 → 页面变成"错误 + 书籍信息"，内容比视口还矮 → 根本滚不动。
+        // 这就是之前 detail 帧时间测量偶发 NOT SCROLLED 的真正原因（种子坏掉了）。
+        openFakeDetailForTest(8802, "detailhash", "详情滚动测试书")
         detailAuthor.value = "测试作者"
         detailMeta.value = "epub · 1.2 MB"
         // 简介长度可由探针控制：短简介用来分离"排版成本"和"评论数量成本"
@@ -8112,9 +8114,8 @@ public class AppState {
         writeDebugLog("favorites seeded: ${seeded.size}")
     }
 
-    /** 验收用：模拟连续滚动热门页（每 16ms 往下 12px），用来量滚动期帧时间。 */
-    @When[debug]
     /** 读当前页面对应的滚动量（滚动压测用）。 */
+    @When[debug]
     private func scrollForTargetForTest(target: String): Float32 {
         match (target) {
             case "favorites" => favoritesScroll.value
@@ -8130,6 +8131,7 @@ public class AppState {
     }
 
     /** 给当前页面的滚动量加一个增量（滚动压测用）。 */
+    @When[debug]
     private func addScrollForTargetForTest(target: String, delta: Float32): Unit {
         match (target) {
             case "favorites" => favoritesScroll.value = favoritesScroll.value + delta
@@ -8145,6 +8147,8 @@ public class AppState {
         }
     }
 
+    /** 验收用：模拟连续滚动（每 16ms 往下 12px），用来量滚动期帧时间。 */
+    @When[debug]
     public func startScrollPerfForTest(steps: Int64, target!: String = "home",
         delayMs!: Int64 = 1200): Unit {
         let _ = spawn {=>
@@ -8154,9 +8158,9 @@ public class AppState {
             // 自愈：UI 线程还没建好时 postToUi 会被丢弃，导致"启动了但一帧都没滚"
             //（detail 页实测偶发）。先确认滚动真的生效，再进正式压测循环。
             var warmup: Int64 = 0
-            while (warmup < 12 && scrollForTargetForTest(target) < 1.0) {
+            while (warmup < 6 && scrollForTargetForTest(target) < 1.0) {
                 postToUi({=> addScrollForTargetForTest(target, 12.0) })
-                sleep(500 * Duration.millisecond)
+                sleep(200 * Duration.millisecond)
                 warmup += 1
             }
             writeDebugLog("scrollperf: begin steps=${steps} target=${target} " +
