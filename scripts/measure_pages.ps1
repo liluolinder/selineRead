@@ -143,10 +143,12 @@ function Measure-Run([string]$target) {
 # 重跑一次几乎都能拿到 —— 不要把工具偶发失败当成性能回归。
 function Measure-One([string]$target) {
     $result = Measure-Run $target
-    if ($result.Samples -ge 20) { return $result }
-    Write-Host ("  retry: " + $target + " (samples=" + $result.Samples + ")")
+    # 样本够 + 真的滚了才算有效；"没滚"多半是探针和窗口创建的竞争，重跑一次
+    if ($result.Samples -ge 20 -and $result.Scrolled) { return $result }
+    Write-Host ("  retry: " + $target + " (samples=" + $result.Samples +
+        ", scrolled=" + $result.Scrolled + ")")
     $second = Measure-Run $target
-    if ($second.Samples -ge 20) { return $second }
+    if ($second.Samples -ge 20 -and $second.Scrolled) { return $second }
     $second
 }
 
