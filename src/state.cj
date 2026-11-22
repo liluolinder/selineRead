@@ -7834,6 +7834,104 @@ public class AppState {
     }
 
     /** 验收用：种入 6 本假收藏（不联网），用来看收藏页的「取消收藏」按钮。 */
+    /** 验收用：造一个超长文本（CJK），用来验证截断/换行不会撑破布局。 */
+    private func longLabelForTest(prefix: String, units: Int64): String {
+        let builder = StringBuilder()
+        builder.append(prefix)
+        var index: Int64 = 0
+        while (index < units) {
+            builder.append("超长测试文本")
+            index += 1
+        }
+        builder.toString()
+    }
+
+    /**
+     * 验收用：各页塞进**极长**的标题/作者/描述/书单名。
+     *
+     * 真实 Z-Library 数据里书名经常带一长串副标题、作者名带译者/出版社，
+     * 手机上很容易撑破布局 —— 之前的所有截图用的都是短假数据，没覆盖到。
+     */
+    @When[debug]
+    public func seedLongTextForTest(): Unit {
+        loggedIn.value = true
+        fakeClientReady = true
+        // 收藏页：超长书名 + 超长作者
+        favoritesLoaded = true
+        favoritesLoading.value = false
+        favoritesError.value = ""
+        favoritesNextPage.value = 0
+        let longTitle = longLabelForTest("这是一个非常非常长的书名：", 8)
+        let longAuthor = longLabelForTest("作者：", 6)
+        let favs = ArrayList<BookCell>()
+        var index: Int64 = 0
+        while (index < 6) {
+            favs.add(BookCell(9300 + index, "longhash${index}", longTitle, longAuthor, "",
+                "epub · 12.3 MB"))
+            index += 1
+        }
+        favorites.value = favs
+        rebuildFavoritesSorted()
+        // 书单页：超长书单名 / 作者 / 描述
+        let longBooks = ArrayList<BookCell>()
+        longBooks.add(BookCell(9400, "bh", longTitle, longAuthor, "", "epub · 1 MB"))
+        let lists = ArrayList<BooklistCell>()
+        index = 0
+        while (index < 6) {
+            lists.add(BooklistCell(9500 + index, longTitle, longAuthor,
+                longLabelForTest("描述：", 10), 999, 123456, 789,
+                ArrayList<String>(), link: "/booklist/9500/abc/t.html"))
+            index += 1
+        }
+        booklists.value = lists
+        booklistsNextPage.value = 0
+        booklistsError.value = ""
+        booklistsLoading.value = false
+        booklistsLoaded = true
+        // 下载页：超长书名
+        let items = ArrayList<DownloadItem>()
+        index = 0
+        while (index < 4) {
+            let item = DownloadItem("9600-${index}", longTitle, bookId: 9600 + index,
+                hash: "lh${index}")
+            item.status = DL_COMPLETED
+            item.totalBytes = 12_300_000
+            item.downloadedBytes = 12_300_000
+            item.fileName = "long.epub"
+            items.add(item)
+            index += 1
+        }
+        downloadItems.value = items
+        downloadsTick.value += 1
+        writeDebugLog("long text seeded: favorites=${favs.size} booklists=${lists.size} " +
+            "downloads=${items.size} titleLen=${longTitle.size}")
+    }
+
+    /** 验收用：清空各列表（0 条下载 / 0 个收藏 / 0 份书单），验证空态文案。 */
+    @When[debug]
+    public func seedEmptyDataForTest(): Unit {
+        loggedIn.value = true
+        fakeClientReady = true
+        favoritesLoaded = true
+        favoritesLoading.value = false
+        favoritesError.value = ""
+        favorites.value = ArrayList<BookCell>()
+        favoritesNextPage.value = 0
+        rebuildFavoritesSorted()
+        booklistsLoaded = true
+        booklistsLoading.value = false
+        booklistsError.value = ""
+        booklists.value = ArrayList<BooklistCell>()
+        booklistsNextPage.value = 0
+        downloadItems.value = ArrayList<DownloadItem>()
+        downloadsTick.value += 1
+        serverDownloads.value = ArrayList<BookCell>()
+        serverDownloadsLoading.value = false
+        serverDownloadsError.value = ""
+        serverDownloadsLoaded = false
+        writeDebugLog("empty data seeded")
+    }
+
     @When[debug]
     public func seedFavoritesForTest(count!: Int64 = 6): Unit {
         loggedIn.value = true

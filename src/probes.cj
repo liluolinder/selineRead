@@ -1062,6 +1062,14 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if (!favoritesFilter.isEmpty()) {
         state.setFavoritesFilter(favoritesFilter)
     }
+    if ((probeEnv("SELINE_READ_LONG_TEXT")) == "1") {
+        // 边界验收：极长标题/作者/描述，验证截断与换行
+        state.seedLongTextForTest()
+    }
+    if ((probeEnv("SELINE_READ_EMPTY_DATA")) == "1") {
+        // 边界验收：0 条下载 / 0 个收藏 / 0 份书单，验证空态文案
+        state.seedEmptyDataForTest()
+    }
     if ((probeEnv("SELINE_READ_FAVORITES_SEED")) == "1") {
         // 条数可调：默认 6 条在 1280 宽下只有 1 行，撑不满一屏 → 滚不动
         let seedCount = Int64.parse(probeEnv("SELINE_READ_FAVORITES_SEED_COUNT", fallback: "6"))
