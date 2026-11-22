@@ -1062,6 +1062,37 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     if (!favoritesFilter.isEmpty()) {
         state.setFavoritesFilter(favoritesFilter)
     }
+    let downloadUrlEnv = probeEnv("SELINE_READ_DOWNLOAD_URL")
+    if (!downloadUrlEnv.isEmpty()) {
+        // 验收：用本地 Range 服务器跑一次**完整应用层下载**（不耗站点配额）。
+        // 格式：<url>|<文件名>；目录用 SELINE_READ_DOWNLOAD_DIR 指到 TEMP。
+        // SELINE_READ_DOWNLOAD_STOP_MS=N 表示 N 毫秒后停止（验证"停止保留分片"）。
+        let dirEnv = probeEnv("SELINE_READ_DOWNLOAD_DIR")
+        if (!dirEnv.isEmpty()) {
+            state.downloadDir.value = dirEnv
+        }
+        let parts = downloadUrlEnv.split("|")
+        if (parts.size >= 2) {
+            let url = parts[0]
+            let name = parts[1]
+            let stopEnv = probeEnv("SELINE_READ_DOWNLOAD_STOP_MS")
+            let _ = spawn {=>
+                sleep(1500 * Duration.millisecond)
+                app.postToUi({=>
+                    // 整个"启动 + 定时停止"都在 UI 线程内建：避免跨线程捕获可变变量
+                    let startedId = state.startDownloadFromUrlForTest(url, name)
+                    if (!stopEnv.isEmpty()) {
+                        let _ = spawn {=>
+                            sleep(Int64.parse(stopEnv) * Duration.millisecond)
+                            app.postToUi({=> state.stopDownload(startedId) })
+                        }
+                    }
+                })
+            }
+        } else {
+            writeDebugLog("SELINE_READ_DOWNLOAD_URL 格式应为 <url>|<文件名>")
+        }
+    }
     if ((probeEnv("SELINE_READ_BOOKLIST_DETAIL_LONG")) == "1") {
         // 边界验收：超长书单名/作者/描述的书单详情
         let _ = spawn {=>

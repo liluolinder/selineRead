@@ -25,6 +25,7 @@ param(
     [switch]$SkipPerf,
     [switch]$SkipSmoke,
     [switch]$SkipSiblings,
+    [switch]$SkipDownloadE2E,
     [int]$SecondsPerPage = 9,
     # 与 measure_pages 自己的判定保持一致（median > 25ms 才算问题）：
     # 17ms 是 vsync 目标，但机器负载高时 22~24ms 属正常抖动，20 会随机红。
@@ -122,6 +123,23 @@ if (-not $SkipSiblings) {
         Add-Result "download engine selftest" $ok $summary
     } else {
         Add-Result "download engine selftest" $true "skipped (python or script missing)"
+    }
+}
+
+# ------------------------------------------------- 2c. app-level download e2e
+# 用本地 Range 服务器走完整应用层下载路径：完整下载 / 停止保留分片 / 重启续传。
+# 不碰 Z-Library、不消耗每日下载配额。约 40 秒。
+if (-not $SkipDownloadE2E) {
+    $e2eScript = Join-Path $repo "scripts\download_e2e.ps1"
+    $python2 = Get-Command python -ErrorAction SilentlyContinue
+    if ((Test-Path $e2eScript) -and $python2) {
+        $e2eOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $e2eScript 2>&1 | Out-String
+        $e2eOk = $LASTEXITCODE -eq 0
+        $passCount = ([regex]::Matches($e2eOut, "(?m)^\s+ok\s")).Count
+        $failedCount = ([regex]::Matches($e2eOut, "FAIL")).Count
+        Add-Result "download e2e (app level)" $e2eOk ("checks=" + $passCount + " failed=" + $failedCount)
+    } else {
+        Add-Result "download e2e (app level)" $true "skipped (python or script missing)"
     }
 }
 

@@ -6824,6 +6824,170 @@ public class AppState {
     }
 
     /**
+     * 验收用：从**任意 URL** 走完整的应用层下载路径（新建任务 → 引擎 → 回调 → Toast）。
+     *
+     * 用本地 Range 服务器时完全不碰 Z-Library：不换下载链接、不消耗每日配额，
+     * 却能验证「下载页进度显示 / 完成落盘 / 停止保留分片 / 再下续传」这些应用层接线。
+     */
+    @When[debug]
+    public func startDownloadFromUrlForTest(url: String, fileName: String): String {
+        downloadSeq += 1
+        let taskId = "9900-${downloadSeq}"
+        let item = DownloadItem(taskId, "本地服务器测试书", bookId: 9900, hash: "testhash")
+        item.fileName = fileName
+        downloadItems.value.add(item)
+        downloadsTick.value += 1
+        let dirValue = downloadDir.value
+        let savePath = Path(dirValue).join(fileName).toString()
+        let startedAt = MonoTime.now()
+        writeDebugLog("test download: task=${taskId} url=${url} -> ${savePath}")
+        downloadLogAppend("test-start task=${taskId} url=${url} file=\"${fileName}\"")
+        let _ = spawn {=>
+            try {
+                Directory.create(Path(dirValue), recursive: true)
+            } catch (_: Exception) {
+                ()
+            }
+            runEngineTask(taskId, item, url, fileName, savePath, startedAt)
+        }
+        taskId
+    }
+
+    /**
+     * 配下载引擎 + 接线回调 + 跑任务（抽出来供验收复用）。
+     *
+     * 为什么要抽：`startDownloadFromUrlForTest` 要用**本地 Range 服务器**的 URL
+     * 走完全一样的应用层路径（进度/完成/失败/停止回调、downloads.json、Toast），
+     * 这样"下载 UI 接线"就能在**不向站点换链接、不消耗每日配额**的前提下端到端验证。
+     */
+    private func runEngineTask(taskId: String, item: DownloadItem, link: String,
+        fileName: String, savePath: String, startedAt: MonoTime): Unit {
+        // 交给 2.0 引擎自动决定：HEAD + 1 字节 Range 探测，服务器支持就分片
+        // 多线程，不支持/回 416 就自动退化成单连接。
+        //
+        // 真正要调大的是**读超时**：书店 CDN 很慢（2.7MB 实测要 100~220 秒），
+        // 默认值会在正文中途断掉（`Read body timeout and the connection is closed`）。
+        // 2.0 的超时是**请求级**的，设 10 分钟只影响本任务的请求。
+        let config = DownloadConfig()
+            .setUrl(link)
+            .setSavePath(savePath)
+            .setThreadCount(0)
+            .setEnableRange(true)
+            .setProbeBeforeDownload(true)
+            .setMaxRetries(6)
+            .setReadTimeout(Duration.minute * 10)
+            .setWriteTimeout(Duration.minute * 2)
+            .setFileExistsAction(FileExistsAction.Rename)
+        downloadLogAppend("link task=${taskId} file=\"${fileName}\" host=${urlHost(link)} " +
+            "threads=auto range=auto retries=6 readTimeout=10m")
+        let task = DownloadTask(config)
+        // 每 10% 记一行进度：既能看出"卡在哪个百分比"，也不至于刷爆日志。
+        let lastDecile = Array<Int64>(1, repeat: -1)
+        task.setProgressCallback({progress =>
+            let decile = if (progress.totalBytes > 0) {
+                progress.downloadedBytes * 10 / progress.totalBytes
+            } else {
+                -1
+            }
+            if (decile > lastDecile[0]) {
+                lastDecile[0] = decile
+                downloadLogAppend("progress task=${taskId} ${logBytes(progress.downloadedBytes)}/" +
+                    "${logBytes(progress.totalBytes)} (${decile * 10}%) ${progress.formattedSpeed} threads=${progress.threads}")
+            }
+            postToUi({=>
+                item.downloadedBytes = progress.downloadedBytes
+                item.totalBytes = progress.totalBytes
+                item.speedText = progress.formattedSpeed
+                item.speedBytes = progress.speed
+                item.fileName = fileName
+                item.savePath = savePath
+                if (item.status != DL_STOPPED) {
+                    item.status = DL_RUNNING
+                }
+                downloadsTick.value += 1
+            })
+        })
+        task.setCompleteCallback({=>
+            postToUi({=>
+                item.downloadedBytes = item.totalBytes
+                item.speedText = ""
+                item.speedBytes = 0
+                item.status = DL_COMPLETED
+                downloadsTick.value += 1
+                // 服务端下载记录多了一条、今日配额也用掉一次：
+                // 都先本地同步，用户切到账号页时数字是对的
+                markServerDownloadsStale()
+                noteDownloadUsedQuota()
+                let elapsedMs = Int64((MonoTime.now() - startedAt).toMilliseconds())
+                let avg = if (elapsedMs > 0) {
+                    item.totalBytes * 1000 / elapsedMs
+                } else {
+                    0
+                }
+                downloadLogAppend("done task=${taskId} ${logBytes(item.totalBytes)} " +
+                    "elapsed=${elapsedMs / 1000}.${elapsedMs % 1000 / 100}s avg=${logBytes(avg)}/s")
+                writeDebugLog("download complete: ${taskId} ${fileName}")
+                // 完成时 .tmp 续存点已被引擎删掉：设置页的"未完成下载"数字要跟着变
+                invalidatePartialDownloadScan()
+                // 任务已结束：对象没必要再留着（否则 downloadTasks 只增不减）
+                forgetDownloadTask(taskId)
+                showToast("《${item.title}》下载完成", kind: ToastKind.Success)
+                persistDownloadHistory()
+            })
+        })
+        task.setErrorCallback({failure =>
+            let elapsedMs = Int64((MonoTime.now() - startedAt).toMilliseconds())
+            downloadLogAppend("FAIL task=${taskId} err=${failure.message} " +
+                "downloaded=${logBytes(item.downloadedBytes)}/${logBytes(item.totalBytes)} " +
+                "elapsed=${elapsedMs / 1000}s")
+            postToUi({=>
+                item.speedText = ""
+                item.speedBytes = 0
+                item.status = DL_FAILED
+                // 引擎消息可能是 "下载失败: HTTP 522（不可重试）：<html>..."，
+                // 完整内容在下载日志里；行里只放一行短提示
+                item.error = shortDownloadError(failure.message)
+                downloadsTick.value += 1
+                writeDebugLog("download failed: ${taskId} ${failure.message}")
+                // 失败可能留下 .tmp 续存点
+                invalidatePartialDownloadScan()
+                forgetDownloadTask(taskId)
+                showToast("《${item.title}》下载失败：${shortDownloadError(failure.message)}",
+                    kind: ToastKind.Error)
+                persistDownloadHistory()
+            })
+        })
+        task.setRetryCallback({attempt, total =>
+            downloadLogAppend("retry task=${taskId} attempt=${attempt}/${total}")
+        })
+        task.setCancelCallback({=>
+            postToUi({=>
+                item.speedText = ""
+                item.speedBytes = 0
+                if (item.status != DL_COMPLETED) {
+                    item.status = DL_STOPPED
+                }
+                downloadsTick.value += 1
+                // 停止会保留 .tmp 续存点：设置页"未完成下载"要重新数
+                invalidatePartialDownloadScan()
+                forgetDownloadTask(taskId)
+                persistDownloadHistory()
+            })
+        })
+        synchronized(downloadTaskLock) {
+            downloadTasks[taskId] = task
+        }
+        postToUi({=>
+            item.fileName = fileName
+            item.savePath = savePath
+            item.status = DL_RUNNING
+            downloadsTick.value += 1
+        })
+        task.start()
+        task.await()
+    }
+
+    /**
      * 新建一个下载任务并立即开始。
      *
      * 阻塞的「换下载链接 + 下载」都在后台线程；进度通过 `postToUi` 写回。
@@ -6871,129 +7035,7 @@ public class AppState {
                     ()
                 }
                 let savePath = Path(dirValue).join(fileName).toString()
-                // 交给 2.0 引擎自动决定：HEAD + 1 字节 Range 探测，服务器支持就分片
-                // 多线程，不支持/回 416 就自动退化成单连接。
-                //
-                // 真正要调大的是**读超时**：书店 CDN 很慢（2.7MB 实测要 100~220 秒），
-                // 默认值会在正文中途断掉（`Read body timeout and the connection is closed`）。
-                // 2.0 的超时是**请求级**的，设 10 分钟只影响本任务的请求。
-                let config = DownloadConfig()
-                    .setUrl(info.downloadLink)
-                    .setSavePath(savePath)
-                    .setThreadCount(0)
-                    .setEnableRange(true)
-                    .setProbeBeforeDownload(true)
-                    .setMaxRetries(6)
-                    .setReadTimeout(Duration.minute * 10)
-                    .setWriteTimeout(Duration.minute * 2)
-                    .setFileExistsAction(FileExistsAction.Rename)
-                downloadLogAppend("link task=${taskId} file=\"${fileName}\" host=${urlHost(info.downloadLink)} " +
-                    "threads=auto range=auto retries=6 readTimeout=10m")
-                let task = DownloadTask(config)
-                // 每 10% 记一行进度：既能看出"卡在哪个百分比"，也不至于刷爆日志。
-                let lastDecile = Array<Int64>(1, repeat: -1)
-                task.setProgressCallback({progress =>
-                    let decile = if (progress.totalBytes > 0) {
-                        progress.downloadedBytes * 10 / progress.totalBytes
-                    } else {
-                        -1
-                    }
-                    if (decile > lastDecile[0]) {
-                        lastDecile[0] = decile
-                        downloadLogAppend("progress task=${taskId} ${logBytes(progress.downloadedBytes)}/" +
-                            "${logBytes(progress.totalBytes)} (${decile * 10}%) ${progress.formattedSpeed} threads=${progress.threads}")
-                    }
-                    postToUi({=>
-                        item.downloadedBytes = progress.downloadedBytes
-                        item.totalBytes = progress.totalBytes
-                        item.speedText = progress.formattedSpeed
-                        item.speedBytes = progress.speed
-                        item.fileName = fileName
-                        item.savePath = savePath
-                        if (item.status != DL_STOPPED) {
-                            item.status = DL_RUNNING
-                        }
-                        downloadsTick.value += 1
-                    })
-                })
-                task.setCompleteCallback({=>
-                    postToUi({=>
-                        item.downloadedBytes = item.totalBytes
-                        item.speedText = ""
-                        item.speedBytes = 0
-                        item.status = DL_COMPLETED
-                        downloadsTick.value += 1
-                        // 服务端下载记录多了一条、今日配额也用掉一次：
-                        // 都先本地同步，用户切到账号页时数字是对的
-                        markServerDownloadsStale()
-                        noteDownloadUsedQuota()
-                        let elapsedMs = Int64((MonoTime.now() - startedAt).toMilliseconds())
-                        let avg = if (elapsedMs > 0) {
-                            item.totalBytes * 1000 / elapsedMs
-                        } else {
-                            0
-                        }
-                        downloadLogAppend("done task=${taskId} ${logBytes(item.totalBytes)} " +
-                            "elapsed=${elapsedMs / 1000}.${elapsedMs % 1000 / 100}s avg=${logBytes(avg)}/s")
-                        writeDebugLog("download complete: ${taskId} ${fileName}")
-                        // 完成时 .tmp 续存点已被引擎删掉：设置页的"未完成下载"数字要跟着变
-                        invalidatePartialDownloadScan()
-                        // 任务已结束：对象没必要再留着（否则 downloadTasks 只增不减）
-                        forgetDownloadTask(taskId)
-                        showToast("《${item.title}》下载完成", kind: ToastKind.Success)
-                        persistDownloadHistory()
-                    })
-                })
-                task.setErrorCallback({failure =>
-                    let elapsedMs = Int64((MonoTime.now() - startedAt).toMilliseconds())
-                    downloadLogAppend("FAIL task=${taskId} err=${failure.message} " +
-                        "downloaded=${logBytes(item.downloadedBytes)}/${logBytes(item.totalBytes)} " +
-                        "elapsed=${elapsedMs / 1000}s")
-                    postToUi({=>
-                        item.speedText = ""
-                        item.speedBytes = 0
-                        item.status = DL_FAILED
-                        // 引擎消息可能是 "下载失败: HTTP 522（不可重试）：<html>..."，
-                        // 完整内容在下载日志里；行里只放一行短提示
-                        item.error = shortDownloadError(failure.message)
-                        downloadsTick.value += 1
-                        writeDebugLog("download failed: ${taskId} ${failure.message}")
-                        // 失败可能留下 .tmp 续存点
-                        invalidatePartialDownloadScan()
-                        forgetDownloadTask(taskId)
-                        showToast("《${item.title}》下载失败：${shortDownloadError(failure.message)}",
-                            kind: ToastKind.Error)
-                        persistDownloadHistory()
-                    })
-                })
-                task.setRetryCallback({attempt, total =>
-                    downloadLogAppend("retry task=${taskId} attempt=${attempt}/${total}")
-                })
-                task.setCancelCallback({=>
-                    postToUi({=>
-                        item.speedText = ""
-                        item.speedBytes = 0
-                        if (item.status != DL_COMPLETED) {
-                            item.status = DL_STOPPED
-                        }
-                        downloadsTick.value += 1
-                        // 停止会保留 .tmp 续存点：设置页"未完成下载"要重新数
-                        invalidatePartialDownloadScan()
-                        forgetDownloadTask(taskId)
-                        persistDownloadHistory()
-                    })
-                })
-                synchronized(downloadTaskLock) {
-                    downloadTasks[taskId] = task
-                }
-                postToUi({=>
-                    item.fileName = fileName
-                    item.savePath = savePath
-                    item.status = DL_RUNNING
-                    downloadsTick.value += 1
-                })
-                task.start()
-                task.await()
+                runEngineTask(taskId, item, info.downloadLink, fileName, savePath, startedAt)
             } catch (failure: ZlibError) {
                 downloadLogAppend("FAIL task=${taskId} 取下载链接失败: ${failure.detail}")
                 let failureText = friendlyErrorMessage(failure)
