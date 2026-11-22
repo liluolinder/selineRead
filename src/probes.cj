@@ -1138,6 +1138,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 边界验收：极长标题/作者/描述，验证截断与换行
         state.seedLongTextForTest()
     }
+    if ((probeEnv("SELINE_READ_DOWNLOAD_STATES")) == "1") {
+        // 验收：下载页所有状态并排（下载中/未知大小/0 字节/已停止/失败/长错误/完成/等待）
+        state.seedDownloadStatesForTest()
+    }
     if ((probeEnv("SELINE_READ_EMPTY_DATA")) == "1") {
         // 边界验收：0 条下载 / 0 个收藏 / 0 份书单，验证空态文案
         state.seedEmptyDataForTest()

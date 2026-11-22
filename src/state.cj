@@ -7588,6 +7588,54 @@ public class AppState {
         writeDebugLog("download history seeded: ${seeded.size}")
     }
 
+    /**
+     * 验收用：一次性种入**所有状态**的下载记录（含边界）。
+     *
+     * 之前的种子只有 已完成/失败/已停止，没有"下载中"（速度/剩余时间）和
+     * "总大小未知"（totalBytes=0）这类行 —— 这些行的布局最容易和别的状态不一致。
+     */
+    @When[debug]
+    public func seedDownloadStatesForTest(): Unit {
+        let seeded = ArrayList<DownloadItem>()
+        // 1) 下载中：已知总大小 + 速度 + 剩余时间
+        let running = testDownloadItem("8001-1", "下载中：已知总大小（42%）", DL_RUNNING, 420_000)
+        // 注意：testDownloadItem 会把 total 设成 bytes，这里显式改回真实总大小，
+        // 否则百分比会是 100%（假数据也要能让百分比/剩余时间看着合理）
+        running.totalBytes = 1_000_000
+        running.speedBytes = 118_840
+        running.speedText = "116 KB/s"
+        seeded.add(running)
+        // 2) 下载中：总大小未知（刚连上、还没拿到 Content-Length 的情况）
+        let unknown = testDownloadItem("8002-1", "下载中：未知总大小", DL_RUNNING, 0)
+        unknown.totalBytes = 0
+        unknown.downloadedBytes = 128_000
+        unknown.speedBytes = 64_000
+        unknown.speedText = "62.5 KB/s"
+        seeded.add(unknown)
+        // 3) 下载中但一个字节都还没下（0 字节 → 进度条应该是 0）
+        let zeroProgress = testDownloadItem("8003-1", "下载中：0 字节", DL_RUNNING, 0)
+        zeroProgress.totalBytes = 2_097_152
+        zeroProgress.downloadedBytes = 0
+        seeded.add(zeroProgress)
+        // 4) 已停止（有分片，可继续）
+        let stopped = testDownloadItem("8004-1", "已停止：可继续", DL_STOPPED, 1_572_864)
+        stopped.totalBytes = 2_097_152
+        seeded.add(stopped)
+        // 5) 失败：短错误
+        seeded.add(testDownloadItem("8005-1", "失败：短错误", DL_FAILED, 0))
+        // 6) 失败：超长错误（检查行内是否截断而不是撑破布局）
+        let longError = testDownloadItem("8006-1", "失败：超长错误文案", DL_FAILED, 0)
+        longError.error = "下载失败: HTTP 522（不可重试）：<html><body>Connection timed out after 100 seconds while reading upstream response from origin.example-cdn-provider.com</body></html>"
+        seeded.add(longError)
+        // 7) 已完成
+        seeded.add(testDownloadItem("8007-1", "已完成：正常记录", DL_COMPLETED, 2_097_152))
+        // 8) 等待中（排队，还没开始）
+        seeded.add(testDownloadItem("8008-1", "等待中：排队", DL_PENDING, 0))
+        downloadItems.value = seeded
+        downloadsTick.value += 1
+        writeDebugLog("download states seeded: ${seeded.size}")
+    }
+
     @When[debug]
     private func testDownloadItem(taskId: String, title: String, status: String,
         bytes: Int64): DownloadItem {
