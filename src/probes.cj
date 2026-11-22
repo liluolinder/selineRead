@@ -1235,10 +1235,6 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 诊断：下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
         state.downloadFilter.value = Int64.parse(dlFilterEnv)
     }
-    if ((probeEnv("SELINE_READ_ACTIVE_DOWNLOAD")) == "1") {
-        // 截图用：种一条"下载中"的假任务，验证右下角全局进度胶囊
-        state.seedActiveDownloadForTest()
-    }
     if ((probeEnv("SELINE_READ_REMOVE_ACCOUNT")) == "1") {
         // screenshot only: open the delete-account confirmation (never confirm it)
         let _ = spawn {=>
