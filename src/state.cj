@@ -7963,6 +7963,29 @@ public class AppState {
         writeDebugLog("accounts seeded: ${accounts.value.size}")
     }
 
+    /**
+     * 验收用：种入账号页「网站下载记录」的假数据（不发请求、也不被刷新覆盖）。
+     *
+     * 之前账号页的这块内容靠真实网络加载，种子锁定后它会变空 → 页面变矮 → 滚不动，
+     * 账号页帧时间测量失效。现在显式种够条数。
+     */
+    @When[debug]
+    public func seedServerDownloadsForTest(count!: Int64 = 24): Unit {
+        pinProbeDataForTest()
+        let cells = ArrayList<BookCell>()
+        var index: Int64 = 0
+        while (index < count) {
+            cells.add(BookCell(7000 + index, "srvhash${index}",
+                "服务端下载记录 ${index + 1}", "作者 ${index + 1}", "", "epub · 1 MB"))
+            index += 1
+        }
+        serverDownloads.value = cells
+        serverDownloadsLoaded = true
+        serverDownloadsLoading.value = false
+        serverDownloadsError.value = ""
+        writeDebugLog("server downloads seeded: ${cells.size}")
+    }
+
     /** 验收用：填一页假书单（离线截图用，不发请求）。 */
     @When[debug]
     public func seedBooklistsForTest(count!: Int64 = 6): Unit {

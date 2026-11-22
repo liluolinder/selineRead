@@ -63,6 +63,13 @@ function Invoke-SeedAudit([string]$name, [hashtable]$seedEnv) {
 
 if (-not (Test-Path $exe)) { throw "找不到 $exe（先 cjpm build -g）" }
 
+# 审计会启动 7 次应用（会改 config 里的"上次打开的 tab"）：跑完恢复原配置，
+# 否则后续 measure_pages 会打开错误的页面（实测出现过 home 量到 account）。
+$userConfig = "$env:USERPROFILE\.seline-app\SelineRead\config.json"
+$configBackup = "$env:TEMP\seline-seed-audit-config.bak"
+$hadConfig = Test-Path $userConfig
+if ($hadConfig) { Copy-Item $userConfig $configBackup -Force }
+
 Write-Host "seed audit: 每个种子家族跑 11 秒，比较 2.5s / 8.5s 两次快照"
 Write-Host ""
 
@@ -76,6 +83,8 @@ Invoke-SeedAudit "long text 种子" @{ SELINE_READ_LONG_TEXT = "1" }
 Invoke-SeedAudit "accounts 种子" @{ SELINE_READ_ACCOUNT_NOTE = "1" }
 Invoke-SeedAudit "download states 种子" @{ SELINE_READ_DOWNLOAD_STATES = "1" }
 Invoke-SeedAudit "empty data 种子" @{ SELINE_READ_EMPTY_DATA = "1" }
+
+if ($hadConfig) { Copy-Item $configBackup $userConfig -Force }
 
 Write-Host ""
 if ($failures.Count -eq 0) {

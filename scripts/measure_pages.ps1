@@ -80,13 +80,24 @@ function Measure-Run([string]$target) {
         downloads      = @{ SELINE_READ_DOWNLOADS_SEED = "63" }
         booklistdetail = @{ SELINE_READ_BOOKLIST_BOOKS = "40" }
         # 账号页：种两个账号把它撑高，否则内容一屏放得下、根本滚不动
-        account        = @{ SELINE_READ_ACCOUNT_NOTE = "1" }
+        # 账号页：种两个账号 + 备注 + 24 条"网站下载记录"（后者原来靠网络，锁定后要有假数据撑高）
+        account        = @{ SELINE_READ_ACCOUNT_NOTE = "1"
+                            SELINE_READ_SERVER_DOWNLOADS_SEED = "24" }
     }
     if ($seeds.ContainsKey($target)) {
         foreach ($k in $seeds[$target].Keys) { Set-Item -Path ("env:" + $k) -Value $seeds[$target][$k] }
     }
+    # 显式指定 tab：不能依赖"上次退出时记的 tab"。
+    # 其它脚本（如 seed_audit）跑完会把 config 的 lastTab 改成别的页，导致这里
+    # 以为在量 home、实际打开的是 account（实测出现过 WRONG PAGE (saw account)）。
+    $tabs = @{
+        home = 0; search = 0; favorites = 1; booklists = 2; detail = 0
+        downloads = 3; settings = 4; account = 5; booklistdetail = 0
+    }
+    $tab = 0
+    if ($tabs.ContainsKey($target)) { $tab = $tabs[$target] }
     $proc = Start-Process -FilePath $exe -WorkingDirectory $repo `
-        -ArgumentList @("--window=1280x820", "--perf", "--settle=900") `
+        -ArgumentList @("--window=1280x820", "--perf", "--settle=900", "--tab=$tab") `
         -PassThru -WindowStyle Hidden
     Start-Sleep -Seconds $Seconds
     if (-not $proc.HasExited) { $proc.Kill() }
@@ -94,7 +105,7 @@ function Measure-Run([string]$target) {
     Remove-Item Env:SELINE_READ_SCROLL_PERF_TARGET -ErrorAction SilentlyContinue
     Remove-Item Env:SELINE_READ_SCROLL_PERF -ErrorAction SilentlyContinue
     foreach ($k in @("SELINE_READ_DOWNLOADS_SEED", "SELINE_READ_BOOKLIST_BOOKS",
-        "SELINE_READ_ACCOUNT_NOTE")) {
+        "SELINE_READ_ACCOUNT_NOTE", "SELINE_READ_SERVER_DOWNLOADS_SEED")) {
         Remove-Item -Path ("env:" + $k) -ErrorAction SilentlyContinue
     }
 
