@@ -145,6 +145,42 @@ $env:SELINE_READ_SEARCH="三体"; $env:SELINE_READ_SEARCH_RACE_B="活着"; $env:
 
 诊断日志写在 `%TEMP%/seline_read_debug.log`（Windows 子系统下 stdout 无接收方）。
 
+## 同一类 bug 在下载页也有：窗口化按滚动量算区间，滚过头就整页空白
+
+修完书单页的裁剪 bug 后，顺手把所有"用滚动状态做判断"的地方过了一遍，
+在下载页找到一个**同源**问题：
+
+```cangjie
+var first = Int64(state.downloadsScroll.value / pitch) - 1   // 没夹取
+var last = first + ...
+if (last > total) { last = total }                           // last 被拉回来
+while (index < last) { ... }                                 // first > last → 一行都不建
+```
+
+`downloadsScroll.value` 同样**不会**被夹到真实可滚范围，于是：
+
+- 用户滚到底继续滚滚轮 → `first` 越界 → `first > last` → **整页一行都不建**；
+- 更现实的一条路径：滚到很下面之后点「清空记录」/「删除」把列表从几十条缩到几条
+  （`clearFinishedDownloads()` **不重置滚动量**）→ 同样整页空白。
+
+### 修法：先夹到"真实最大滚动位置"，再算可见行
+
+抽成纯函数 `downloadWindowRange(scroll, pitch, viewport, total)`：
+
+```
+maxScroll  = max(0, total * pitch - viewport)
+effective  = clamp(scroll, 0, maxScroll)
+first      = effective / pitch - 1
+```
+
+这样无论滚动量多大，算出来的都是**屏幕上真正显示的那一段**（和 chui 渲染时夹取的结果一致）。
+单测覆盖：正常滚动、滚过头（63 条 → 显示尾部）、列表比视口还矮（全部行都要建）、
+**从 63 条清到 10 条但滚动量还停在旧位置**（不能只建最后一行）、空列表、负滚动。
+
+实测：20 条下载记录 + 驱动滚动到 1342px，行正常铺满；修复前该位置会因为越界而空白。
+
+→ `cjpm test` **170/170**。
+
 ## 新增「滚到底再截图」验收：`scripts/shot_bottom.ps1`
 
 上一轮那个"越滚内容越没"的 bug 之所以能躲过九轮截图验收，是因为**所有截图都是刚打开时拍的**，

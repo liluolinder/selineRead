@@ -3092,3 +3092,33 @@ func booklistMetaDegradesGracefully(): Unit {
 
 
 
+
+@Test
+func downloadWindowRangeClampsOverscroll(): Unit {
+    let pitch: Float32 = 120.0
+    let viewport: Float32 = 900.0
+    // 正常位置：第一行会被前一行占位吃掉 1 行（预留上一行）
+    let normal = downloadWindowRange(240.0, pitch, viewport, 63)
+    @Expect(normal[0], Int64(1))
+    @Expect(normal[1] > normal[0], true)
+    // 滚过头（用户滚到底还继续滚滚轮）→ 夹到真实最大滚动位置：
+    // 63 行 * 120 = 7560 内容高、视口 900 → maxScroll=6660 → first=54，能看到尾部
+    let over = downloadWindowRange(99999.0, pitch, viewport, 63)
+    @Expect(over[0], Int64(54))
+    @Expect(over[1], Int64(63))
+    // 行数很少（内容比视口还矮）时滚过头：只能停在 0，全部行都要建
+    let fewRows = downloadWindowRange(99999.0, pitch, viewport, 3)
+    @Expect(fewRows[0], Int64(0))
+    @Expect(fewRows[1], Int64(3))
+    // 列表从很多条清到 10 条、滚动量还停在旧位置：不能只建最后一行
+    let shrunk = downloadWindowRange(5000.0, pitch, viewport, 10)
+    @Expect(shrunk[0], Int64(1))
+    @Expect(shrunk[1], Int64(10))
+    // 空列表：返回空区间，不能炸
+    let empty = downloadWindowRange(500.0, pitch, viewport, 0)
+    @Expect(empty[0], Int64(0))
+    @Expect(empty[1], Int64(0))
+    // 负滚动（顶部回弹）夹到 0
+    let negative = downloadWindowRange(-300.0, pitch, viewport, 10)
+    @Expect(negative[0], Int64(0))
+}

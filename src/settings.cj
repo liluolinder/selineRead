@@ -1245,14 +1245,12 @@ func downloadsPage(state: AppState): Unit {
                         } else {
                             Float32(800.0)
                         }
-                        var first = Int64(state.downloadsScroll.value / pitch) - 1
-                        if (first < 0) {
-                            first = 0
-                        }
-                        var last = first + Int64(viewport / pitch) + 2
-                        if (last > total) {
-                            last = total
-                        }
+                        // 用纯函数算可见区间：直接拿 downloadsScroll 算会在"滚过头"时
+                        // 得到 first > total → 一行都不建 → 整页空白（和书单页那个 bug 同源）。
+                        let window = downloadWindowRange(state.downloadsScroll.value, pitch,
+                            viewport, total)
+                        var first = window[0]
+                        var last = window[1]
                         if (first > 0) {
                             // 前面被裁掉的行：占位高度 = 它们的高度 + 行距（VStack 会再加一个行距）
                             FixedHeightSpacer(Float32(first) * pitch - SELINE_SPACE_SM)
@@ -1409,4 +1407,39 @@ class DownloadProgressBar <: Widget {
     public func acceptsStretch(_: Axis): Bool {
         false
     }
+}
+
+/**
+ * 下载列表窗口化：[first, last) 的可见行区间（纯函数，便于单测）。
+ *
+ * 为什么必须夹取：chui 的 ScrollView 只在渲染期夹滚动偏移，**不把夹取后的值写回
+ * 外部 State**。用户滚到底继续滚滚轮时 `downloadsScroll.value` 会一直变大 ——
+ * 如果直接用它算 first，就会得到 first > total，while 循环一行都不执行 →
+ * 整页空白（书单页 2026-11 的"越滚内容越没"就是这个原因，这里是同一类）。
+ */
+func downloadWindowRange(scroll: Float32, pitch: Float32, viewport: Float32,
+    total: Int64): Array<Int64> {
+    if (total <= 0 || pitch <= 0.0) {
+        return [0, 0]
+    }
+    let safeScroll = if (scroll > 0.0) { scroll } else { Float32(0.0) }
+    // 关键：先把滚动量夹到**真实可滚范围**，再算可见行。
+    // 只把 first 夹到 total-1 是不够的：列表从 63 条清到 10 条时，真实可视区是
+    // [maxScroll, maxScroll+viewport]，只建最后一行会剩一大片空白。
+    let contentHeight = Float32(total) * pitch
+    let maxScroll = if (contentHeight - viewport > 0.0) { contentHeight - viewport } else { Float32(0.0) }
+    let effective = if (safeScroll > maxScroll) { maxScroll } else { safeScroll }
+    var first = Int64(effective / pitch) - 1
+    if (first < 0) {
+        first = 0
+    }
+    if (first > total - 1) {
+        first = total - 1
+    }
+    let span = if (viewport > 0.0) { Int64(viewport / pitch) } else { Int64(0) }
+    var last = first + span + 2
+    if (last > total) {
+        last = total
+    }
+    [first, last]
 }
