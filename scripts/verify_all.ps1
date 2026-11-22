@@ -26,6 +26,7 @@ param(
     [switch]$SkipSmoke,
     [switch]$SkipSiblings,
     [switch]$SkipDownloadE2E,
+    [switch]$SkipSeedAudit,
     [int]$SecondsPerPage = 9,
     # 与 measure_pages 自己的判定保持一致（median > 25ms 才算问题）：
     # 17ms 是 vsync 目标，但机器负载高时 22~24ms 属正常抖动，20 会随机红。
@@ -140,6 +141,21 @@ if (-not $SkipDownloadE2E) {
         Add-Result "download e2e (app level)" $e2eOk ("checks=" + $passCount + " failed=" + $failedCount)
     } else {
         Add-Result "download e2e (app level)" $true "skipped (python or script missing)"
+    }
+}
+
+# ------------------------------------------------- 2d. seed audit
+# 种子探针写的数据如果被启动后的异步加载覆盖，截图/测量结果就不可信
+#（detail 详情页曾因此让帧时间测量偶发失效）。这一步比较 2.5s / 8.5s 两次快照。
+if (-not $SkipSeedAudit) {
+    $auditScript = Join-Path $repo "scripts\seed_audit.ps1"
+    if (Test-Path $auditScript) {
+        $auditOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $auditScript 2>&1 | Out-String
+        $auditOk = $LASTEXITCODE -eq 0
+        $stableCount = ([regex]::Matches($auditOut, "(?m)^\s+ok\s")).Count
+        Add-Result "seed audit (probe data stable)" $auditOk ("families=" + $stableCount + "/7")
+    } else {
+        Add-Result "seed audit (probe data stable)" $true "skipped (script missing)"
     }
 }
 

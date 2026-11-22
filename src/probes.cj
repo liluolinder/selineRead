@@ -1138,6 +1138,22 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 边界验收：极长标题/作者/描述，验证截断与换行
         state.seedLongTextForTest()
     }
+    let blCountEnv = probeEnv("SELINE_READ_BOOKLISTS_COUNT")
+    if (!blCountEnv.isEmpty() && (probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) != "booklists") {
+        // 独立生效：截图/审计只给条数不给滚动目标时也要能种出书单
+        let blOnly = Int64.parse(blCountEnv)
+        state.seedBooklistsForTest(count: blOnly)
+        state.setRootTab(TAB_BOOKLISTS)
+    }
+    if ((probeEnv("SELINE_READ_SEED_AUDIT")) == "1") {
+        // 验收：早/晚各记一次种子数据快照，检查有没有被异步加载覆盖
+        let _ = spawn {=>
+            sleep(2500 * Duration.millisecond)
+            app.postToUi({=> state.logSeedAuditForTest("early") })
+            sleep(6000 * Duration.millisecond)
+            app.postToUi({=> state.logSeedAuditForTest("late") })
+        }
+    }
     if ((probeEnv("SELINE_READ_DOWNLOAD_STATES")) == "1") {
         // 验收：下载页所有状态并排（下载中/未知大小/0 字节/已停止/失败/长错误/完成/等待）
         state.seedDownloadStatesForTest()

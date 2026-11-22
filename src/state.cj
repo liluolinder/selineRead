@@ -1266,6 +1266,9 @@ public class AppState {
 
     /** 进入账号页时懒加载一次（失败不清空已有列表）。 */
     public func ensureServerDownloadsLoaded(): Unit {
+        if (probePinnedForTest) {
+            return
+        }
         if (serverDownloadsLoaded || serverDownloadsLoading.value ||
             !serverDownloadsError.value.isEmpty() || !loggedIn.value) {
             return
@@ -2477,6 +2480,15 @@ public class AppState {
     private var fakeClientReady: Bool = false
     /** 验收开关：书单第一次加载成功后自动打开第一份。 */
     private var autoOpenFirstBooklist: Bool = false
+    /**
+     * 验收开关：把种子数据"钉住"，禁止异步加载把它覆盖掉。
+     *
+     * 为什么需要：种子探针写入的假数据会在启动后被真实网络/账号加载覆盖
+     *（detail 详情页曾因失败回调覆盖种子，让帧时间测量偶发失效好几轮；
+     * 账号页「网站下载记录」也会被异步刷新从 0 条变成真实的 24 条）。
+     * 截图/测量要的是"稳定可复现的画面"，所以种完数据就锁住，不跑真实加载。
+     */
+    private var probePinnedForTest: Bool = false
 
     /* -------------------------------------------------- 生命周期 */
 
@@ -4952,6 +4964,7 @@ public class AppState {
      */
     @When[debug]
     public func openFakeDetailForTest(id: Int64, hash: String, title: String): Unit {
+        pinProbeDataForTest()
         detailId.value = id
         detailHash.value = hash
         detailTitle.value = title
@@ -4985,6 +4998,7 @@ public class AppState {
      */
     @When[debug]
     public func openLongDetailForTest(): Unit {
+        pinProbeDataForTest()
         let longTitle = longLabelForTest("超长书名：", 6)
         let longAuthor = longLabelForTest("作者：", 4)
         openFakeDetailForTest(9700, "longdetail", longTitle)
@@ -5123,6 +5137,9 @@ public class AppState {
 
     /** 构建期懒加载：第一次进入「书单」页签时拉一次列表。 */
     public func ensureBooklistsLoaded(): Unit {
+        if (probePinnedForTest) {
+            return
+        }
         if (booklistsLoaded || booklistsLoading.value || !booklistsError.value.isEmpty()) {
             return
         }
@@ -6338,6 +6355,9 @@ public class AppState {
 
     /** 收藏页构建期懒加载：登录后第一次进入才请求。 */
     public func ensureFavoritesLoaded(): Unit {
+        if (probePinnedForTest) {
+            return
+        }
         if (!loggedIn.value) {
             return
         }
@@ -6717,6 +6737,9 @@ public class AppState {
 
     /** 评论区哨兵可见时调用：第一次才真正请求（懒加载）。 */
     public func ensureCommentsLoaded(): Unit {
+        if (probePinnedForTest) {
+            return
+        }
         if (commentsLoaded || commentsLoading.value || !commentsError.value.isEmpty()) {
             return
         }
@@ -7572,6 +7595,7 @@ public class AppState {
     /** 验收用：种入三条不同状态的下载记录。 */
     @When[debug]
     public func seedDownloadHistoryForTest(extraCount!: Int64 = 3): Unit {
+        pinProbeDataForTest()
         let seeded = ArrayList<DownloadItem>()
         seeded.add(testDownloadItem("9001-1", "三体全集", DL_COMPLETED, 4_200_000))
         seeded.add(testDownloadItem("9002-1", "人类简史", DL_FAILED, 0))
@@ -7588,6 +7612,30 @@ public class AppState {
         writeDebugLog("download history seeded: ${seeded.size}")
     }
 
+    /** 验收用：锁住种子数据（之后的异步加载不再覆盖它）。 */
+    @When[debug]
+    public func pinProbeDataForTest(): Unit {
+        probePinnedForTest = true
+        writeDebugLog("probe data pinned")
+    }
+
+    /**
+     * 验收用：把"种子数据的现状"写进日志（配合 SELINE_READ_SEED_AUDIT 用）。
+     *
+     * 目的：种子探针写进去的数据，可能在启动后的异步加载里被真实网络数据覆盖
+     *（detail 详情页就因为这个原因让帧时间测量偶发失效）。这里在早/晚各记一次快照，
+     * 两次不一致就说明"种子被覆盖了"，截图/测量结果都不可信。
+     */
+    @When[debug]
+    public func logSeedAuditForTest(label: String): Unit {
+        writeDebugLog("SEEDAUDIT label=${label} fav=${favorites.value.size} " +
+            "bl=${booklists.value.size} blTitle='${booklistTitle.value}' " +
+            "detailTitle='${detailTitle.value}' detailHash='${detailHash.value}' " +
+            "detailSection=${detailSection.value} comments=${comments.value.size} " +
+            "dl=${downloadItems.value.size} accounts=${accounts.value.size} " +
+            "acctName='${accountName.value}' serverDl=${serverDownloads.value.size}")
+    }
+
     /**
      * 验收用：一次性种入**所有状态**的下载记录（含边界）。
      *
@@ -7596,6 +7644,7 @@ public class AppState {
      */
     @When[debug]
     public func seedDownloadStatesForTest(): Unit {
+        pinProbeDataForTest()
         let seeded = ArrayList<DownloadItem>()
         // 1) 下载中：已知总大小 + 速度 + 剩余时间
         let running = testDownloadItem("8001-1", "下载中：已知总大小（42%）", DL_RUNNING, 420_000)
@@ -7824,6 +7873,7 @@ public class AppState {
     @When[debug]
     public func seedDetailWithCommentsForTest(count!: Int64 = 40,
         descriptionParagraphs!: Int64 = 12): Unit {
+        pinProbeDataForTest()
         // 必须走"假详情"而不是 openBook：openBook 会真的去请求 /book/8802/detailhash，
         // 假哈希必然失败（"接口返回失败: 无效哈希"），失败回调随后把种子写的标题/简介/
         // 分段全部覆盖掉 → 页面变成"错误 + 书籍信息"，内容比视口还矮 → 根本滚不动。
@@ -7868,6 +7918,7 @@ public class AppState {
      */
     @When[debug]
     public func seedLongCommentsForTest(count!: Int64 = 6): Unit {
+        pinProbeDataForTest()
         openFakeDetailForTest(9800, "longcomment", "超长评论测试书")
         detailAuthor.value = longLabelForTest("作者：", 4)
         let longAuthor = longLabelForTest("读者昵称：", 6)
@@ -7892,6 +7943,7 @@ public class AppState {
     /** 验收用：超长书单名/作者/描述的书单详情页。 */
     @When[debug]
     public func openLongBooklistDetailForTest(): Unit {
+        pinProbeDataForTest()
         seedBooklistDetailForTest(count: 12)
         booklistTitle.value = longLabelForTest("超长书单名：", 6)
         booklistAuthor.value = longLabelForTest("书单作者：", 4)
@@ -7902,6 +7954,7 @@ public class AppState {
     /** 验收用：填入两个假账号（其中一个带备注），截图账号页用。 */
     @When[debug]
     public func seedAccountsForTest(): Unit {
+        pinProbeDataForTest()
         accounts.value = ArrayList<AccountEntry>()
         accounts.value.add(AccountEntry("work@example.com", "工作号", "51234001",
             "fakekey1", "zh", true, note: "公司账号，下班别登"))
@@ -7913,6 +7966,7 @@ public class AppState {
     /** 验收用：填一页假书单（离线截图用，不发请求）。 */
     @When[debug]
     public func seedBooklistsForTest(count!: Int64 = 6): Unit {
+        pinProbeDataForTest()
         let cells = ArrayList<BooklistCell>()
         for (index in 0..count) {
             let covers = ArrayList<String>()
@@ -7935,6 +7989,7 @@ public class AppState {
     /** 验收用：直接用假数据打开一份书单详情（离线截图用，不发请求）。 */
     @When[debug]
     public func seedBooklistDetailForTest(count!: Int64 = 7): Unit {
+        pinProbeDataForTest()
         let books = ArrayList<BookCell>()
         for (index in 0..count) {
             books.add(BookCell(Int64(7000 + index), "blhash${index}",
@@ -8007,6 +8062,7 @@ public class AppState {
      */
     @When[debug]
     public func seedLongTextForTest(): Unit {
+        pinProbeDataForTest()
         loggedIn.value = true
         fakeClientReady = true
         // 收藏页：超长书名 + 超长作者
@@ -8072,6 +8128,7 @@ public class AppState {
     /** 验收用：清空各列表（0 条下载 / 0 个收藏 / 0 份书单），验证空态文案。 */
     @When[debug]
     public func seedEmptyDataForTest(): Unit {
+        pinProbeDataForTest()
         loggedIn.value = true
         fakeClientReady = true
         favoritesLoaded = true
@@ -8096,6 +8153,7 @@ public class AppState {
 
     @When[debug]
     public func seedFavoritesForTest(count!: Int64 = 6): Unit {
+        pinProbeDataForTest()
         loggedIn.value = true
         fakeClientReady = true
         favoritesLoaded = true
