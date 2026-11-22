@@ -566,7 +566,10 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.seedDetailWithCommentsForTest(count: commentCount,
             descriptionParagraphs: descParas)
         let steps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
-        state.startScrollPerfForTest(steps, target: "detail")
+        // 详情页要等窗口/详情真正建好；启动太早时 postToUi 会被丢弃（实测 detailScroll 一直是 0）
+        let detailDelay = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF_DELAY_MS",
+            fallback: "3000"))
+        state.startScrollPerfForTest(steps, target: "detail", delayMs: detailDelay)
     }
     if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "search") {
         // 搜索结果页滚动压测：默认 60 条假结果（必须比视口高，否则滚动被正常夹住）；
@@ -1063,7 +1066,9 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.setFavoritesFilter(favoritesFilter)
     }
     if ((probeEnv("SELINE_READ_FAVORITES_SEED")) == "1") {
-        state.seedFavoritesForTest()
+        // 条数可调：默认 6 条在 1280 宽下只有 1 行，撑不满一屏 → 滚不动
+        let seedCount = Int64.parse(probeEnv("SELINE_READ_FAVORITES_SEED_COUNT", fallback: "6"))
+        state.seedFavoritesForTest(count: seedCount)
     }
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
     if ((probeEnv("SELINE_READ_SMOKE_TOUR")) == "1") {
