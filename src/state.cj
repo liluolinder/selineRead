@@ -17,11 +17,13 @@ import std.env.getVariable
 import std.sync.*
 import std.time.*
 import std.fs.{Directory, File, OpenMode, Path, exists, remove}
+import std.sort.sort
 import chui.*
 import seline_ui.*
 import zlibraryAPI4CJ.*
 import zlibraryAPI4CJ.search.*
 import zlibraryAPI4CJ.book.*
+import linderHttp.http.*
 import zlibraryAPI4CJ.login.*
 import zlibraryAPI4CJ.user.*
 import zlibraryAPI4CJ.booklist.*
@@ -223,16 +225,6 @@ class PendingTextMeasure {
         order: String): BooklistsPayload {
         try {
             BooklistsPayload(Some(BooklistApi.list(client, page: page, order: order,
-                searchQuery: searchQuery)), "")
-        } catch (failure: ZlibError) {
-            BooklistsPayload(Option<BooklistPage>.None, friendlyErrorMessage(failure))
-        }
-    }
-
-    static func loadMine(client: ZlibClient, page: Int64, searchQuery: String,
-        order: String): BooklistsPayload {
-        try {
-            BooklistsPayload(Some(BooklistApi.my(client, page: page, order: order,
                 searchQuery: searchQuery)), "")
         } catch (failure: ZlibError) {
             BooklistsPayload(Option<BooklistPage>.None, friendlyErrorMessage(failure))
@@ -520,21 +512,28 @@ class DetailPayload {
     let info: ?BookInfo
     let formats: ArrayList<BookFormat>
     let error: String
+    /** 服务端返回 HTML/挑战页（BadResponse/Forbidden）：官方地址被风控时要换站。 */
+    let challenged: Bool
 
-    init(info: ?BookInfo, formats: ArrayList<BookFormat>, error: String) {
+    init(info: ?BookInfo, formats: ArrayList<BookFormat>, error: String,
+        challenged!: Bool = false) {
         this.info = info
         this.formats = formats
         this.error = error
+        this.challenged = challenged
     }
 
     /** 拉详情 + 可选格式；两部分失败互不影响。 */
     static func load(client: ZlibClient, id: Int64, hash: String): DetailPayload {
         var info: ?BookInfo = None
         var error = ""
+        var challenged = false
         try {
             info = Some(BookApi.info(client, id, hash))
         } catch (failure: ZlibError) {
             error = friendlyErrorMessage(failure)
+            challenged = failure.kind == ZlibErrorKind.BadResponse ||
+                failure.kind == ZlibErrorKind.Forbidden
         }
         var formats = ArrayList<BookFormat>()
         try {
@@ -543,7 +542,7 @@ class DetailPayload {
             // 没有可选格式不影响详情页
             ()
         }
-        DetailPayload(info, formats, error)
+        DetailPayload(info, formats, error, challenged: challenged)
     }
 }
 
@@ -552,13 +551,22 @@ func normalizeCoverUrl(raw: String, siteUrl: String): String {
     if (raw.isEmpty() || raw.contains("cover-not-exists")) {
         return ""
     }
-    if (raw.startsWith("//")) {
-        return "https:" + raw
+    var url = raw
+    // 「网站下载记录」接口的封面路径少了一段 collection 名：
+    //   /covers299/collections//<hash>.jpg
+    // 这个空段会让 CDN 直接 404。真实封面（首页/搜索/详情）的格式是
+    //   /covers299/collections/genesis/<hash>.jpg
+    // 所以把空段补成 genesis —— 不用逐本再请求详情，24 张封面立刻能显示。
+    if (url.contains("/collections//")) {
+        url = url.replace("/collections//", "/collections/genesis/")
     }
-    if (raw.startsWith("/")) {
-        return siteUrl + raw
+    if (url.startsWith("//")) {
+        return "https:" + url
     }
-    raw
+    if (url.startsWith("/")) {
+        return siteUrl + url
+    }
+    url
 }
 
 /** 把 `BookInfoBrief` 列表归一化成网格项。 */
@@ -1022,7 +1030,7 @@ func cellsFromBooks(books: ArrayList<BookInfo>, siteUrl: String): ArrayList<Book
 func friendlyErrorMessage(failure: ZlibError): String {
     match (failure.kind) {
         case ZlibErrorKind.BadResponse =>
-            "服务器返回了无法识别的内容（可能被风控或站点维护）"
+            "服务器返回了无法识别的内容（可能被 DiamWall/Cloudflare 风控或站点维护，请切换自定义站点）"
         case ZlibErrorKind.ApiFailure =>
             if (failure.serverMessage.isEmpty()) {
                 "接口返回失败"
@@ -1180,6 +1188,17 @@ func commentWrapCacheKey(commentId: Int64, tag: String, width: Float32,
     "${commentId}|${tag}|${bucket}|${Int64(pointSize)}"
 }
 
+/** 目录选择器的一行：显示名 + 绝对路径。 */
+public class FolderEntry {
+    public let name: String
+    public let path: String
+
+    init(name: String, path: String) {
+        this.name = name
+        this.path = path
+    }
+}
+
 public class AppState {
     /**
      * 是否允许写用户数据（config.json / downloads.json）。
@@ -1244,6 +1263,18 @@ public class AppState {
     /** 下载管理器（selineDownload）：任务列表 + 进度刷新计数。 */
     public let downloadItems = State<ArrayList<DownloadItem>>(ArrayList<DownloadItem>())
     public let downloadsTick = State<Int64>(0)
+    /** 下载页分段：0 = 本地下载记录，1 = 网站下载记录（服务端，含其它设备）。 */
+    public let downloadsSource = State<Int64>(0)
+
+    /** 切换下载页分段；切回顶部，避免两个列表滚动位置互相干扰。 */
+    public func setDownloadsSource(index: Int64): Unit {
+        let value = if (index == 1) { 1 } else { 0 }
+        if (downloadsSource.value == value) {
+            return
+        }
+        downloadsSource.value = value
+        downloadsScroll.value = 0.0
+    }
     /** 搜索历史（最近在前，最多 SEARCH_HISTORY_CAP 条），随 config.json 持久化。 */
     public let searchHistory = State<ArrayList<String>>(ArrayList<String>())
     /** 搜索历史面板是否展开（点搜索框弹出）。 */
@@ -1454,6 +1485,30 @@ public class AppState {
             case 3 => downloadsScroll.value
             case 4 => settingsScroll.value
             case _ => accountScroll.value
+        }
+    }
+
+    /** 侧栏区域滚轮：把滚轮位移转给当前页面（侧栏打开时用户常把鼠标停在左侧）。 */
+    public func nudgeActivePageScroll(delta: Float32): Unit {
+        let next = max(0.0, activeScrollOffset() + delta)
+        if (detailOpen.value) {
+            detailScroll.value = next
+        } else if (booklistOpen.value) {
+            booklistDetailScroll.value = next
+        } else {
+            match (tab.value) {
+                case 0 =>
+                    if (lastKeyword.value.isEmpty()) {
+                        homeScroll.value = next
+                    } else {
+                        searchScroll.value = next
+                    }
+                case 1 => favoritesScroll.value = next
+                case 2 => booklistsScroll.value = next
+                case 3 => downloadsScroll.value = next
+                case 4 => settingsScroll.value = next
+                case _ => accountScroll.value = next
+            }
         }
     }
 
@@ -1897,6 +1952,8 @@ public class AppState {
     public let bookMenuOpen = State<Bool>(false)
     public let bookMenuClosing = State<Bool>(false)
     public let bookMenuSpring = Spring(0.0, stiffness: 300.0, damping: 28.0)
+    /** 右键菜单的滚动位置（条目多时窗口放不下）。 */
+    public let bookMenuScroll = State<Float32>(0.0)
     /** 右键选中的书（菜单项的动作对象）。 */
     private var bookMenuCell: ?BookCell = None
     private var bookMenuAnchorX: Float32 = 0.0
@@ -1906,8 +1963,6 @@ public class AppState {
     public let shortcutHelpOpen = State<Bool>(false)
     /** 快捷键帮助面板的滚动位置（条目变多后手机放不下，需要能滚）。 */
     public let shortcutHelpScroll = State<Float32>(0.0)
-    /** 上次停留的一级页签（启动时恢复；0 = 还没有记录）。 */
-    private var savedLastTab: Int64 = 0
     /** 下载页排序模式（0 最近添加 / 1 按状态 / 2 按名称，仅界面态不持久化）。 */
     public let downloadSort = State<Int64>(0)
     /** 下载页筛选模式（0 全部 / 1 进行中 / 2 已结束）。 */
@@ -2313,6 +2368,12 @@ public class AppState {
     /* ---- 下载 ---- */
     /** 下载目录（`%USERPROFILE%/Downloads/SelineRead`）。 */
     public let downloadDir = State<String>("")
+    /** 应用内目录选择器（不依赖系统对话框，避免弹窗跑到屏幕外）。 */
+    public let folderPickerOpen = State<Bool>(false)
+    public let folderPickerPath = State<String>("")
+    public let folderPickerPathInput = State<String>("")
+    public let folderPickerDirs = State<ArrayList<FolderEntry>>(ArrayList<FolderEntry>())
+    public let folderPickerError = State<String>("")
     /** 设置 → 下载设置：「未完成下载」（`.tmp` 续存点）的统计结果。 */
     public let partialDownloadCount = State<Int64>(0)
     public let partialDownloadBytes = State<Int64>(0)
@@ -2328,6 +2389,8 @@ public class AppState {
     public let downloadMenuClosing = State<Bool>(false)
     /** 菜单弹出弹簧（由应用持有：overlay 每帧重建，spring 实例不能再放在控件里）。 */
     public let downloadMenuSpring = Spring(0.0, stiffness: 300.0, damping: 18.0)
+    /** 下载菜单的滚动位置（格式多时窗口放不下）。 */
+    public let downloadMenuScroll = State<Float32>(0.0)
     /** 下载按钮在窗口里的矩形（由按钮每帧 layout 写入）。 */
     public let downloadAnchor = DownloadMenuAnchor()
     /** 打开菜单时锁定的锚点（滚动/布局变化时菜单不跟着动，避免反复缩放）。 */
@@ -2343,7 +2406,9 @@ public class AppState {
     public let booklistQuery = State<String>("")
     /** 下一页页码；0 表示没有更多。 */
     public let booklistsNextPage = State<Int64>(0)
-    /** 是否看「我的书单」（需要登录）。 */
+    /** 书单排序：`popular`（热门）/ `newest`（最新）—— papi 支持，原样透传。 */
+    public let booklistOrder = State<String>("popular")
+
     /* -------------------------------------------------- 网站下载记录 */
 
     /** 服务端下载记录（`/user/book/downloaded`）：账号维度，含其它设备。 */
@@ -2355,9 +2420,6 @@ public class AppState {
     private var serverDownloadsLoaded: Bool = false
     private var serverDownloadsGeneration: Int64 = 0
 
-    public let booklistsMine = State<Bool>(false)
-    /** 书单排序：`popular`（热门）/ `newest`（最新）—— papi 支持，原样透传。 */
-    public let booklistOrder = State<String>("popular")
     /** 是否停在书单详情（二级页面）。 */
     public let booklistOpen = State<Bool>(false)
     public let booklistId = State<Int64>(0)
@@ -2487,6 +2549,7 @@ public class AppState {
      *（detail 详情页曾因失败回调覆盖种子，让帧时间测量偶发失效好几轮；
      * 账号页「网站下载记录」也会被异步刷新从 0 条变成真实的 24 条）。
      * 截图/测量要的是"稳定可复现的画面"，所以种完数据就锁住，不跑真实加载。
+     * （网站下载记录现在在下载页，但探针锁定机制不变。）
      */
     private var probePinnedForTest: Bool = false
 
@@ -2624,12 +2687,18 @@ public class AppState {
 
     /** 帧计数器：封面退避重试、滚动检测这类"按帧计"的逻辑用。 */
     private var frameCounter: Int64 = 0
-    /** 上一帧的滚动位置快照（判断"这一帧是不是在滚动"）。 */
+    /**
+     * 上一帧的滚动位置快照（判断"这一帧是不是在滚动"）。
+     *
+     * ⚠ 只用于**详情页评论**这类"一次构造几十个控件"的降级（见 detail.cj
+     * `commentsSection`）。卡片/封面/书名**禁止**用它做"滚动时先不画"的判断 ——
+     * 用户明确要求滚动中封面和书名必须一直在，不许停下才出现。
+     */
     private var lastScrollSnapshot: Float32 = 0.0
-    /** 本帧是否在滚动中：卡片只画封面、不画文字（滚动跟手优先，停下立刻补字）。 */
+    /** 本帧是否在滚动中（仅用于详情页评论构造限流，不用于隐藏卡片内容）。 */
     public var fastScrolling: Bool = false
 
-    /** 本帧是否在滚动（卡片绘制据此跳过文字）。 */
+    /** 本帧是否在滚动（仅详情页评论构造限流用；卡片不得据此跳过绘制）。 */
     public func isFastScrolling(): Bool {
         fastScrolling
     }
@@ -2641,8 +2710,8 @@ public class AppState {
         cardTextsPaintedThisFrame = 0
         // 滚动检测：所有页面的滚动状态求快照，单帧位移 >3px 就算"正在滚动"。
         // 为什么按位移而不是等 ScrollView 回调：滚动惯性/滚轮平滑都是逐帧改状态的，
-        // 位移是"这一帧画面会动"的直接证据；停下后第一帧位移归零，文字立刻补上
-        // （这次状态变化本身会再请求一帧）。
+        // 位移是"这一帧画面会动"的直接证据。
+        // 注意：这个标记**只**给详情页评论限流用，绝不用于让卡片/封面/书名消失。
         let scrollNow = homeScroll.value + searchScroll.value + favoritesScroll.value +
             booklistsScroll.value + booklistDetailScroll.value + detailScroll.value +
             downloadsScroll.value + settingsScroll.value + accountScroll.value
@@ -2704,6 +2773,20 @@ public class AppState {
      */
     public func grantCardText(warmKey: String): Bool {
         if (warmedCardTexts.contains(warmKey)) {
+            return true
+        }
+        // 滚动中**不**做首绘限流：卡片标题必须一直可见。
+        //
+        // 首绘预算的初衷是把"一屏新文字"摊到多帧，避免一次卡 200~600ms；但它的副作用
+        // 是滚动时新滚进视口的卡片会先露封面、过几帧才出书名，用户看到的正是
+        // "滚动时书名消失、停下才出现"。这里改成：滚动帧全部放行（文字本来就已经
+        // 由后台预热队列灌过字形缓存，单段成本远低于冷启动），只有静止帧才用预算
+        // 分摊首绘。宁可偶尔多花几毫秒，也不能让内容在滚动中消失。
+        if (fastScrolling) {
+            if (warmedCardTexts.size > 8192) {
+                warmedCardTexts.clear()
+            }
+            warmedCardTexts.add(warmKey)
             return true
         }
         if (cardTextsPaintedThisFrame >= cardTextBudget) {
@@ -2922,7 +3005,6 @@ public class AppState {
         detailOpen.value = false
         booklistOpen.value = false
         nav.resetTo(rootRouteName(index))
-        rememberLastTab(index)
     }
 
     /** 清掉书单搜索词并重载公开书单（书单页工具条上的「清除搜索」）。 */
@@ -2940,26 +3022,8 @@ public class AppState {
         writeDebugLog("booklist query cleared")
     }
 
-    /**
-     * 记住当前页签（下次启动恢复）。
-     *
-     * 和 `savedLastTab` 比较后只写一次：切页签本来就会改配置，但不该每次启动都写盘。
-     */
-    private func rememberLastTab(index: Int64): Unit {
-        if (index == savedLastTab) {
-            return
-        }
-        savedLastTab = index
-        saveUserConfig()
-    }
-
-    /** 启动时恢复上次页签（`--tab=N` 显式指定时不调用）。 */
-    public func restoreLastTab(): Unit {
-        if (savedLastTab > 0) {
-            setRootTab(savedLastTab)
-            writeDebugLog("restored last tab: ${savedLastTab}")
-        }
-    }
+    // 页签不做持久化：用户要求每次启动都从首页开始（见 main.cj 启动分支）。
+    // 以前这里会 rememberLastTab / restoreLastTab，现在连同保存字段一起删掉。
 
     /* -------------------------------------------------- 快捷键帮助 */
 
@@ -3023,6 +3087,10 @@ public class AppState {
         if (index == TAB_HOME && !lastKeyword.value.isEmpty()) {
             searchGeneration += 1
             resetSearchState()
+        }
+        // 设置页内容删减后可能比上次短：从别的页签回来时回顶部，避免顶部被切掉
+        if (index == TAB_SETTINGS && tab.value != TAB_SETTINGS) {
+            settingsScroll.value = 0.0
         }
         setRootTab(index)
     }
@@ -3158,6 +3226,10 @@ public class AppState {
                             writeDebugLog("drop stale official probe: gen=${generation}")
                             return
                         }
+                        // 官方地址连不上：自动降到自定义站点/种子站，不要让用户卡在官方
+                        if (tryFallbackFromOfficialSite("启动探测")) {
+                            return
+                        }
                         error.value = "网络链接失败"
                         status.value = "网络链接失败"
                         loading.value = false
@@ -3174,6 +3246,9 @@ public class AppState {
                 postToUi({=>
                     if (generation != siteGeneration) {
                         writeDebugLog("drop stale bootstrap failure: gen=${generation}")
+                        return
+                    }
+                    if (tryFallbackFromOfficialSite("创建客户端")) {
                         return
                     }
                     // 官方地址失败：直接报「网络链接失败」，不回退种子站
@@ -3194,6 +3269,13 @@ public class AppState {
                 // 否则会把新的客户端和新的数据一起盖掉。
                 if (generation != siteGeneration) {
                     writeDebugLog("drop stale bootstrap result: gen=${generation} active=${siteGeneration}")
+                    created.close()
+                    return
+                }
+                // 官方地址返回 HTML 挑战页：自动降到自定义站点/种子站
+                if (!landing.error.isEmpty() &&
+                    landing.error.contains("无法识别") &&
+                    tryFallbackFromOfficialSite("首屏")) {
                     created.close()
                     return
                 }
@@ -3432,7 +3514,7 @@ public class AppState {
             ensureBooklistsLoaded()
             recovered += 1
         }
-        // 账号页网站下载记录
+        // 下载页网站下载记录（服务端历史）
         if (isTransientOfflineError(serverDownloadsError.value)) {
             serverDownloadsError.value = ""
             serverDownloadsLoaded = false
@@ -4582,14 +4664,47 @@ public class AppState {
                 detailError.value = ""
                 applyBookInfo(info)
             case None =>
+                // 官方地址被 DiamWall/Cloudflare 挑战：不把 HTML 当成详情错误，
+                // 自动切到用户的自定义站点/种子站，避免用户卡在无解的风控页。
+                if (payload.challenged && tryFallbackFromOfficialSite("详情")) {
+                    return
+                }
                 detailError.value = "加载详情失败：${payload.error}"
         }
         detailFormats.value = payload.formats
         detailLoading.value = false
     }
 
-    /** 把一本书的完整信息写进详情页 State（列表已经带全量数据时直接渲染）。 */
-    private func applyBookInfo(info: BookInfo): Unit {
+    /**
+     * 官方地址被 DiamWall/Cloudflare 挑战时的降级：
+     * 优先切到用户配置的自定义站点，其次切到种子站。官方地址本身不重试
+     * （反爬挑战不是网络错误，重试不会过），避免一直给用户看无解的错误页。
+     */
+    private func tryFallbackFromOfficialSite(context: String): Bool {
+        if (!isOfficialSiteUrl(activeSite.value)) {
+            return false
+        }
+        var target = ""
+        for (site in customSites.value) {
+            let normalized = normalizeSiteUrl(site)
+            if (!normalized.isEmpty() && !isOfficialSiteUrl(normalized)) {
+                target = normalized
+                break
+            }
+        }
+        if (target.isEmpty()) {
+            target = normalizeSiteUrl(effectiveSeedSite())
+        }
+        if (target.isEmpty() || isOfficialSiteUrl(target)) {
+            return false
+        }
+        writeDebugLog("official challenged (${context}), fallback -> ${target}")
+        showToastNow("官方站点被风控，已切换到 ${displaySiteUrl(target)}", kind: ToastKind.Info)
+        selectActiveSite(target)
+        true
+    }
+
+    /** 把一本书的完整信息写进详情页 State（列表已经带全量数据时直接渲染）。 */    private func applyBookInfo(info: BookInfo): Unit {
         detailTitle.value = info.title
         var author = ""
         if (let Some(value) <- info.author) {
@@ -5166,30 +5281,7 @@ public class AppState {
         autoOpenFirstBooklist = true
     }
 
-        /* -------------------------------------------------- 书单范围 / 排序 */
-
-    /** 书单范围下标：0 公开 / 1 我的（分段控件用）。 */
-    public func booklistsMineIndex(): Int64 {
-        if (booklistsMine.value) {
-            1
-        } else {
-            0
-        }
-    }
-
-    /** 切换「公开书单 / 我的书单」；未登录切「我的」只提示、保持公开。 */
-    public func setBooklistsScope(index: Int64): Unit {
-        let mine = index == 1
-        if (mine && !loggedIn.value) {
-            showToastNow("查看我的书单需要登录：请先在「账号」页登录", kind: ToastKind.Info)
-            return
-        }
-        if (booklistsMine.value == mine) {
-            return
-        }
-        booklistsMine.value = mine
-        resetBooklistsForReload()
-    }
+        /* -------------------------------------------------- 书单排序 */
 
     /** 排序下标：0 热门 / 1 最新。 */
     public func booklistSortIndex(): Int64 {
@@ -5243,7 +5335,6 @@ public class AppState {
             return
         }
         let query = booklistQuery.value
-        let mine = booklistsMine.value
         let order = booklistOrder.value
         booklistsGeneration += 1
         let generation = booklistsGeneration
@@ -5261,15 +5352,11 @@ public class AppState {
                 }
             })
         }
-        // 记下这次请求的参数：排查"切了排序/范围但结果没变"时，先看这一行
-        writeDebugLog("booklists: load page=${targetPage} mine=${mine} order=${order} " +
+        // 记下这次请求的参数：排查"切了排序/搜索但结果没变"时，先看这一行
+        writeDebugLog("booklists: load page=${targetPage} order=${order} " +
             "query='${query}'")
         let _ = spawn {=>
-            let payload = if (mine) {
-                BooklistsPayload.loadMine(clientBox.value, targetPage, query, order)
-            } else {
-                BooklistsPayload.load(clientBox.value, targetPage, query, order)
-            }
+            let payload = BooklistsPayload.load(clientBox.value, targetPage, query, order)
             postToUi({=>
                 if (generation != booklistsGeneration) {
                     writeDebugLog("drop stale booklists result: page=${targetPage}")
@@ -5529,9 +5616,7 @@ public class AppState {
         quotaLoading.value = false
         // "已收藏"星标集合也是账号维度：不清的话换号后卡片还带上一个账号的星
         favoriteIds.clear()
-        // 书单里「我的书单」是账号维度：换号后必须重拉，书单详情也要关掉；
-        // 范围也要退回「公开书单」，否则退出登录后还停在"我的书单"（未登录会一直加载失败）
-        booklistsMine.value = false
+        // 书单页回到干净状态：换号后重新拉公开书单，书单详情也要关掉
         booklistsGeneration += 1
         booklistsLoaded = false
         booklists.value = ArrayList<BooklistCell>()
@@ -5751,6 +5836,7 @@ public class AppState {
             seedSite.value = DEFAULT_SEED_SITE
             changed = true
         }
+        seedInput.value = seedSite.value
         if (changed) {
             saveUserConfig()
             writeDebugLog("seeded default sites: active=${activeSite.value} seed=${seedSite.value}")
@@ -5766,8 +5852,7 @@ public class AppState {
             darkMode.value = dark
             setSelineTheme(if (dark) { SelineTheme.dark() } else { SelineTheme.light() })
         }
-        // 上次页签：只记下来，等窗口建好、--tab 判断完之后再 restoreLastTab()
-        savedLastTab = validTabIndex(config.display.lastTab)
+        // 上次页签不再读取：每次启动固定首页（config 里的旧值忽略，下次保存写 0）
         // 下载设置
         if (!config.download.dir.isEmpty()) {
             downloadDir.value = config.download.dir
@@ -5796,6 +5881,7 @@ public class AppState {
             }
         }
         seedSite.value = normalizeSiteUrl(config.network.seedSite)
+        seedInput.value = seedSite.value
         // 搜索历史（去重 + 截断，防止手改过的配置把面板撑爆）
         searchHistory.value = ArrayList<String>()
         for (item in config.search.history) {
@@ -5850,7 +5936,8 @@ public class AppState {
         // 保住 window 段（窗口几何由退出时单独写，但它不能在这里被冲掉）
         carryWindowSettings(readAppConfig(configJsonPath()), config)
         config.display.theme = if (darkMode.value) { "dark" } else { "light" }
-        config.display.lastTab = savedLastTab
+        // 不再记录上次页签：固定写 0，旧配置文件里的值也会在下次保存时被清掉
+        config.display.lastTab = 0
         config.display.uiScale = uiScale.value
         config.download.dir = downloadDir.value
         config.download.concurrency = downloadConcurrency.value
@@ -5873,7 +5960,12 @@ public class AppState {
     /** 设置页页签切换。 */
     public func selectSettingsTab(index: Int64): Unit {
         if (index >= 0 && index <= 2) {
-            settingsTab.value = index
+            if (settingsTab.value != index) {
+                // 三个分页的内容高度不同：沿用上一个分页的滚动量会把新分页顶部切掉
+                // （用户截图："下载目录"标题飞到内容区上面）。切分页一律回顶部。
+                settingsTab.value = index
+                settingsScroll.value = 0.0
+            }
         }
     }
 
@@ -5891,6 +5983,67 @@ public class AppState {
         }
         saveUserConfig()
         networkMessage.value = "下载目录已保存：${value}"
+    }
+
+    /** 打开应用内目录选择器：从当前下载目录（或用户主目录）开始。 */
+    public func openFolderPicker(): Unit {
+        let start = if (!downloadDir.value.trimAscii().isEmpty() &&
+            exists(Path(downloadDir.value))) {
+            downloadDir.value
+        } else {
+            getVariable("USERPROFILE") ?? "C:\\"
+        }
+        folderPickerOpen.value = true
+        folderPickerGo(start)
+    }
+
+    public func closeFolderPicker(): Unit {
+        folderPickerOpen.value = false
+    }
+
+    /** 进入/跳转到某个目录，读出子文件夹列表。 */
+    public func folderPickerGo(raw: String): Unit {
+        let text = raw.trimAscii()
+        if (text.isEmpty()) {
+            return
+        }
+        let dirPath = Path(text)
+        if (!exists(dirPath)) {
+            folderPickerError.value = "目录不存在：${text}"
+            return
+        }
+        let dirs = ArrayList<FolderEntry>()
+        try {
+            for (info in Directory.readFrom(dirPath)) {
+                if (info.isDirectory()) {
+                    dirs.add(FolderEntry(info.name, dirPath.join(info.name).toString()))
+                }
+            }
+        } catch (failure: Exception) {
+            folderPickerError.value = "无法读取这个目录：${failure.message}"
+            return
+        }
+        sort(dirs, key: {entry => entry.name.toAsciiLower()}, stable: true)
+        folderPickerPath.value = text
+        folderPickerPathInput.value = text
+        folderPickerDirs.value = dirs
+        folderPickerError.value = ""
+    }
+
+    /** 目录选择器：上一级。 */
+    public func folderPickerParent(): Unit {
+        let parent = Path(folderPickerPath.value).parent.toString()
+        if (!parent.isEmpty() && parent != folderPickerPath.value) {
+            folderPickerGo(parent)
+        }
+    }
+
+    /** 目录选择器：确认当前目录。 */
+    public func confirmFolderPicker(): Unit {
+        downloadPathInput.value = folderPickerPath.value
+        applyDownloadPath()
+        showToastNow("下载目录已保存", kind: ToastKind.Info)
+        folderPickerOpen.value = false
     }
 
     /** 添加一个自定义站点（会去重并规范成 `https://host`）。 */
@@ -5947,15 +6100,16 @@ public class AppState {
         if (value.isEmpty()) {
             value = DEFAULT_SEED_SITE
         }
+        // 失去焦点也会走到这里：值没变就不重复落盘/重建客户端
+        if (value == seedSite.value) {
+            seedInput.value = value
+            return
+        }
         seedSite.value = value
-        seedInput.value = ""
+        seedInput.value = value
         saveUserConfig()
         rebuildClientForActiveSite()
-        networkMessage.value = if (activeSiteIsOfficial()) {
-            "种子站已保存：${displaySiteUrl(value)}（当前是官方地址，不启用自动换站）"
-        } else {
-            "种子站已保存：${displaySiteUrl(value)}"
-        }
+        showToastNow("种子站已保存", kind: ToastKind.Info)
         writeDebugLog("seed site -> ${value}")
     }
 
@@ -5990,12 +6144,46 @@ public class AppState {
      */
     private func clientConfigForSite(baseUrl: String): ZlibClientConfig {
         let config = ZlibClientConfig()
+        applyCaptureTls(config)
+        let proxy = effectiveSystemProxy()
+        writeDebugLog("proxy: http=${proxy.http} https=${proxy.https}")
         if (isOfficialSiteUrl(baseUrl)) {
             config.maxAttempts = 1
             config.readTimeout = Duration.second * 12
             config.totalTimeout = Duration.second * 25
         }
         config
+    }
+
+    /** 抓包代理（HTTPS 解密）调试入口：
+     * - `SELINE_READ_CA_FILE=<pem>`：信任抓包工具的根证书；
+     * - `SELINE_READ_TRUST_ALL=1`：临时信任所有证书（仅本地调试）。
+     * 两者都不设置时走系统 CA，生产行为不变。
+     */
+    private func applyCaptureTls(config: ZlibClientConfig): Unit {
+        match (getVariable("SELINE_READ_TRUST_ALL")) {
+            case Some(value) =>
+                if (value == "1") {
+                    config.trustAllCertificates = true
+                    writeDebugLog("tls: trust all certificates (capture debug)")
+                }
+            case None => ()
+        }
+        match (getVariable("SELINE_READ_CA_FILE")) {
+            case Some(path) =>
+                if (!path.trimAscii().isEmpty()) {
+                    try {
+                        let pem = String.fromUtf8(File.readFrom(Path(path))).trimAscii()
+                        if (!pem.isEmpty()) {
+                            config.caPem = pem
+                            writeDebugLog("tls: custom CA loaded: ${path}")
+                        }
+                    } catch (failure: Exception) {
+                        writeDebugLog("tls: failed to read CA ${path}: ${failure}")
+                    }
+                }
+            case None => ()
+        }
     }
     /**
      * 按「当前选中的站点」重建客户端。
@@ -6163,7 +6351,7 @@ public class AppState {
         match (siteRefreshBlockReason(activeSiteIsOfficial(), !effectiveSeedSite().isEmpty(),
             siteRefreshBusy.value)) {
             case Some(reason) =>
-                networkMessage.value = reason
+                showToastNow(reason, kind: ToastKind.Info)
                 return
             case None => ()
         }
@@ -6172,13 +6360,13 @@ public class AppState {
         let box = match (this.client) {
             case Some(value) => value
             case None =>
-                networkMessage.value = "站点未连接，请检查网络后重试"
+                showToastNow("站点未连接，请检查网络后重试", kind: ToastKind.Error)
                 return
         }
         // `refreshSite` 是网络调用（要访问种子站，超时按秒算）：
         // 以前直接在 UI 线程上跑，实测把界面冻了 **13.9 秒**（一帧 ms=13871）。
         siteRefreshBusy.value = true
-        networkMessage.value = "正在向种子站请求新域名…"
+        showToastNow("正在向种子站请求新域名…", kind: ToastKind.Info)
         let before = box.value.currentSiteUrl()
         let _ = spawn {=>
             let refreshed = try {
@@ -6195,13 +6383,14 @@ public class AppState {
         refreshed: Bool): Unit {
         siteRefreshBusy.value = false
         if (!refreshed) {
-            networkMessage.value = "当前站和种子站都不可用，刷新失败"
+            showToastNow("当前站和种子站都不可用，刷新失败", kind: ToastKind.Error)
             writeDebugLog("site refresh failed (busy cleared)")
             return
         }
         let moved = box.value.currentSiteUrl() != before
         adoptRefreshedSite()
-        networkMessage.value = "站点已更新：${box.value.currentSiteUrl()}"
+        showToastNow("站点已更新：${displaySiteUrl(box.value.currentSiteUrl())}",
+            kind: ToastKind.Success)
         writeDebugLog("site refresh ok: '${before}' -> '${box.value.currentSiteUrl()}' moved=${moved}")
         // 换到了不同的域名：按站点取的数据全部重拉
         if (moved) {
@@ -6502,6 +6691,7 @@ public class AppState {
         }
         menuAnchorX = downloadAnchor.x
         menuAnchorY = downloadAnchor.y + downloadAnchor.h + 6.0
+        downloadMenuScroll.value = 0.0
         downloadMenuSpring.reset(0.0)
         downloadMenuClosing.value = false
         downloadMenuOpen.value = true
@@ -6624,10 +6814,8 @@ public class AppState {
                 glyph: "download"))
             index += 1
         }
-        // 网页版入口放这里：手机顶栏放不下第 4 个按钮（实测 360 宽会把「下载」挤出去）
-        items.add(SelineMenuItem("在网页打开", {=> openBookWebPage()}, glyph: "globe"))
-        // 复制链接：分享给别人 / 粘到浏览器都常用
-        items.add(SelineMenuItem("复制链接", {=> copyDetailLink()}, glyph: "globe"))
+        // 菜单只保留下载格式：网页打开/复制链接这种通用操作不放这里，
+        // 格式一多菜单会顶到窗口外面，用户根本点不到。
         // 发送到 Kindle：只有绑定过 Kindle 邮箱才出现（手机顶栏也放不下，统一放菜单）
         if (canSendToKindle()) {
             items.add(SelineMenuItem("发送到 Kindle", {=> sendCurrentBookToKindle()},
@@ -7935,23 +8123,35 @@ public class AppState {
         writeDebugLog("long booklist detail seeded: titleLen=${booklistTitle.value.size}")
     }
 
-    /** 验收用：填入两个假账号（其中一个带备注），截图账号页用。 */
+    /**
+     * 验收用：填入假账号（默认两个，其中一个带备注），截图账号页用。
+     *
+     * `count` > 2 时继续补普通账号：账号页的"网站下载记录"移到下载页后，
+     * 账号卡本身可能撑不满一屏；滚动压测要种够条数才滚得动。
+     */
     @When[debug]
-    public func seedAccountsForTest(): Unit {
+    public func seedAccountsForTest(count!: Int64 = 2): Unit {
         pinProbeDataForTest()
         accounts.value = ArrayList<AccountEntry>()
         accounts.value.add(AccountEntry("work@example.com", "工作号", "51234001",
             "fakekey1", "zh", true, note: "公司账号，下班别登"))
         accounts.value.add(AccountEntry("", "", "33445566", "fakekey2", "en", false))
+        var index: Int64 = 2
+        while (index < count) {
+            accounts.value.add(AccountEntry("user${index + 1}@example.com",
+                "测试账号 ${index + 1}", "${51234000 + index + 1}",
+                "fakekey${index + 1}", "zh", false))
+            index += 1
+        }
         fakeClientReady = true
         writeDebugLog("accounts seeded: ${accounts.value.size}")
     }
 
     /**
-     * 验收用：种入账号页「网站下载记录」的假数据（不发请求、也不被刷新覆盖）。
+     * 验收用：种入「下载」页「网站下载记录」的假数据（不发请求、也不被刷新覆盖）。
      *
-     * 之前账号页的这块内容靠真实网络加载，种子锁定后它会变空 → 页面变矮 → 滚不动，
-     * 账号页帧时间测量失效。现在显式种够条数。
+     * 这块内容靠真实网络加载，种子锁定后它会变空 → 截图/测量没有内容。
+     * 现在显式种够条数。
      */
     @When[debug]
     public func seedServerDownloadsForTest(count!: Int64 = 24): Unit {
@@ -8244,7 +8444,7 @@ public class AppState {
                 sleep(16 * Duration.millisecond)
                 i += 1
             }
-            postToUi({=> writeDebugLog("scrollperf: end") })
+            postToUi({=> writeDebugLog("scrollperf: end scroll=${Int64(scrollForTargetForTest(target))}") })
         }
     }
 
@@ -8666,6 +8866,7 @@ public class AppState {
         bookMenuCell = Some(cell)
         bookMenuAnchorX = x
         bookMenuAnchorY = y
+        bookMenuScroll.value = 0.0
         bookMenuOpen.value = true
         bookMenuClosing.value = false
         writeDebugLog("book menu: id=${cell.id} at (${x}, ${y})")
@@ -8974,10 +9175,14 @@ public class AppState {
     /**
      * Esc 的优先级：从最上层浮层开始关。
      *
-     * 顺序：搜索筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索。
+     * 顺序：目录选择器 → 搜索筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索。
      * 返回 true 表示按键被消费；调用方据此决定是否继续往下传。
      */
     public func handleEscapeShortcut(): Bool {
+        if (folderPickerOpen.value) {
+            closeFolderPicker()
+            return true
+        }
         if (shortcutHelpOpen.value) {
             closeShortcutHelp()
             return true

@@ -27,9 +27,6 @@ func shortcutEntries(): ArrayList<ShortcutEntry> {
     rows.add(ShortcutEntry("Ctrl + F", "聚焦标题栏搜索框"))
     rows.add(ShortcutEntry("Ctrl + K", "打开/关闭这个快捷键面板"))
     rows.add(ShortcutEntry("Ctrl + R", "重新加载当前页面"))
-    rows.add(ShortcutEntry("Ctrl + 1 … 6", "切换到第 1~6 个页签"))
-    rows.add(ShortcutEntry("Ctrl + = / Ctrl + -", "放大 / 缩小界面（100% → 150%）"))
-    rows.add(ShortcutEntry("Ctrl + 0", "界面缩放恢复 100%"))
     rows.add(ShortcutEntry("Ctrl + H", "打开搜索历史"))
     rows.add(ShortcutEntry("↑ / ↓ / Home / End", "搜索历史面板：选择条目（首尾环绕）"))
     rows.add(ShortcutEntry("Enter / Delete", "搜索历史面板：搜索选中 / 删除选中"))
@@ -50,53 +47,61 @@ func shortcutHelpPanel(state: AppState): Unit {
             Spacer()
             HStack(spacing: vp(0.0)) {
                 Spacer()
+                dialogPanelBody {
                 VStack(spacing: vp(SELINE_SPACE_SM)) {
-                    HStack(spacing: vp(SELINE_SPACE_SM)) {
+                    ZStack {
                         Label("键盘快捷键").fontSize(theme.fontHeading).bold()
-                        Spacer()
-                        SelineButton("关闭", {=> state.closeShortcutHelp()},
-                            glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
-                    }.hug().fillWidth()
+                            .textAlign(TextAlign.Center).fillWidth()
+                        HStack(spacing: vp(0.0)) {
+                            Spacer()
+                            SelineButton("关闭", {=> state.closeShortcutHelp()},
+                                glyph: "close", kind: SelineButtonKind.Ghost, compact: true)
+                        }.hug().fillWidth()
+                    }.fillWidth()
                     Label("这些组合在任何页面都能用（输入框聚焦时 Ctrl 组合仍然生效）。")
                         .fontSize(theme.fontCaption).muted().wrap()
+                        .textAlign(TextAlign.Center).fillWidth()
                     // 条目有十几条，手机 844 高放不下（实测溢出到屏幕外）：
                     // 放进有高度上限的滚动区，桌面也一并受益（小窗口不会撑爆）
                     ScrollView(body: {=>
-                        VStack(spacing: vp(SELINE_SPACE_SM)) {
-                            for (row in rows) {
-                                // 桌面：按键列固定 150 宽，说明对齐成一列；
-                                // 手机放不下两列（实测说明文字会溢出卡片），改成上下两行。
-                                if (isMobileLayout()) {
-                                    VStack(spacing: vp(2.0)) {
-                                        Label(row.keys).fontSize(theme.fontBody)
-                                            .foregroundColor(palette.accent)
-                                        Label(row.action).fontSize(theme.fontCaption)
-                                            .muted().wrap()
-                                    }.hug().fillWidth()
-                                } else {
-                                    HStack(spacing: vp(SELINE_SPACE_SM)) {
-                                        Label(row.keys).fontSize(theme.fontBody)
-                                            .foregroundColor(palette.accent)
-                                            .width(150.0)
-                                        Label(row.action).fontSize(theme.fontBody).wrap()
-                                        Spacer()
-                                    }.hug().fillWidth()
+                        // 内容整体居中：用户要求去掉底部按钮后不要左对齐留一大片空白
+                        HStack(spacing: vp(0.0)) {
+                            Spacer()
+                            VStack(spacing: vp(SELINE_SPACE_SM)) {
+                                for (row in rows) {
+                                    // 桌面：按键列固定 150 宽，说明对齐成一列；
+                                    // 手机放不下两列（实测说明文字会溢出卡片），改成上下两行。
+                                    if (isMobileLayout()) {
+                                        VStack(spacing: vp(2.0)) {
+                                            Label(row.keys).fontSize(theme.fontBody)
+                                                .foregroundColor(palette.accent)
+                                                .textAlign(TextAlign.Center).fillWidth()
+                                            Label(row.action).fontSize(theme.fontCaption)
+                                                .muted().wrap()
+                                                .textAlign(TextAlign.Center).fillWidth()
+                                        }.hug().fillWidth()
+                                    } else {
+                                        HStack(spacing: vp(SELINE_SPACE_SM)) {
+                                            Label(row.keys).fontSize(theme.fontBody)
+                                                .foregroundColor(palette.accent)
+                                                .width(150.0)
+                                            Label(row.action).fontSize(theme.fontBody).wrap()
+                                            Spacer()
+                                        }.hug().fillWidth()
+                                    }
                                 }
-                            }
+                            }.hug().width(if (isMobileLayout()) { 272.0 } else { 440.0 })
+                            Spacer()
                         }.hug().fillWidth()
                     }).scrollOptions(appScrollOptions())
                         .scrollState(state.shortcutHelpScroll)
                         // height 是 Widget 的方法，必须最后调（否则返回类型是 Widget，
                         // 后面的 scrollOptions/scrollState 就不在接口上了）
-                        .height(if (isMobileLayout()) { 430.0 } else { 400.0 })
-                    HStack(spacing: vp(SELINE_SPACE_SM)) {
-                        Spacer()
-                        SelineButton("知道了", {=> state.closeShortcutHelp()},
-                            kind: SelineButtonKind.Secondary, compact: true)
-                    }.hug().fillWidth()
+                        .height(if (isMobileLayout()) { 430.0 } else { 350.0 })
                 }.hug().width(if (isMobileLayout()) { 320.0 } else { 520.0 })
                     .padding(24.0, 22.0, 24.0, 22.0)
                     .background(palette.surfaceRaised, vp(16.0))
+                }
                 Spacer()
             }.hug().fillWidth()
             Spacer()

@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Screenshot each page after scrolling all the way to the bottom.
 
@@ -46,7 +46,8 @@ $pages = @(
     @{ name = "booklists"; page = "booklists"; target = "booklists"; args = @("--tab=2"); seeds = @{ SELINE_READ_BOOKLISTS_COUNT = "40" } },
     @{ name = "downloads"; page = "downloads"; target = "downloads"; args = @("--tab=3"); seeds = @{ SELINE_READ_DOWNLOADS_SEED = "63" } },
     @{ name = "settings"; page = "settings"; target = "settings"; args = @("--tab=4"); seeds = @{} },
-    @{ name = "account"; page = "account"; target = "account"; args = @("--tab=5"); seeds = @{ SELINE_READ_ACCOUNT_NOTE = "1" } },
+    @{ name = "account"; page = "account"; target = "account"; args = @("--tab=5");
+        seeds = @{ SELINE_READ_ACCOUNT_NOTE = "1"; SELINE_READ_ACCOUNT_SEED_COUNT = "8" } },
     @{ name = "booklistdetail"; page = "booklist-detail"; target = "booklistdetail"; args = @(); seeds = @{ SELINE_READ_BOOKLIST_BOOKS = "40" } }
     # 详情页暂不纳入：--shot 模式下探针写进 detailScroll 的值会被详情页状态复位，
     # 日志里始终是 0（可能是详情页打开时机与探针的竞争）。已知工具限制，先跳过，

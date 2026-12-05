@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Trustworthy per-page frame-time measurement (debug build + probe-driven scroll).
 
@@ -79,10 +79,9 @@ function Measure-Run([string]$target) {
     $seeds = @{
         downloads      = @{ SELINE_READ_DOWNLOADS_SEED = "63" }
         booklistdetail = @{ SELINE_READ_BOOKLIST_BOOKS = "40" }
-        # 账号页：种两个账号把它撑高，否则内容一屏放得下、根本滚不动
-        # 账号页：种两个账号 + 备注 + 24 条"网站下载记录"（后者原来靠网络，锁定后要有假数据撑高）
+        # 账号页：种 8 个账号把它撑高（网站下载记录已按用户要求移到下载页）
         account        = @{ SELINE_READ_ACCOUNT_NOTE = "1"
-                            SELINE_READ_SERVER_DOWNLOADS_SEED = "24" }
+                            SELINE_READ_ACCOUNT_SEED_COUNT = "8" }
     }
     if ($seeds.ContainsKey($target)) {
         foreach ($k in $seeds[$target].Keys) { Set-Item -Path ("env:" + $k) -Value $seeds[$target][$k] }
@@ -105,7 +104,8 @@ function Measure-Run([string]$target) {
     Remove-Item Env:SELINE_READ_SCROLL_PERF_TARGET -ErrorAction SilentlyContinue
     Remove-Item Env:SELINE_READ_SCROLL_PERF -ErrorAction SilentlyContinue
     foreach ($k in @("SELINE_READ_DOWNLOADS_SEED", "SELINE_READ_BOOKLIST_BOOKS",
-        "SELINE_READ_ACCOUNT_NOTE", "SELINE_READ_SERVER_DOWNLOADS_SEED")) {
+        "SELINE_READ_ACCOUNT_NOTE", "SELINE_READ_ACCOUNT_SEED_COUNT",
+        "SELINE_READ_SERVER_DOWNLOADS_SEED")) {
         Remove-Item -Path ("env:" + $k) -ErrorAction SilentlyContinue
     }
 

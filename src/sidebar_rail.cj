@@ -159,7 +159,9 @@ func sidebarTabs(state: AppState): Unit {
     let selectedTab = if (state.detailOpen.value) { -1 } else { state.tab.value }
     let _ = rail()
     let palette = selineTheme().palette
-    RailShell(palette.surfaceSunken) {
+    RailShell(palette.surfaceSunken, onWheel: {delta =>
+        state.nudgeActivePageScroll(delta)
+    }) {
         railRows(state, expanded, selectedTab)
     }
 }
@@ -168,10 +170,13 @@ func sidebarTabs(state: AppState): Unit {
 class RailShell <: Widget {
     private let backdrop: Color
     private let content: Widget
+    private let onWheel: (Float32) -> Unit
     private var frame = Rect.zero()
 
-    public init(background: Color, body!: () -> Unit) {
+    public init(background: Color, onWheel!: (Float32) -> Unit = {_ => ()},
+        body!: () -> Unit) {
         this.backdrop = background
+        this.onWheel = onWheel
         let collected = Array<?Widget>(1, { _ => None })
         let _ = Reveal(shown: true, key: Some("rail.shell")) {
             collected[0] = Some(Panel(padding: LengthInsets.zero(),
@@ -214,8 +219,15 @@ class RailShell <: Widget {
                 if (!frame.contains(x, y) && ctx.dragId.isEmpty()) { return false }
             case UiEvent.MouseMove(x, y) =>
                 if (!frame.contains(x, y)) { return false }
-            case UiEvent.MouseWheel(_, _, x, y) =>
-                if (!frame.contains(x, y)) { return false }
+            case UiEvent.MouseWheel(_, wheelY, x, y) =>
+                // 侧栏本身没有可滚动内容：滚轮直接转给当前页面。
+                // 侧栏展开后用户很容易在左侧区域滚轮，以前这里命中侧栏后什么都不做，
+                // 看起来就是"页面完全滚不动"（书单/热门/详情都复现）。
+                if (frame.contains(x, y)) {
+                    onWheel(-wheelY * SCROLL_WHEEL_STEP)
+                    return true
+                }
+                return false
             case _ => ()
         }
         content.handle(ctx, event)

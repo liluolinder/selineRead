@@ -25,67 +25,87 @@ func favoritesShowsEmptyState(loading: Bool, itemCount: Int64, hasError: Bool,
 
 func favoritesPage(state: AppState): Unit {
     state.ensureFavoritesLoaded()
-    // 未登录/失败/空态都放在同一个滚动容器里（与书单页一致），任何状态下都能滚动。
     let failedOnEmpty = !state.favoritesError.value.isEmpty() &&
         state.favorites.value.isEmpty() && !state.favoritesLoading.value
+    // 未登录 / 加载失败 / 空收藏 / 筛不出：整页居中。
+    // 之前这些块塞在 ScrollView 内容顶部，下面一大片空白，看起来像"页面没画完"。
+    if (!state.loggedIn.value) {
+        VStack(spacing: vp(0.0)) {
+            SelineCenteredState {
+                emptyBlock("user", "登录后查看收藏",
+                    "去「账号」页登录 Z-Library，就能在这里看到收藏的书籍",
+                    actionLabel: "去账号页登录",
+                    onAction: Some({=> state.tabSelectFromRail(TAB_ACCOUNT)}))
+            }.fillWidth().flex()
+        }.fillWidth().fillHeight()
+        return
+    }
+    if (failedOnEmpty) {
+        VStack(spacing: vp(0.0)) {
+            SelineCenteredState {
+                errorStateCard("收藏加载失败", state.favoritesError.value,
+                    retry: Some({=> state.loadFavorites()}), busy: state.favoritesLoading.value)
+            }.fillWidth().flex()
+        }.fillWidth().fillHeight()
+        return
+    }
+    if (favoritesShowsEmptyState(state.favoritesLoading.value,
+        Int64(state.favorites.value.size), !state.favoritesError.value.isEmpty(),
+        state.isClientReady(), state.forceSkeleton.value)) {
+        VStack(spacing: vp(0.0)) {
+            SelineCenteredState {
+                emptyBlock("star", "还没有收藏", "在 Z-Library 网页端收藏书籍后会显示在这里")
+            }.fillWidth().flex()
+        }.fillWidth().fillHeight()
+        return
+    }
+    if (!state.favoritesLoading.value && !state.favorites.value.isEmpty() &&
+        state.visibleFavorites().isEmpty()) {
+        // 有收藏、只是筛不出来：给一条"清除筛选"的出口，别让用户以为收藏没了
+        VStack(spacing: vp(0.0)) {
+            SelineCenteredState {
+                emptyBlock("search", "没有匹配的收藏",
+                    "换个关键词，或清除筛选看全部 ${state.favorites.value.size} 本",
+                    actionLabel: "清除筛选",
+                    onAction: Some({=> state.clearFavoritesFilter()}),
+                    actionGlyph: "close")
+            }.fillWidth().flex()
+        }.fillWidth().fillHeight()
+        return
+    }
+    // 加载中 / 客户端未就绪 / 有数据：回到滚动网格
     VStack(spacing: vp(0.0)) {
         pageScrollView(scrollState: state.favoritesScroll) {
             VStack(spacing: vp(SELINE_SPACE_MD)) {
                 // 收藏多起来以后需要排序：接口固定"最近在前"，本地给书名/作者两种
-                if (state.loggedIn.value && !state.favorites.value.isEmpty()) {
+                if (!state.favorites.value.isEmpty()) {
                     favoritesToolbar(state)
                 }
-                if (!state.loggedIn.value) {
-                    VStack(spacing: vp(0.0)) {
-                        emptyBlock("user", "登录后查看收藏",
-                            "去「账号」页登录 Z-Library，就能在这里看到收藏的书籍",
-                            actionLabel: "去账号页登录",
-                            onAction: Some({=> state.tabSelectFromRail(TAB_ACCOUNT)}))
-                    }.padding(0.0, 40.0, 0.0, 0.0)
-                } else if (failedOnEmpty) {
-                    VStack(spacing: vp(0.0)) {
-                        errorStateCard("收藏加载失败", state.favoritesError.value,
-                            retry: Some({=> state.loadFavorites()}), busy: state.favoritesLoading.value)
-                    }.padding(0.0, 72.0, 0.0, 0.0)
+                let failed = !state.favoritesError.value.isEmpty()
+                if (failed && !state.favorites.value.isEmpty()) {
+                    state.toastIfChanged(state.favoritesError.value)
+                }
+                // 客户端还没就绪时也走骨架：不然会显示「还没有收藏」，看起来像真的没有。
+                // 但断网/超时（clientStalled）要给可操作卡片，不能永远转骨架。
+                if (!state.isClientReady() && state.clientStalled.value) {
+                    clientStalledCard(state)
+                } else if (state.favoritesLoading.value || state.forceSkeleton.value ||
+                    !state.isClientReady()) {
+                    bookSkeletonGrid(count: 12)
                 } else {
-                    let failed = !state.favoritesError.value.isEmpty()
-                    if (failed && !state.favorites.value.isEmpty()) {
-                        state.toastIfChanged(state.favoritesError.value)
-                    }
-                    // 客户端还没就绪时也走骨架：不然会显示「还没有收藏」，看起来像真的没有。
-                    // 但断网/超时（clientStalled）要给可操作卡片，不能永远转骨架。
-                    if (!state.isClientReady() && state.clientStalled.value) {
-                        clientStalledCard(state)
-                    } else if (state.favoritesLoading.value || state.forceSkeleton.value ||
-                        !state.isClientReady()) {
-                        bookSkeletonGrid(count: 12)
-                    } else {
-                        // 收藏页的卡片带「取消收藏」星钮（点一下直接从收藏移除）
-                        bookGrid(state, state.visibleFavorites(),
-                            unfavorite: !state.favoritesSelectMode.value,
-                            selectable: state.favoritesSelectMode.value)
-                    }
-                    if (state.favoritesNextPage.value > 0) {
-                        LoadMoreNotice(trigger: {=>
-                            if (!state.favoritesLoading.value) {
-                                // 首屏没铺满窗口时的自动补页同样要提示
-                                state.showToastNow("正在加载更多收藏…", kind: ToastKind.Info)
-                                state.loadFavorites(reset: false)
-                            }
-                        })
-                    }
-                    if (favoritesShowsEmptyState(state.favoritesLoading.value,
-                        Int64(state.favorites.value.size), !state.favoritesError.value.isEmpty(),
-                        state.isClientReady(), state.forceSkeleton.value)) {
-                        emptyBlock("star", "还没有收藏", "在 Z-Library 网页端收藏书籍后会显示在这里")
-                    } else if (!state.favoritesLoading.value && !state.favorites.value.isEmpty() &&
-                        state.visibleFavorites().isEmpty()) {
-                        // 有收藏、只是筛不出来：给一条"清除筛选"的出口，别让用户以为收藏没了
-                        emptyBlock("search", "没有匹配的收藏",
-                            "换个关键词，或清除筛选看全部 ${state.favorites.value.size} 本",
-                            actionLabel: "清除筛选",
-                            onAction: Some({=> state.clearFavoritesFilter()}))
-                    }
+                    // 收藏页的卡片带「取消收藏」星钮（点一下直接从收藏移除）
+                    bookGrid(state, state.visibleFavorites(),
+                        unfavorite: !state.favoritesSelectMode.value,
+                        selectable: state.favoritesSelectMode.value)
+                }
+                if (state.favoritesNextPage.value > 0) {
+                    LoadMoreNotice(trigger: {=>
+                        if (!state.favoritesLoading.value) {
+                            // 首屏没铺满窗口时的自动补页同样要提示
+                            state.showToastNow("正在加载更多收藏…", kind: ToastKind.Info)
+                            state.loadFavorites(reset: false)
+                        }
+                    })
                 }
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
         }

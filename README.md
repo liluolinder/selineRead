@@ -49,7 +49,7 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 可伸缩侧栏（弹簧动画、分区组、账号入口，交互同 seline_bili） | 完成 |
 | 热门图书网格 + 网络封面（磁盘/内存缓存，默认封面占位） | 完成 |
 | 搜索 + 搜索结果页 | 完成 |
-| 书单页（papi 抓取公开书单 + 预览封面；公开/我的 + 热门/最新） | 完成 |
+| 书单页（papi 抓取公开书单 + 预览封面；热门/最新排序） | 完成 |
 | 书单详情（书单内图书网格） | 完成 |
 | 图书详情（元信息 / 下载菜单 / 简介 / 评论） | 完成 |
 | 登录（邮箱密码，凭证落盘，重启自动恢复） | 完成 |
@@ -65,39 +65,54 @@ Z-Library 桌面阅读客户端，用**仓颉 + CangHui（chui）**写成，后�
 | 书卡右键菜单（打开详情 / 在网页打开 / 收藏，无需先点开） | 完成 |
 | 下载页「重试失败 N」（一键重试所有失败/停止的任务） | 完成 |
 | 书单详情显示「已加载 X/总数」分页进度 | 完成 |
-| 设置 → 关于/诊断：版本、打开日志、一键复制诊断信息 | 完成 |
 | 复制书名 / 复制链接（书卡右键菜单、详情页下载菜单） | 完成 |
-| 网络设置「连接测试」：一键测当前站点是否可达（HEAD + 5s 超时） | 完成 |
-| 下载设置「同时下载数」：每站点并发 2/4/8/16 可调，落盘并即时生效 | 完成 |
+| 下载设置只保留「下载目录」（并发/封面缓存/未完成下载卡片已删除，支持应用内选择文件夹） | 完成 |
 | 收藏页多选批量取消（全选/筛后全选/逐本切换，Esc 退出） | 完成 |
 | 书单详情「在网页打开」（用接口给的 `link`，缺省退回 `/booklist/{id}`） | 完成 |
 | 书单页搜索词可见化（工具条显示"书单搜索：…" + 清除；切页签时搜索框自动换内容） | 完成 |
 | 下载页按书名过滤（本地匹配，标题行显示"匹配 N 个"） | 完成 |
-| 界面缩放 100% / 125% / 150%（立即生效 + 落盘，重启保持） | 完成 |
 | 长列表「回到顶部」浮动按钮（滚过约一屏才出现，二级页也可用） | 完成 |
 | 详情页作者名可点：点一下搜这位作者的书 | 完成 |
-| 账号页「网站下载记录」（服务端历史，含其它设备，可分页） | 完成 |
-| 账号页「编辑资料」：改昵称 / Kindle 推送邮箱 | 完成 |
+| 下载页「本地下载 / 网站下载」分段切换（网站历史含其它设备，可分页） | 完成 |
 | 搜索筛选支持**出版年份范围**（接口的 `yearFrom`/`yearTo`，之前一直没用上） | 完成 |
-| 界面缩放快捷键：`Ctrl+=` / `Ctrl+-` 放大缩小、`Ctrl+0` 恢复 100% | 完成 |
 | 搜索结果显示**总数**（千分位；桌面"共 499 条 · 已加载 20 本"，手机只显示总数） | 完成 |
 | 全局「下载中 N · P%」悬浮胶囊（不在下载页也能看进度，点击直达下载页） | 完成 |
 | 详情页「Kindle」：把当前书发送到 Kindle 邮箱（需账号已绑定） | 完成 |
-| 账号备注（自定义标签，落盘到 accounts.json） | 完成 |
 | 视图偏好持久化（收藏排序 / 下载排序 + 状态筛选，重启保持） | 完成 |
 | 详情页「网页」打开（浏览器看完整页面） | 完成 |
-| 封面缓存管理（查看占用 / 清理 / 打开目录） | 完成 |
 | 下载记录持久化 + 打开文件 / 在文件夹中显示 / 重新下载 | 完成 |
 | 下载页排序（最近添加 / 按状态 / 按名称）与状态筛选 | 完成 |
 | 删除下载文件（二次确认，同时移除记录） | 完成 |
 | 站点连不上时的「连接失败」卡片（重试 / 去网络设置，替代无限骨架） | 完成 |
-| 记住窗口大小 / 位置 / 最大化状态（设置页可重置） | 完成 |
+| 记住窗口大小 / 位置 / 最大化状态（设置页重置入口已删除） | 完成 |
 | 单测不再写用户数据（`AppState(persist: false)`） | 修复 |
 | 快捷键帮助面板（Ctrl+K / 设置页入口） | 完成 |
-| 启动恢复上次停留的页签（`--tab=` 时以参数为准） | 完成 |
+| 启动固定首页（`--tab=` 时以参数为准；不再恢复上次页签） | 完成 |
 | 字体缺字回退（`Fonts.registerBundledFallback`：Windows 优先 msyh.ttc） | 完成 |
 | 下载列表页 | 完成（本次会话记录） |
 | 本地阅读器 | 未开始（下载后可先用系统阅读器打开） |
+
+> **2026-11 账号页调整（用户要求）**：删掉账号卡片上的「编辑资料」按钮和「账号备注」行；
+> 「网站下载记录」从账号页移到「下载」页，用顶部「本地下载 / 网站下载」分段切换
+> （本地记录只记本应用发起的下载，网站记录包含其它设备）。
+>
+> **2026-11 设置页精简（用户要求）**：显示设置里删掉「界面缩放」「关于/诊断」「窗口」
+> 「数据与配置」四块；下载设置只保留「下载目录」，删掉「下载并发」「封面缓存」「未完成下载」；
+> 搜索历史可在搜索框的历史面板里清空。
+> 同时删除所有设置卡片里的灰色说明文字（分区提示、行内 detail、站点行的"内置/自定义"副标题），
+> 只保留标题、控件和动态状态（缓存大小、错误提示等）。
+>
+> 自定义站点行改成 ZStack 覆盖布局：删除按钮叠在右侧、不再作为 TapRegion 的 HStack 兄弟，
+> 避免它被 `.fillWidth()` 的点击区域挤出卡片（用户截图"删除按钮飞出去"）。
+>
+> **2026-11 下载目录选择器**：不再依赖 Windows 系统对话框（实测会跑到屏幕右下角、
+> 底部按钮被切掉），下载目录显示条整行可点，打开应用内目录选择器：路径输入 + 前往/上一级 +
+> 子文件夹列表 +「选择此文件夹」。逻辑在 `AppState.openFolderPicker/folderPickerGo/
+> folderPickerParent/confirmFolderPicker`，单测 `folderPickerListsNavigatesAndConfirms` 覆盖进入/返回/确认。
+> 种子站同样只保留一个输入框：失去焦点即保存，右下角 toast 提示（单测
+> `textFieldBlurFiresOnceOnFocusLoss` 覆盖 blur 只触发一次）。
+> 种子站下的「状态：…」整行已删除；「重新拉取站点」的进行中/成功/失败全部走右下角 toast，
+> 不再写状态文字。
 
 ## 图标与占位图
 
@@ -760,7 +775,7 @@ pwsh -NoProfile -File scripts\shot_bottom.ps1
 | --- | --- | --- |
 | 下载页 | 只有 1 条下载记录，内容撑不满一屏 → 滚不动 | `SELINE_READ_DOWNLOADS_SEED=63` |
 | 书单详情 | 只种了 7 本书，一屏放得下 → 滚不动 | 新增 `SELINE_READ_BOOKLIST_BOOKS`（压测用 40） |
-| 账号页 | 没种账号时页面很矮 → 滚不动 | `SELINE_READ_ACCOUNT_NOTE=1` 种两个账号 |
+| 账号页 | 没种账号时页面很矮 → 滚不动 | `SELINE_READ_ACCOUNT_NOTE=1` + `SELINE_READ_ACCOUNT_SEED_COUNT=8` |
 
 修完 9 个页面**全部** `ok (page, scrolled)` —— 之前那些"17ms 很好"的数字里，
 至少有三个页面量的是**静止页**，等于没量。
@@ -1306,47 +1321,49 @@ RESULT: PASS -- steady-state: ws 227 -> 226.9MB (0%), handles 782 -> 779 (delta 
 > "README index: 0"）。脚本里改成显式 `[System.IO.File]::ReadAllText(..., UTF8)`，
 > 写回也用无 BOM UTF-8（`Set-Content -Encoding utf8` 在 5.1 会加 BOM，污染 diff）。
 
-## 验收探针索引（共 136 个）
+## 验收探针索引（共 139 个）
 
 `probeEnv()` 读的全部环境变量开关（`--perf`/`--shot` 这类命令行参数见「验收开关」小节）。
 这份清单由 `scripts/check_probe_docs.ps1` 与代码比对，**新增探针忘了写文档会被它挑出来**。
 
 | 探针 | 探针 | 探针 | 探针 |
 | --- | --- | --- | --- |
-| `SELINE_READ_ACCOUNT_BADGE` | `SELINE_READ_DETAIL_COMMENTS` | `SELINE_READ_HISTORY_SELECT` | `SELINE_READ_SEARCH_AUTHOR` |
-| `SELINE_READ_ACCOUNT_NOTE` | `SELINE_READ_DETAIL_DESC_PARAS` | `SELINE_READ_HOME_SCROLL` | `SELINE_READ_SEARCH_FILTERS` |
-| `SELINE_READ_ALLOW_CONFIG_WRITE` | `SELINE_READ_DETAIL_LONG` | `SELINE_READ_HOME_SEARCH` | `SELINE_READ_SEARCH_HISTORY_SEED` |
-| `SELINE_READ_ASK_CLEAN_PARTIAL` | `SELINE_READ_DETAIL_ONLY` | `SELINE_READ_KINDLE_BUTTON` | `SELINE_READ_SEARCH_RACE_B` |
-| `SELINE_READ_ASK_DELETE` | `SELINE_READ_DETAIL_SCROLL` | `SELINE_READ_KINDLE_MENU` | `SELINE_READ_SEARCH_RACE_DELAY_MS` |
-| `SELINE_READ_ASSETS` | `SELINE_READ_DETAIL_SECTION` | `SELINE_READ_KINDLE_SECTION` | `SELINE_READ_SEARCH_SCROLL` |
-| `SELINE_READ_AUTO_DOWNLOAD` | `SELINE_READ_DOWNLOAD_BOOK_MS` | `SELINE_READ_LIGHT` | `SELINE_READ_SEARCH_TIMEOUT_SHOT` |
-| `SELINE_READ_BACK_MS` | `SELINE_READ_DOWNLOAD_CONCURRENCY` | `SELINE_READ_LONG_TEXT` | `SELINE_READ_SEED_AUDIT` |
-| `SELINE_READ_BADGE_UNSAVE` | `SELINE_READ_DOWNLOAD_DIR` | `SELINE_READ_MAXIMIZE` | `SELINE_READ_SERVER_DOWNLOADS` |
-| `SELINE_READ_BOOK_MENU` | `SELINE_READ_DOWNLOAD_FILTER` | `SELINE_READ_MOBILE_DETAIL_SECTION` | `SELINE_READ_SERVER_DOWNLOADS_SEED` |
-| `SELINE_READ_BOOKLIST_BOOKS` | `SELINE_READ_DOWNLOAD_QUERY` | `SELINE_READ_OFFLINE` | `SELINE_READ_SETTINGS_SCROLL` |
-| `SELINE_READ_BOOKLIST_DETAIL` | `SELINE_READ_DOWNLOAD_SCROLL` | `SELINE_READ_OPEN_BOOKLIST_INDEX` | `SELINE_READ_SETTINGS_TAB` |
-| `SELINE_READ_BOOKLIST_DETAIL_LONG` | `SELINE_READ_DOWNLOAD_STATES` | `SELINE_READ_OPEN_DL_MENU_AFTER_MS` | `SELINE_READ_SHORTCUT_HELP` |
-| `SELINE_READ_BOOKLIST_MORE_MS` | `SELINE_READ_DOWNLOAD_STOP_INDEX` | `SELINE_READ_OPEN_FAVORITE_INDEX` | `SELINE_READ_SHORTCUT_TEST` |
-| `SELINE_READ_BOOKLIST_ORDER` | `SELINE_READ_DOWNLOAD_STOP_MS` | `SELINE_READ_OPEN_POPULAR_INDEX` | `SELINE_READ_SKELETON` |
-| `SELINE_READ_BOOKLIST_QUERY` | `SELINE_READ_DOWNLOAD_URL` | `SELINE_READ_OPEN_RELATED_MS` | `SELINE_READ_SMOKE_TOUR` |
-| `SELINE_READ_BOOKLIST_SEARCH` | `SELINE_READ_DOWNLOADS_PERSIST` | `SELINE_READ_OPEN_SEARCH_FILTER` | `SELINE_READ_SWITCH_SITE` |
-| `SELINE_READ_BOOKLISTS_COUNT` | `SELINE_READ_DOWNLOADS_SEED` | `SELINE_READ_OPEN_SEARCH_HISTORY` | `SELINE_READ_TEST_CONNECTION` |
-| `SELINE_READ_BOOKLISTS_MINE` | `SELINE_READ_EMPTY_DATA` | `SELINE_READ_OPEN_SEARCH_INDEX` | `SELINE_READ_TEST_DL` |
-| `SELINE_READ_CLEAN_PARTIAL_DOWNLOADS` | `SELINE_READ_FAKE_ACCOUNTS` | `SELINE_READ_PROFILE_EDIT` | `SELINE_READ_TEST_DL_TWICE` |
-| `SELINE_READ_CLEAR_RECORDS` | `SELINE_READ_FAKE_COUNT` | `SELINE_READ_RAIL_TOGGLE_MS` | `SELINE_READ_TEST_MOCK_RACE` |
-| `SELINE_READ_CLEAR_SEARCH_MS` | `SELINE_READ_FAKE_DETAIL` | `SELINE_READ_REFRESH_SITE` | `SELINE_READ_TEST_NAV` |
-| `SELINE_READ_CLICK_DOWNLOAD_MS` | `SELINE_READ_FAKE_LOGGED_IN` | `SELINE_READ_REMOVE_ACCOUNT` | `SELINE_READ_TEST_OFFLINE_RECOVERY` |
-| `SELINE_READ_CLIENT_RETIRE_MS` | `SELINE_READ_FAKE_SEARCH` | `SELINE_READ_SAVED_BADGE` | `SELINE_READ_TEST_RACE` |
-| `SELINE_READ_CLIENT_STALL_TEST` | `SELINE_READ_FAKE_SEARCH_PAGE` | `SELINE_READ_SCAN_DIR` | `SELINE_READ_TEST_SEARCH_PAGING` |
-| `SELINE_READ_COMMENTS_LONG` | `SELINE_READ_FALLBACK_FONT` | `SELINE_READ_SCAN_DIR_SHOT` | `SELINE_READ_TEST_STALE` |
-| `SELINE_READ_COPY_BOOK_LINK` | `SELINE_READ_FAVORITE_MS` | `SELINE_READ_SCROLL` | `SELINE_READ_THEME_MS` |
-| `SELINE_READ_COPY_DIAG` | `SELINE_READ_FAVORITE2_MS` | `SELINE_READ_SCROLL_AFTER_MS` | `SELINE_READ_THEME_TOGGLE_MS` |
-| `SELINE_READ_COVER_CAP` | `SELINE_READ_FAVORITES_FILTER` | `SELINE_READ_SCROLL_PERF` | `SELINE_READ_TOAST_TEST` |
-| `SELINE_READ_CYCLE_DETAIL` | `SELINE_READ_FAVORITES_SEED` | `SELINE_READ_SCROLL_PERF_DELAY_MS` | `SELINE_READ_TOGGLE_THEME_MS` |
-| `SELINE_READ_CYCLE_MS` | `SELINE_READ_FAVORITES_SEED_COUNT` | `SELINE_READ_SCROLL_PERF_TARGET` | `SELINE_READ_UI_SCALE` |
-| `SELINE_READ_CYCLE_TABS` | `SELINE_READ_FAVORITES_SELECT` | `SELINE_READ_SCROLL_RESTORE` | `SELINE_READ_VIEW_PREFS` |
-| `SELINE_READ_DELETABLE_DOWNLOAD` | `SELINE_READ_FORCE_ERRORS` | `SELINE_READ_SCROLL_TOP` | `ZLIB_TEST_EMAIL` |
-| `SELINE_READ_DESC_OFFSET` | `SELINE_READ_FORCE_TAB` | `SELINE_READ_SEARCH` | `ZLIB_TEST_PASSWORD` |
+| `SELINE_READ_ACCOUNT_BADGE` | `SELINE_READ_DETAIL_DESC_PARAS` | `SELINE_READ_HOME_SCROLL` | `SELINE_READ_SEARCH_AUTHOR` |
+| `SELINE_READ_ACCOUNT_NOTE` | `SELINE_READ_DETAIL_LONG` | `SELINE_READ_HOME_SEARCH` | `SELINE_READ_SEARCH_FILTERS` |
+| `SELINE_READ_ACCOUNT_SEED_COUNT` | `SELINE_READ_DL_FORMAT_COUNT` | | | |
+| `SELINE_READ_DETAIL_ONLY` | `SELINE_READ_KINDLE_BUTTON` | `SELINE_READ_SEARCH_HISTORY_SEED` |
+| `SELINE_READ_ALLOW_CONFIG_WRITE` | `SELINE_READ_DETAIL_SCROLL` | `SELINE_READ_KINDLE_MENU` | `SELINE_READ_SEARCH_RACE_B` |
+| `SELINE_READ_ASK_CLEAN_PARTIAL` | `SELINE_READ_DETAIL_SECTION` | `SELINE_READ_KINDLE_SECTION` | `SELINE_READ_SEARCH_RACE_DELAY_MS` |
+| `SELINE_READ_ASK_DELETE` | `SELINE_READ_DOWNLOAD_BOOK_MS` | `SELINE_READ_LIGHT` | `SELINE_READ_SEARCH_SCROLL` |
+| `SELINE_READ_ASSETS` | `SELINE_READ_DOWNLOAD_CONCURRENCY` | `SELINE_READ_LOGIN_DIALOG` | `SELINE_READ_SEARCH_TIMEOUT_SHOT` |
+| `SELINE_READ_AUTO_DOWNLOAD` | `SELINE_READ_DOWNLOAD_DIR` | `SELINE_READ_LONG_TEXT` | `SELINE_READ_SEED_AUDIT` |
+| `SELINE_READ_BACK_MS` | `SELINE_READ_DOWNLOAD_FILTER` | `SELINE_READ_MAXIMIZE` | `SELINE_READ_SERVER_DOWNLOADS` |
+| `SELINE_READ_BADGE_UNSAVE` | `SELINE_READ_DOWNLOAD_QUERY` | `SELINE_READ_MOBILE_DETAIL_SECTION` | `SELINE_READ_SERVER_DOWNLOADS_SEED` |
+| `SELINE_READ_BOOK_MENU` | `SELINE_READ_DOWNLOAD_SCROLL` | `SELINE_READ_OFFLINE` | `SELINE_READ_SETTINGS_SCROLL` |
+| `SELINE_READ_BOOKLIST_BOOKS` | `SELINE_READ_DOWNLOAD_STATES` | `SELINE_READ_OPEN_BOOKLIST_INDEX` | `SELINE_READ_SETTINGS_TAB` |
+| `SELINE_READ_BOOKLIST_DETAIL` | `SELINE_READ_DOWNLOAD_STOP_INDEX` | `SELINE_READ_OPEN_DL_MENU_AFTER_MS` | `SELINE_READ_SHORTCUT_HELP` |
+| `SELINE_READ_BOOKLIST_DETAIL_LONG` | `SELINE_READ_DOWNLOAD_STOP_MS` | `SELINE_READ_OPEN_FAVORITE_INDEX` | `SELINE_READ_SHORTCUT_TEST` |
+| `SELINE_READ_BOOKLIST_MORE_MS` | `SELINE_READ_DOWNLOAD_URL` | `SELINE_READ_OPEN_POPULAR_INDEX` | `SELINE_READ_SKELETON` |
+| `SELINE_READ_BOOKLIST_ORDER` | `SELINE_READ_DOWNLOADS_PERSIST` | `SELINE_READ_OPEN_RELATED_MS` | `SELINE_READ_SMOKE_TOUR` |
+| `SELINE_READ_BOOKLIST_QUERY` | `SELINE_READ_DOWNLOADS_SEED` | `SELINE_READ_OPEN_SEARCH_FILTER` | `SELINE_READ_SWITCH_SITE` |
+| `SELINE_READ_BOOKLIST_SEARCH` | `SELINE_READ_DOWNLOADS_SOURCE` | `SELINE_READ_OPEN_SEARCH_HISTORY` | `SELINE_READ_TEST_CONNECTION` |
+| `SELINE_READ_BOOKLISTS_COUNT` | `SELINE_READ_EMPTY_DATA` | `SELINE_READ_OPEN_SEARCH_INDEX` | `SELINE_READ_TEST_DL` |
+| `SELINE_READ_CLEAN_PARTIAL_DOWNLOADS` | `SELINE_READ_FAKE_ACCOUNTS` | `SELINE_READ_PICK_FOLDER` | `SELINE_READ_TEST_DL_TWICE` |
+| `SELINE_READ_CLEAR_RECORDS` | `SELINE_READ_FAKE_COUNT` | `SELINE_READ_PROFILE_EDIT` | `SELINE_READ_TEST_MOCK_RACE` |
+| `SELINE_READ_CLEAR_SEARCH_MS` | `SELINE_READ_FAKE_DETAIL` | `SELINE_READ_RAIL_TOGGLE_MS` | `SELINE_READ_TEST_NAV` |
+| `SELINE_READ_CLICK_DOWNLOAD_MS` | `SELINE_READ_FAKE_LOGGED_IN` | `SELINE_READ_REFRESH_SITE` | `SELINE_READ_TEST_OFFLINE_RECOVERY` |
+| `SELINE_READ_CLIENT_RETIRE_MS` | `SELINE_READ_FAKE_SEARCH` | `SELINE_READ_REMOVE_ACCOUNT` | `SELINE_READ_TEST_RACE` |
+| `SELINE_READ_CLIENT_STALL_TEST` | `SELINE_READ_FAKE_SEARCH_PAGE` | `SELINE_READ_SAVED_BADGE` | `SELINE_READ_TEST_SEARCH_PAGING` |
+| `SELINE_READ_COMMENTS_LONG` | `SELINE_READ_FALLBACK_FONT` | `SELINE_READ_SCAN_DIR` | `SELINE_READ_TEST_STALE` |
+| `SELINE_READ_COPY_BOOK_LINK` | `SELINE_READ_FAVORITE_MS` | `SELINE_READ_SCAN_DIR_SHOT` | `SELINE_READ_THEME_MS` |
+| `SELINE_READ_COPY_DIAG` | `SELINE_READ_FAVORITE2_MS` | `SELINE_READ_SCROLL` | `SELINE_READ_THEME_TOGGLE_MS` |
+| `SELINE_READ_COVER_CAP` | `SELINE_READ_FAVORITES_FILTER` | `SELINE_READ_SCROLL_AFTER_MS` | `SELINE_READ_TOAST_TEST` |
+| `SELINE_READ_CYCLE_DETAIL` | `SELINE_READ_FAVORITES_SEED` | `SELINE_READ_SCROLL_PERF` | `SELINE_READ_TOGGLE_THEME_MS` |
+| `SELINE_READ_CYCLE_MS` | `SELINE_READ_FAVORITES_SEED_COUNT` | `SELINE_READ_SCROLL_PERF_DELAY_MS` | `SELINE_READ_UI_SCALE` |
+| `SELINE_READ_CYCLE_TABS` | `SELINE_READ_FAVORITES_SELECT` | `SELINE_READ_SCROLL_PERF_TARGET` | `SELINE_READ_VIEW_PREFS` |
+| `SELINE_READ_DELETABLE_DOWNLOAD` | `SELINE_READ_FORCE_ERRORS` | `SELINE_READ_SCROLL_RESTORE` | `ZLIB_TEST_EMAIL` |
+| `SELINE_READ_DESC_OFFSET` | `SELINE_READ_FORCE_TAB` | `SELINE_READ_SCROLL_TOP` | `ZLIB_TEST_PASSWORD` |
+| `SELINE_READ_DETAIL_COMMENTS` | `SELINE_READ_HISTORY_SELECT` | `SELINE_READ_SEARCH` |  |
 
 ## 导航
 
@@ -1405,6 +1422,9 @@ submitSearch: '三体' order='' lang='chinese' ext='epub' yearFrom=2008 yearTo=2
 
 ## 账号页「编辑资料」（昵称 / Kindle 邮箱）
 
+> 2026-11 按用户要求：账号卡片上的「编辑资料」按钮已移除（连同「账号备注」行），
+> 底层弹窗/保存逻辑保留在代码里但没有入口；下面的记录是历史实现。
+
 `zlibraryAPI4CJ` 早就有 `UserApi.update(email/password/name/kindleEmail)`，但应用一直没有入口 ——
 账号页只能看昵称、看配额，想改必须去网页端。
 
@@ -1430,32 +1450,46 @@ probe: profile edit open=true tab=5
 "弹窗预填 + 校验分支 + 未登录分支"（单测覆盖），保存请求本身沿用 `UserApi.update` 的既有测试。
 以后要做端到端验证，需要用户同意用一个可接受的昵称（比如先改成同名再改回）。
 
-## 账号页「网站下载记录」
+## 网站下载记录（现位于「下载」页）
 
 本地「下载」页只记**本应用发起**的下载，换机器/重装就没了；Z-Library 服务端其实记着
 这个账号在**任意设备**上的下载历史（`GET /eapi/user/book/downloaded`），之前完全没用上。
 
-- 账号页账号卡片下面新增区块「网站下载记录」：
-  - 首次进入懒加载 24 本，滚到底自动加载下一页（`LoadMoreNotice`），顶部显示已加载数量；
-  - 「刷新」按钮重新拉取（`reset`）；
+- 「下载」页顶部用 `SelineSegmented` 固定分段切换「本地下载 / 网站下载」（最初放在账号页，
+  按用户要求移入下载页；分段在滚动区外，列表很长时也能随时切回）：
+  - 网站分段首次进入懒加载 24 本，滚到底自动加载下一页（`LoadMoreNotice`），
+    加载前弹「正在加载更多网站下载记录…」Toast（和书单页一致）；
+  - 顶部不再有「N 本 / 刷新 / 说明」条：有数据时直接是卡片网格；
+  - 加载中 = 居中转圈 + 「正在加载网站下载记录…」；未登录 = 居中「登录后查看」+ 登录按钮；
+    空列表 = 居中「这个账号还没有下载过书」+ 刷新按钮；出错 = 居中错误卡 + 重试；
   - 点击卡片进详情页（和收藏页同一套 `bookGrid`）；
+  - **背景与首页书墙一致**：卡片直接铺在页面背景上，不再给整块列表套一层白色卡片背景；
   - 换号/登出会清空（`invalidateServerDownloads()`，跟收藏的 `favoritesLoaded` 一起重置）；
   - 分页合并用 `mergeBookCells()` 按 id 去重：服务端分页在"边下边看"时可能重复给出同一本，
     直接 append 会出现两张一样的卡（单测覆盖）。
-- 说明文案写明"含其它设备；本机「下载」页只记本应用发起的下载"，避免和本地记录混淆。
+- 说明文案写明"含其它设备；本机「下载」只记本应用发起的下载"，避免和本地记录混淆。
 
 实测（`SELINE_READ_SERVER_DOWNLOADS=1`，真实账号）：
 
 ```
-server downloads: page=1 count=24 total=103 next=2 emptyCovers=0 sampleCover='https://...jpg'
+server downloads: page=1 count=24 total=104 next=2 emptyCovers=0 sampleCover='https://...jpg'
 ```
 
-即该账号网站上有 **103 条**下载记录，首屏 24 本；截图确认标题/作者/封面位都正常渲染。
+即该账号网站上有 **104 条**下载记录，首屏 24 本；截图确认标题/作者/封面位都正常渲染。
 
-**已知上游问题**：该接口返回的封面 URL 路径是坏的（形如 `.../collections//<hash>.jpg`，
-双斜杠；把各种可能路径都试过仍然 404），所以这批卡片显示**占位封面**。这是接口数据问题，
-不是渲染问题（`emptyCovers=0` 说明 URL 非空、只是取不到图）。日志里保留了 `emptyCovers` 与
-`sampleCover` 便于以后接口修好后快速确认。
+### 封面 URL 修复（2026-11）
+
+该接口返回的封面路径少了一段 collection 名：
+
+```
+https://<cover-cdn>/covers299/collections//<hash>.jpg    ← API 返回
+https://<cover-cdn>/covers299/collections/genesis/<hash>.jpg  ← 真实路径
+```
+
+`normalizeCoverUrl()` 现在把 `/collections//` 补成 `/collections/genesis/`，首屏 24 本里
+**8 本**能直接显示真实封面（其余是上游本来就没有封面文件：把 `genesis`、`covers200/100/50`、
+其它 CDN 域名、`md5/sha256/hash` 各种文件名都试过，CDN 仍 404，只能显示占位图）。
+日志里保留 `emptyCovers` / `sampleCover` 便于以后接口修好后快速确认。
 
 ## 详情页作者可点 → 搜这位作者
 
@@ -1494,7 +1528,6 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 | 真实评论 | `OPEN_POPULAR_INDEX=0` + 延迟切到评论（`SELINE_READ_DETAIL_SECTION=1`） | `comments loaded: offset=0 count=88 disabled=false`，截图显示 88 条真实评论（自绘 CommentRowView 在真实数据下渲染正常） |
 | 真实书单详情 | `SELINE_READ_OPEN_BOOKLIST_INDEX=0` | 打开「Sewing, Fashion, making clothing」：作者 GoldenGryphon、**214 本书 · 已加载 40/214**、真实简介 + 封面 |
 | 书单详情分页 | `SELINE_READ_BOOKLIST_MORE_MS=6000` | `booklist detail: page=1 count=20 total=214 next=2` → `page=2 count=20 next=3`，列表 20 → 40（追加而非替换） |
-| 我的书单 | `SELINE_READ_BOOKLISTS_MINE=1` | `booklists: load page=1 mine=true`，本账号 0 份书单 → 空态正常显示（见下方修复） |
 | 搜索筛选 | `SELINE_READ_HOME_SEARCH=三体` + `SELINE_READ_SEARCH_FILTERS="\|english\|pdf"` | 日志 `submitSearch: '三体' order='' lang='english' ext='pdf'`；结果页筛选行显示「默认排序 · 英语 · PDF」，返回的全是英文 PDF |
 | 书单搜索 | `SELINE_READ_BOOKLIST_SEARCH=sewing` | `booklists: load page=1 query='sewing'` → `cells=10`（另测「三体」→ 5 份） |
 | 相关书籍 | `OPEN_POPULAR_INDEX=0` + 延迟切「相关书籍」 | `related loaded: count=24` |
@@ -1506,7 +1539,10 @@ submitSearch: '罗伯特·戴博德' order='' lang='' ext=''
 因为账号上次停在书单页，搜索走了书单分支。这是**设计如此**（`submitSearch` 按当前页签分流），
 但做验收时必须先切回热门页，所以加了 `SELINE_READ_HOME_SEARCH=<kw>` 探针（先 `setRootTab(TAB_HOME)` 再搜）。
 
-### 真实数据发现并修掉的两个 UX 问题
+### 真实数据发现并修掉的两个 UX 问题（「我的书单」后已按用户要求删除）
+
+> 2026-11 用户要求删除「我的书单」：书单页现在只有公开书单（热门/最新排序）。
+> 下面两条是当时「我的书单」范围内的历史修复记录，保留作背景。
 
 1. **「我的书单」为空时文案错**：原来显示「没有找到书单 / 换个关键词，或稍后重试」——
    那是"搜索无结果"的文案。现在按范围区分：「你还没有书单 / 在网页端（z-library）创建书单后，
@@ -1733,6 +1769,10 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
 - 滑块最小 20px，偏移越界也会夹回，不会画到卡片外。
 
 手机端**不加**内部滚动：简介直接整段排版、由页面整体滚动（用户之前明确要求过）。
+
+> 2026-11 修复：滚轮方向原来写反了（`offset + wheelY * 48`）。chui 的滚轮
+> **向下 `wheelY` 为负**，现在统一走纯函数 `descOffsetAfterWheel()`（`offset - wheelY * 48`），
+> 向下滚 = 看后面的文字。单测 `descOffsetFollowsWheelDirection` 覆盖。
 
 验证：单测 `descScrollThumbGeometry`（不超出不画 / 按比例算高度 / 顶部贴顶 / 底部贴底 /
 超长内容不小于最小高度 / 偏移越界夹回）→ `cjpm test` **122/122**；
@@ -2031,6 +2071,9 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
 > 所以只验证到 UI 条件与守卫分支；请求本身沿用既有 `BookApi.sendTo`。
 
 ## 换号时再补两项：星标集合 / 书单范围
+
+> 历史记录：「我的书单」及其 `booklistsMine` 状态已按用户要求删除；下面提到它的地方
+> 只用于说明当时的账号数据清理思路，代码里已不存在。
 
 继续 audit 账号维度的数据，又发现两处：
 
@@ -2460,8 +2503,8 @@ PowerShell `Get-Clipboard` 读系统剪贴板，验证两个功能真的写进�
 | 页签 | 内容 |
 | --- | --- |
 | 显示设置 | 深浅色主题（切换时从按钮位置向外辐射切换） + 账号登录 |
-| 下载设置 | 下载目录（可编辑、自动创建、持久化） |
-| 网络设置 | 官方地址（前端内置 3 个，不可编辑） + 自定义站（数组，可增删） + 种子站（单值） + 「重新拉取站点」 |
+| 下载设置 | 下载目录（整行点击打开应用内选择器，放大镜/按钮都删掉） |
+| 网络设置 | 官方地址（前端内置 3 个，不可编辑） + 自定义站（数组，可增删） + 种子站（单输入框，失焦保存） + 「重新拉取站点」 |
 
 配置持久化在 `~/.seline-app/SelineRead/config.json`，**按设置页分类分组**（CJson 序列化，不平铺）：
 
@@ -2545,10 +2588,10 @@ $env:SELINE_READ_SCROLL_TOP="1"              # 收藏页 24 本 + 滚到 600（�
 $env:SELINE_READ_DETAIL_ONLY="40"            # 打开假详情屏（评论几条），配合 --perf 量详情页帧时间
 $env:SELINE_READ_OPEN_BOOKLIST_INDEX="0"     # 等书单列表加载后打开第 n 份（真实数据）
 $env:SELINE_READ_BOOKLIST_MORE_MS="6000"     # 打开书单后 6s 触发「加载更多」书（验证分页）
-$env:SELINE_READ_BOOKLISTS_MINE="1"          # 切到「我的书单」（需登录态）
+$env:SELINE_READ_BOOKLIST_QUERY="三体"        # 书单页搜索词（走 papi）
 $env:SELINE_READ_HOME_SEARCH="三体"          # 先切热门页再搜书（避免书单页签分流到书单搜索）
 $env:SELINE_READ_SEARCH_AUTHOR="某作者"       # 点作者名搜书（和详情页作者链接同一路径）
-$env:SELINE_READ_SERVER_DOWNLOADS="1"        # 账号页拉取「网站下载记录」（服务端历史）
+$env:SELINE_READ_SERVER_DOWNLOADS="1"        # 下载页拉取「网站下载记录」（服务端历史）
 $env:SELINE_READ_PROFILE_EDIT="1"           # 账号页打开「编辑资料」弹窗（截图用，不保存）
 $env:SELINE_READ_ACCOUNT_BADGE="premium"     # 强制账号徽标（premium / unconfirmed）截图用
 $env:SELINE_READ_CLEAR_RECORDS="1"           # 种 6 条下载记录并弹「清空记录」确认框
@@ -2570,10 +2613,12 @@ $env:SELINE_READ_BOOKLIST_SEARCH="sewing"    # 真实书单搜索（走标题栏
 $env:SELINE_READ_DOWNLOADS_SEED="63"         # 种 63 条下载记录（配合 --tab=3 --perf 量下载页）
 $env:SELINE_READ_SCROLL_PERF_TARGET="downloads"  # 下载页滚动压测
 $env:SELINE_READ_DOWNLOAD_FILTER="1"         # 下载页状态筛选（0 全部 / 1 进行中 / 2 已结束）
+$env:SELINE_READ_DOWNLOADS_SOURCE="1"        # 下载页分段：0 本地下载 / 1 网站下载记录
 $env:SELINE_READ_DOWNLOAD_SCROLL="2000"      # 截图用：把下载列表滚到指定位置（验证无空洞）
 $env:SELINE_READ_DETAIL_COMMENTS="20"        # 详情滚动压测的评论条数（默认 20）
 $env:SELINE_READ_DETAIL_DESC_PARAS="0"       # 假详情简介段落数（0 = 短简介，分离排版成本）
-$env:SELINE_READ_ACCOUNT_NOTE="1"            # 账号页假账号（带备注）；=open 再打开备注弹窗
+$env:SELINE_READ_ACCOUNT_NOTE="1"            # 账号页假账号；=open 打开备注弹窗
+$env:SELINE_READ_ACCOUNT_SEED_COUNT="8"      # 假账号条数（账号页滚动压测要撑高）
 $env:SELINE_READ_SEARCH_FILTERS="year|chinese|epub"   # 种入搜索筛选（不重搜）
 $env:SELINE_READ_OPEN_SEARCH_FILTER="1"   # 展开筛选面板（配合上面的假搜索页）
 $env:SELINE_READ_SHORTCUT_TEST="escape"   # 启动 2.5s 后驱动一次 Esc 逻辑（escape / reload）
@@ -2605,7 +2650,7 @@ $env:SELINE_READ_CYCLE_MS="900"           # 每次循环里详情停留时长
 | `SELINE_READ_HOME_SCROLL` / `SELINE_READ_SEARCH_SCROLL` / `SELINE_READ_DESC_OFFSET` | 直接设首页/搜索滚动位置、简介滚动偏移（截图/滚动验收） |
 | `SELINE_READ_OPEN_RELATED_MS` / `SELINE_READ_BACK_MS` | 延时点「相关书籍」第一本 / 延时从详情返回 |
 | `SELINE_READ_MOBILE_DETAIL_SECTION=0..3` | 手机详情分段（信息/简介/评论/相关），详情加载完再切 |
-| `SELINE_READ_FORCE_TAB=0..5` | 可靠停在第 n 个页签（延迟设置，避免被 `restoreLastTab` 覆盖） |
+| `SELINE_READ_FORCE_TAB=0..5` | 可靠停在第 n 个页签（延迟设置，避免和启动页签初始化抢跑） |
 | `SELINE_READ_BOOKLISTS_COUNT=40` | 书单页压测卡片数（配合 `SCROLL_PERF_TARGET=booklists`） |
 | `SELINE_READ_FAKE_COUNT=500` | 搜索假结果条数（虚拟化压测，配合 `SCROLL_PERF_TARGET=search`） |
 
@@ -2614,9 +2659,14 @@ $env:SELINE_READ_CYCLE_MS="900"           # 每次循环里详情停留时长
 | 快捷键 | 作用 |
 | --- | --- |
 | `Ctrl+F` | 聚焦标题栏搜索框 |
+| `Ctrl+K` | 打开 / 关闭快捷键面板 |
 | `Ctrl+R` | 刷新当前列表（搜索态重搜；收藏/书单/热门各自重拉；二级页面提示先 Esc） |
-| `Ctrl+1..6` | 切换一级页签（热门 / 收藏 / 书单 / 下载 / 设置 / 账号） |
+| `Ctrl+H` | 打开搜索历史 |
+| `↑ / ↓ / Home / End` | 搜索历史面板：选择条目（首尾环绕） |
+| `Enter / Delete` | 搜索历史面板：搜索 / 删除选中 |
 | `Esc` | 按层级关闭：筛选面板 → 搜索历史 → 下载菜单 → 登录框 → 详情 → 书单详情 → 退出搜索 |
+| 鼠标侧键 / 返回键 | 二级页面返回 |
+| 双击标题栏 | 最大化 / 还原 |
 
 实现要点：
 
@@ -2677,17 +2727,18 @@ $env:SELINE_READ_CYCLE_MS="900"           # 每次循环里详情停留时长
 ## 快捷键帮助
 
 - `Ctrl+K` 随时打开/关闭；设置 → 显示 → 「键盘快捷键 → 查看」也能进；
-- 面板列出 Ctrl+F / Ctrl+K / Ctrl+R / Ctrl+1..6 / Esc 逐层返回 / 侧键返回 / 双击标题栏最大化；
+- 面板列出 Ctrl+F / Ctrl+K / Ctrl+R / Ctrl+H / 历史面板键 / Esc 逐层返回 / 侧键返回 / 双击标题栏；
+- 内容整体居中；底部不再有「知道了」按钮，用右上角「关闭」、Esc 或点遮罩关闭；
 - Esc 的优先级里它排**最前**（先关帮助面板，再关筛选/历史/菜单/登录框/详情）；
 - 手机端每行改成"按键一行、说明一行"：两列布局在 390 宽下说明文字会溢出卡片（实测截图确认）。
 
-## 启动恢复上次页签
+## 启动固定首页（不再恢复上次页签）
 
-- 切页签时把页签名写进 `config.json` 的 `display.lastTab`（和 `savedLastTab` 比较，没变就不写盘）；
-- 启动时若**没有**显式 `--tab=N`（截图/验收场景），`restoreLastTab()` 恢复到上次那一页；
-  越界值由 `validTabIndex` 夹回 0（手改配置/旧版本残留不会落到不存在的页面）；
-- 实测：`--tab=3` 启动一次后 `display.lastTab=3`，再不带 `--tab` 启动日志出现
-  `restored last tab: 3`、窗口直接停在下载页（截图确认）。
+用户要求"每次启动都是首页"，所以：
+
+- 切页签**不再**写 `config.json` 的 `display.lastTab`（保存时统一写 0，旧文件里的残留值也会被清掉）；
+- 启动时若**没有**显式 `--tab=N`，直接 `setRootTab(TAB_HOME)`，不再调用 `restoreLastTab()`；
+- `--tab=N` 仍然生效（截图/验收要停在指定页签时用），`SELINE_READ_FORCE_TAB` 也可用。
 
 ## 全页面冒烟巡检
 
@@ -2793,6 +2844,9 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 ```
 
 ## 界面缩放
+
+> 2026-11 用户要求：显示设置里的「界面缩放」整块已删除（底层缩放状态和快捷键保留，
+> 但设置页不再提供 100/125/150% 三档）。下面是当时的实现记录。
 
 - 设置 → 显示 → 「界面缩放 → 缩放比例」：100% / 125% / 150%；
 - **立即生效**：调 `DesktopApp.setScaling(WindowScaleSettings(followSystem: true, zoom))`，
@@ -2906,6 +2960,9 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 
 ## 下载并发（下载设置）
 
+> 2026-11 用户要求删除「下载并发」卡片：设置页不再有这个入口；并发状态/配置与
+> `SELINE_READ_DOWNLOAD_CONCURRENCY` 探针保留，仅无 UI。
+
 - 下载设置里「同时下载数」：点一下换一档 `2 → 4 → 8 → 16 → 2`，落盘到
   `config.json → download.concurrency`（0/未写 = 库默认 16）；
 - 立即调 `selineDownload.setMaxConnectionsPerHost(n)`：**调大即时生效**；库的实现是
@@ -2915,7 +2972,53 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 实测（`SELINE_READ_DOWNLOAD_CONCURRENCY=4`）：日志 `download concurrency -> 4`，
 `config.json` 里出现 `"concurrency": 4`（截图里按钮显示「4 个」）。验证后已把用户配置还原。
 
+## 系统代理（已下沉到 LinderHttp）
+
+LinderHttp 2.0 现在默认跟随系统静态代理（在 `linderHttp.http` 公共包里做运行时探测，
+不使用 `@When`，也不要求使用方额外依赖）：
+
+- Windows：注册表 Internet Settings 的 `ProxyEnable` + `ProxyServer`；
+- macOS：`scutil --proxy`；
+- Linux：GNOME `gsettings` 的 manual 代理；
+- OpenHarmony / Android / iOS：没有统一接口，回退环境变量。
+
+优先级：显式 `httpProxy/httpsProxy` > `HTTP_PROXY` 等环境变量 > 系统静态代理。
+PAC（`AutoConfigURL`）不做静态解析。seline_read 不再自己读代理，全部交给 LinderHttp 默认行为；
+如需关闭，LinderHttp 提供 `useSystemProxy(false)` / `noProxy()`。
+
+### 官方地址被风控时自动降级
+
+官方域名（`zh.z-library.sk` / `zh.z-lib.sk` / `zh.1lib.sk`）目前会被 DiamWall 挑战：
+先 307、保留 Cookie 后返回 517 HTML，eapi 拿不到 JSON。应用**不尝试绕过挑战**，而是：
+
+- 启动探测/首屏/详情收到 HTML 挑战页（`BadResponse` / `Forbidden`）时；
+- 自动切到用户配置的自定义站点；没有自定义站点则切到种子站；
+- 切站后重建客户端并重新加载首页/当前页，同时 toast 提示「官方站点被风控，已切换到 …」。
+
+这样官方线路被风控时不会卡在错误页；自定义站点仍然正常工作。
+
+### 抓包代理开启 HTTPS 解密后请求失败
+
+LinderHttp 默认 TLS 已改为读取**操作系统根证书库**（Windows 证书存储、macOS Keychain、
+Linux CA bundle）。把抓包工具根证书装进系统「受信任的根证书颁发机构」后，应用直接可用，
+不需要再改应用配置。
+
+如果不想装系统证书，也可以显式指定：
+
+```powershell
+# 导出抓包工具根证书为 PEM，仅本应用信任
+$env:SELINE_READ_CA_FILE = "C:\path\to\capture-ca.pem"
+# 或者仅本地临时调试（不安全）
+$env:SELINE_READ_TRUST_ALL = "1"
+```
+
+`SELINE_READ_CA_FILE` 会通过 `ZlibClientConfig.caPem` 转成 LinderHttp 的
+`TlsOptions.customCa()`；两者都不设置时使用系统根证书，读取失败才退回 stdx 默认 CA。
+
 ## 连接测试（网络设置）
+
+> 2026-11 用户要求删除「连接测试」卡片：设置页不再有这个入口；底层
+> `testSiteConnection()` / `connectionTestSummary()` 和探针保留，仅无 UI。
 
 - 网络设置第一栏，点「测试」用 `probeSite`（HEAD、5s 超时、不跟随跳转）测当前站点；
 - 结果分四类：`连接失败：无响应（DNS / TLS / 超时）` / `连接正常（HTTP 200）` /
@@ -2929,6 +3032,27 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
   桌面 1280 / 手机 390 截图都显示「连接失败：无响应（DNS / TLS / 超时）」；
 - 站点恢复后（第 57 轮）：可正常返回本书 100 条热门、搜索、详情、评论（见下方「真实数据验收」）。
 
+## 弹窗点击穿透 / 输入框文字垂直居中
+
+- 登录/备注/资料/删除确认等弹窗原来点面板空白处（标题、说明、内边距）会一路落到全屏遮罩，
+  导致「点弹窗里面也关闭」。现在每个面板下加了一层 `DialogClickGuard`：只覆盖面板大小，
+  先让输入框/按钮处理事件，未处理的点击由挡板吞掉；点面板外仍然关闭。
+- `SelineTextField` 的文字/占位符在原绘制位置下移 2.5px：字体实际墨迹偏高，之前输入框文字
+  看起来贴在上沿（用户截图报告）。实测「邮箱」占位符墨迹中心与输入框几何中心对齐
+  （1920×1350 截图量像素：661.5 vs 661.5）。
+
+## 2026-11 滚动修复（侧栏展开 / 评论 / 底部）
+
+- **侧栏展开后页面滚不动/滚不到底**：侧栏区域原来会接住滚轮、但侧栏本身不滚动；
+  现在 `RailShell` 把侧栏内的滚轮转给 `state.nudgeActivePageScroll()`，滚轮不再被吞。
+- **评论滚动抽搐**：撤回"滚动帧只构建前 8 条评论"的优化，高度不再忽高忽低。
+- **侧栏切换后的滚动高度**：`pageScrollView` 的 key 带上侧栏宽度，侧栏展开/收起时滚动容器重建、
+  重新测量内容高度，避免沿用旧 max；移除了之前临时加的 96px 底部留白（用户反馈空白太多）。
+- **评论头行重叠**：作者是粗体，宽度原来按常规体量，日期/赞会压在作者最后一个字上；
+  现在按粗体量宽，并用 `headerHeight` 给头行留足高度；评论卡片改为圆角 10 + 描边。
+- **下载格式菜单太长**：从菜单移除「在网页打开 / 复制链接」，只保留格式项；菜单限高
+  （`frame.h - 20`）并在内部滚轮滚动，滚菜单不再关闭菜单，滚菜单外仍会关闭并透传给页面。
+
 ## 构建注意（本轮踩的坑）
 
 `cjpm clean` 之后直接 `cjpm build`，产物目录里**没有 SDL3.dll / SDL3_ttf.dll**，运行时会
@@ -2940,6 +3064,9 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 `cjpm build -g` 时，也要把这两个 DLL 拷到 `target/debug/bin`。
 
 ## 一键清空浏览记录
+
+> 2026-11 用户要求删除「数据与配置」后，设置页不再有这一行；搜索历史仍可在
+> 标题栏搜索框的历史面板里清空。下面是当时的实现记录。
 
 设置 → 显示 → 「数据与配置」里有一行 **浏览记录**：
 「搜索历史 N 条」+「清空」按钮（没有历史时不显示按钮）。
@@ -2975,6 +3102,9 @@ window corner radius -> 12.000000 maximized=false   # 还原 → 恢复
 > 本轮验证到的是失败分支：日志里 4 次尝试后给出「复制失败：剪贴板被其它程序占用」提示。
 
 ## 关于 / 诊断（排障）
+
+> 2026-11 用户要求删除「关于 / 诊断」卡片：设置页不再有这个入口；`debugLogPath()`、
+> `copyDiagnostics()` 等底层能力保留，仅无 UI。
 
 设置 → 显示 → 「关于 / 诊断」：
 
@@ -3089,6 +3219,9 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 复测离线截图：只剩骨架，不再出现「还没有收藏」。
 
 ### 设置 → 下载说明：补上「打开下载日志 / 复制路径」
+
+> 2026-11 用户要求删除「下载日志」卡片：设置页不再有这个入口；`openDownloadLogForUi()`、
+> `copyDownloadLogPath()` 保留，仅无 UI。
 
 设置页一直写着"失败原因会写进 `~/.seline-app/SelineRead/download-log.log`"，
 但**没有任何入口能打开它** —— 用户排障只能自己按路径去翻。现在下载说明卡片底部多一行：
@@ -3237,6 +3370,8 @@ forceSkeleton)`，空态必须"客户端已就绪"才显示；`cjpm test` **148/
 - `downloads.cj` 头注释、`state.cj` 两处注释里"固定单线程/关闭断点续传"的旧描述一并更正。
 
 ## 设置 → 下载设置：「未完成下载」可一键清理
+
+> 2026-11 用户要求删除「未完成下载」卡片：设置页不再有这个入口；扫描/清理逻辑保留，仅无 UI。
 
 **为什么需要**：`selineDownload` 的断点续传把半成品放在下载目录下的 `<文件名>.tmp/`
 （`state.json` + 分片）。下载完成才改名成正式文件；但**停止 / 中断的下载会把这个目录留在那里**，
@@ -3442,6 +3577,8 @@ retired client closed
 把卡片位置换算回屏幕坐标(`contentY - scroll`)再和视口比；书单卡片改用它。
 另外滚动中（`isFastScrolling()`）跳过 3 张预览封面，只画一块底板（一屏 54 卡 × 3 封面
 × 2 次绘制 ≈ 324 次 textured 绘制/帧，chui 每次还会分配 40~80KB 几何数据）。
+**注意：这条"滚动时跳过封面/文字"的优化后来被用户否掉了（滚动中内容消失），已移除；
+当前实现见「滚动时封面/书名必须一直可见」一节。**
 
 **实测（40 张卡的书单页，`--perf` 逐帧）**
 
@@ -3748,7 +3885,7 @@ pwsh -NoProfile -File scripts\check_probe_docs.ps1 -Fix   # 重写索引表
 | 收藏页连续滚动（24 张卡，手机 390） | — | avg 17ms，滚动期无 slow 帧 |
 | 搜索结果页滚动（60 条假结果，桌面 1280） | — | 滚动期最多 **21ms**（个别 19~21ms），滚动停下后一帧 25ms |
 | 搜索结果页滚动（60 条假结果，手机 390） | — | 滚动期无 slow 帧，停下后一帧 25ms |
-| 书单页 40 张卡滚动 | — | avg 17ms（卡片自绘 + 快速滚动只画封面） |
+| 书单页 40 张卡滚动 | — | avg 17ms，max 28ms，无 >33ms 慢帧；滚动中封面/书名照常绘制 |
 | 收藏页 48 张卡滚动 | — | avg 17ms |
 | 详情页（无评论）静止 | — | avg 18ms |
 | 详情页（40 条评论）静止 | avg 88ms | **avg 18ms**（评论行改自绘后） |
@@ -3869,6 +4006,10 @@ pwsh -NoProfile -File scripts\check_probe_docs.ps1 -Fix   # 重写索引表
 2. 滚动中（`isFastScrolling()`）只构造前 8 条评论，停下那一帧立刻补齐 ——
    40 条评论滚动：87ms → 61ms（仍偏高）。
 
+> 2026-11 用户反馈「评论滚动抽搐」，第 2 条正是根因：滚动帧只有 8 行，速度一降又补满，
+> 内容高度和滚动偏移跟着跳。已撤回该优化，评论始终按 `commentsVisible` 完整构建；
+> 稳定性优先于那 26ms。
+
 **下一步方案（未做）**：把 `commentRow` 从"多个 Label 组合"改成**自绘行控件**
 （像 `BookCard` 那样 `measure` 只按缓存行数算高度、`draw` 直接 `paintText` 每行），
 绕开 chui 的逐帧文本测量；顺带能按视口只画可见的几行。
@@ -3901,19 +4042,46 @@ pwsh -NoProfile -File scripts\check_probe_docs.ps1 -Fix   # 重写索引表
 截图验证（桌面 1280 顶部/中部、手机 390 中部）：行内容连续、无空洞无错位，滚动条长度正常；
 行高从 104 收到 88 后一屏多显示一行，视觉更紧凑。
 
-滚动卡顿的两刀：
+滚动卡顿的优化（**不能改变画面内容**）：
 
-1. **滚动中卡片只画封面、不画文字**：`beginFrameTextBudget()` 每帧比较各页面滚动状态
-   快照，单帧位移 >3px 判定为"正在滚动"，`BookCard` / `BooklistCard` 直接 return，
-   滚动停下后的第一帧立刻补字（这次状态变化本身会再请求一帧）。文字 shaping 是滚动帧的大头。
-2. **滚动配置只构造一次**：`appScrollOptions()` 之前每帧每个滚动容器都 `ScrollOptions.web(...)`
+1. **滚动配置只构造一次**：`appScrollOptions()` 之前每帧每个滚动容器都 `ScrollOptions.web(...)`
    新建一份，现在共享模块级 `APP_SCROLL_OPTIONS`，滚动时每秒少 60 份小对象喂 GC。
-3. 另外首页卡片的"文字首绘"缓存键改成 `BookCell.warmKey` 预计算，绘制期不再每帧拼字符串。
+2. 首页卡片的"文字首绘"缓存键改成 `BookCell.warmKey` 预计算，绘制期不再每帧拼字符串。
+3. 封面纹理每帧限量上传、后台文字预热队列、视口外卡片不画。
+
+### 滚动时封面/书名必须一直可见（用户要求，已回退"滚动隐藏"优化）
+
+用户明确要求：主页 / 搜索页 / 书单页滚动时，**书籍封面和书名不能隐藏、停下才出现**。
+
+之前有几处"滚动中先不画"的优化，帧时间是下来了，但视觉上就是内容消失，已全部移除：
+
+- `BookCard`（首页 / 搜索 / 收藏 / 书单详情共用）：删掉 `if (state.isFastScrolling()) return`，
+  书名和作者每帧都画；
+- `BooklistCard`（书单页）：删掉"滚动中 3 张预览封面只画灰底板、文字也跳过"的逻辑，
+  封面、标题、作者、简介、统计行都照常画；
+- `grantCardText` 在滚动帧直接放行：不再用首绘预算把新滚进视口的卡片文字推迟几帧。
+
+`isFastScrolling()` 现在**只**服务详情页评论的构造限流（40 条评论一次构造 85ms/帧），
+与卡片 / 封面 / 书名无关；代码里也写明了禁止再用它隐藏内容。
+
+验收：`scripts/scroll_visibility_shot.ps1`（debug + 应用内 `--shot`，在滚动进行中抓帧），
+`favorites`（BookCard）、`booklists`（BooklistCard）、`home` 三张滚动中截图都能看到
+封面和书名，不是"停下才补"。
+
+```
+# 三页（favorites / booklists / home）各截一张"滚动中"的图；
+# 脚本会从日志自检 page=、scroll>0、scrollperf begin，避免拍到静止页/骨架屏
+pwsh -NoProfile -File scripts\scroll_visibility_shot.ps1
+pwsh -NoProfile -File scripts\scroll_visibility_shot.ps1 -Page booklists
+```
+
+> 输出在 `%TEMP%\seline-scroll-visibility\`。`home` 需要站点可达；数据没加载完时
+> 日志里没有 `popular loaded`，脚本会标 `CHECK`，这张图不能当验收证据。
 
 空闲时不重绘：`app.run` 的 `keepsAlive` 只在侧栏动画 / 截图 / perf 时持续请求帧，
 静态页面交给 chui 的脏帧机制（首页 100 张卡每帧重绘会吃满 CPU）。
 
-- 账号页滚动（含「网站下载记录」24 本）：avg **17–18ms**，max 130ms（仅启动帧），slow=3
+- 账号页滚动（8 个账号；网站下载记录已移到下载页）：avg **17–18ms**，max 130ms（仅启动帧），slow=3
 - 书单详情滚动（40 本，两页）：avg **17–18ms**，max 122ms（仅启动帧），slow=4
 
 ## 构建配置（release / debug）

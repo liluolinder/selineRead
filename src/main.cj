@@ -87,8 +87,8 @@ class LaunchOptions {
 /** 解析验收开关（不影响正常使用）。 */
 func parseLaunchOptions(args: Array<String>): LaunchOptions {
     var shotPath = ""
-    // -1 = 没指定；0 是合法值（首页）。用 0 当哨兵时 `--tab=0` 会被当成"没指定"，
-    // 接着 restoreLastTab() 会把上次的页签恢复回来（截图矩阵拍首页实际拍到上次那页）。
+    // -1 = 没指定；0 是合法值（首页）。不能用 0 当哨兵，否则 `--tab=0` 会被当成
+    // "没指定"，启动逻辑就分不清"显式首页"和"默认首页"（截图矩阵踩过）。
     var initialTab: Int64 = -1
     var keyword = ""
     var railOpen = false
@@ -251,8 +251,9 @@ main(args: Array<String>): Int64 {
     if (options.initialTab >= 0) {
         state.setRootTab(options.initialTab)
     } else {
-        // 没显式指定页签：恢复上次停留的那一页（截图/验收用 --tab= 时不恢复）
-        state.restoreLastTab()
+        // 不恢复上次页签：用户要求每次启动都从首页开始。
+        // （`--tab=` 仍然生效，截图/验收要走指定页签时用它。）
+        state.setRootTab(TAB_HOME)
     }
     writeDebugLog("startup: popular=${state.popular.value.size} tab=${state.tab.value}")
 
@@ -266,13 +267,8 @@ main(args: Array<String>): Int64 {
                 options.gpuDriver)]
             writeDebugLog("render driver hint: ${options.gpuDriver}")
         }
-        // 字体回退：系统字体缺字时用一份覆盖面更广的 CJK 字体兜底
-        match (resolveFallbackFont()) {
-            case Some(path) =>
-                Fonts.registerBundledFallback(path)
-                writeDebugLog("fallback font: ${path}")
-            case None => writeDebugLog("fallback font: none")
-        }
+        // 字体：JetBrains Mono（拉丁/数字）+ HarmonyOS Sans SC（中文回退）
+        registerSelineFonts()
         // 第二层兜底：emoji（真实书单名常见）。注册成功就不必在显示层删字符。
         let emojiFallback = installEmojiFallbackFont()
         setDisplayFallbackFontInstalled(emojiFallback)
@@ -639,13 +635,53 @@ func installEmojiFallbackFont(): Bool {
     false
 }
 
+/**
+ * 注册应用字体：JetBrains Mono 作拉丁/数字主字体，HarmonyOS Sans SC 作中文回退。
+ *
+ * 主题里 `SelineTheme.fontFamily` 已指定拉丁 family；这里只负责把
+ * ttf 注册成该 family，并把中文字体放进 chui 的 bundled fallback 槽。缺文件时保持
+ * 系统字体，不影响启动。
+ */
+func registerSelineFonts(): Unit {
+    let fontDirs = [
+        "assets/fonts",
+        Path("target").join("release").join("bin").join("assets").join("fonts").toString(),
+        "target/debug/bin/assets/fonts",
+        "../assets/fonts"
+    ]
+    var latinPath = ""
+    for (dir in fontDirs) {
+        let path = Path(dir).join("JetBrainsMono-Regular.ttf").toString()
+        if (exists(Path(path))) {
+            latinPath = path
+            break
+        }
+    }
+    if (!latinPath.isEmpty()) {
+        Fonts.register(SELINE_FONT_LATIN, latinPath)
+        writeDebugLog("font latin: ${latinPath}")
+    } else {
+        writeDebugLog("font latin: none (fallback to system)")
+    }
+    match (resolveFallbackFont()) {
+        case Some(path) =>
+            Fonts.registerBundledFallback(path)
+            writeDebugLog("fallback font: ${path}")
+        case None => writeDebugLog("fallback font: none")
+    }
+}
+
 func resolveFallbackFont(): ?String {
     let custom = customFallbackFont()
     let candidates = [
         custom,
+        Path("assets").join("fonts").join("HarmonyOS_Sans_SC_Regular.ttf").toString(),
         Path("assets").join("fonts").join("HarmonyOS_Sans_SC.ttf").toString(),
         Path("target").join("release").join("bin").join("assets").join("fonts")
+            .join("HarmonyOS_Sans_SC_Regular.ttf").toString(),
+        Path("target").join("release").join("bin").join("assets").join("fonts")
             .join("HarmonyOS_Sans_SC.ttf").toString(),
+        "C:\\Windows\\Fonts\\HarmonyOS_Sans_SC_Regular.ttf",
         "C:\\Windows\\Fonts\\msyh.ttc",
         "C:\\Windows\\Fonts\\msyhbd.ttc",
         "C:\\Windows\\Fonts\\simhei.ttf",

@@ -15,7 +15,7 @@ import zlibraryAPI4CJ.core.*
 let BOOKLIST_CELL_W: Float32 = 320.0
 
 /**
- * 书单页：没有页头/没有「我的书单」开关，滚动到底自动加载下一页。
+ * 书单页：只有公开书单（「我的书单」已按用户要求删除），滚动到底自动加载下一页。
  *
  * 三种状态（加载中/有数据/出错）**都放在同一个滚动容器里**：这样无论客户端是不是
  * 已经就绪、侧栏有没有展开，页面始终能滚到内容底部，不会出现"这一屏根本滚不动"。
@@ -69,20 +69,14 @@ func booklistsPage(state: AppState): Unit {
                             }), busy: loading)
                     }.padding(0.0, 72.0, 0.0, 0.0)
                 } else if (!loading) {
-                    // 真实数据验收发现：我的书单为空时也显示"换个关键词"（那是搜索空态文案）
-                    if (state.booklistsMine.value && state.booklistQuery.value.trimAscii().isEmpty()) {
-                        emptyBlock("folder", "你还没有书单",
-                            "在网页端（z-library）创建书单后，这里就能看到")
-                    } else {
-                        emptyBlock("folder", "没有找到书单", "换个关键词，或稍后重试")
-                    }
+                    emptyBlock("folder", "没有找到书单", "换个关键词，或稍后重试")
                 }
             }.padding(PAGE_PAD, SELINE_SPACE_MD, PAGE_PAD, 32.0)
         }
     }.fillWidth().fillHeight()
 }
 
-/** 书单页顶部：范围（公开 / 我的）+ 排序（热门 / 最新）。 */
+/** 书单页顶部：搜索提示 + 排序（热门 / 最新）。 */
 func booklistsToolbar(state: AppState): Unit {
     let theme = selineTheme()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
@@ -98,18 +92,12 @@ func booklistsToolbar(state: AppState): Unit {
                     kind: SelineButtonKind.Ghost, compact: true)
             }.hug().fillWidth()
         }
-        SelineSegmented(["公开书单", "我的书单"], state.booklistsMineIndex(),
-            {index => state.setBooklistsScope(index)}, stretch: true, minSegment: 96.0)
-            .fillWidth()
         HStack(spacing: vp(SELINE_SPACE_SM)) {
             Label("${state.booklists.value.size} 份书单").fontSize(theme.fontCaption).muted()
             Spacer()
-            // 排序只对「公开书单」有意义（热门/最新）；我的书单按创建顺序，不提供排序
-            if (!state.booklistsMine.value) {
-                SelineButton("排序：${state.booklistSortLabel()}",
-                    {=> state.setBooklistSort(if (state.booklistSortIndex() == 0) { 1 } else { 0 })},
-                    glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
-            }
+            SelineButton("排序：${state.booklistSortLabel()}",
+                {=> state.setBooklistSort(if (state.booklistSortIndex() == 0) { 1 } else { 0 })},
+                glyph: "list", kind: SelineButtonKind.Ghost, compact: true)
         }.hug().fillWidth()
     }.hug().fillWidth()
 }
@@ -192,22 +180,10 @@ class BooklistCard <: Widget {
         // 贴内边距：上/下/左都是 BOOKLIST_CARD_PAD，四边留白一致（之前封面垂直居中，
         // 左右 10、上下 23，看起来整体偏上，和右侧文字也不齐）。
         let coverTop = frame.y + BOOKLIST_CARD_PAD
-        // 滚动中的帧：3 张预览封面 + 文字全部跳过，只画一块"封面区"底板。
-        //
-        // 一屏能同时看到 ~54 张书单卡 × 3 个封面 × 2 次绘制（底板+贴图）≈ 324 次
-        // textured/rounded 绘制/帧；chui 每次绘制实测分配 40~80KB 几何数据，
-        // 这一帧就是 13~26MB 分配 —— 实测真实书单页滚动 55ms/帧、卡成 18fps。
-        // 滚动时画一块底板、停下后再补封面，视觉上是"滚动时封面变灰块"，可接受。
-        if (state.isFastScrolling()) {
-            paintSurface(ctx.renderer,
-                Rect(frame.x + BOOKLIST_CARD_PAD, coverTop,
-                    Float32(3) * BOOKLIST_PREVIEW_W + Float32(2) * BOOKLIST_PREVIEW_GAP,
-                    BOOKLIST_PREVIEW_H),
-                if (hovered) { palette.surfaceHover } else { palette.surfaceSunken }, 6.0)
-            ctx.requestFrame()
-            return
-        }
-
+        // 预览封面始终画：**不允许**在滚动中把封面换成灰块。
+        // 之前这里在 isFastScrolling() 时只铺一块底板、停下才补封面，
+        // 用户明确要求不要这种"滚动就消失"的效果；封面绘制成本改由
+        // 纹理上传预算（每帧最多 3 张）和封面缓存控制，不再整块跳过。
         // 固定画 3 个封面位：接口没给预览（或不足 3 本）时补默认封面图，不能留空 ——
         // 同一屏里有的卡 3 张、有的 1 张、有的全空，会让人以为加载失败。
         // 空 URL 传给 drawBookCover 就会画 assets 里的占位封面。
@@ -222,10 +198,9 @@ class BooklistCard <: Widget {
             index += 1
         }
 
-        // 滚动中的帧只画封面（同首页卡片）：文字 shaping 是滚动帧的大头
-        if (state.isFastScrolling()) {
-            return
-        }
+        // 文字始终画（同首页卡片）：滚动中跳过文字会让标题"消失、停下才出现"，
+        // 用户明确要求不要。`grantCardText` 在滚动帧直接放行；只有静止帧才用
+        // 首绘预算把"一屏全新文字"摊到多帧，避免首屏一次卡半秒。
         // 文字首绘受每帧预算限制：没轮到的卡片这一帧只画底板/封面，下一帧补上
         if (!state.grantCardText("bl|${cell.id}")) {
             ctx.requestFrame()

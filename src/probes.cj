@@ -16,6 +16,7 @@ import std.env.getVariable
 import std.fs.{Directory, File, Path}
 import chui.*
 import seline_ui.*
+import zlibraryAPI4CJ.*
 /**
  * 读一个验收探针的环境变量。
  *
@@ -255,6 +256,27 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
                 }
             }
         }
+        let dlFormatCount = probeEnv("SELINE_READ_DL_FORMAT_COUNT")
+        if (!dlFormatCount.isEmpty()) {
+            // 验收：造 N 个下载格式，验证长菜单限高 + 菜单内部滚动
+            let count = Int64.parse(dlFormatCount)
+            let formats = ArrayList<BookFormat>()
+            for (index in 0..count) {
+                let format = BookFormat()
+                format.id = 900000 + index
+                format.hash = "fmt${index}"
+                format.extension = if (index % 3 == 0) { "epub" } else if (index % 3 == 1) { "azw3" } else { "pdf" }
+                format.filesizeString = "${index + 1}.5 MB"
+                formats.add(format)
+            }
+            let _ = spawn {=>
+                sleep(2300 * Duration.millisecond)
+                app.postToUi({=>
+                    state.detailFormats.value = formats
+                    state.scheduleOpenDownloadMenuForTest(900)
+                })
+            }
+        }
         if (!options.bookTarget.isEmpty()) {
             let parts = options.bookTarget.split("|")
             if (parts.size >= 2) {
@@ -431,10 +453,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     }
     let noteProbe = probeEnv("SELINE_READ_ACCOUNT_NOTE")
     if (!noteProbe.isEmpty()) {
-        // 验收：种两个假账号（其中一个带备注），可选打开备注对话框
-        // 探针在其它文件里，ArrayList 要显式导入；fakeClientReady 是 private，
-        // 改用公开的 seed 方法（下面用 seedAccountsForTest）
-        state.seedAccountsForTest()
+        // 验收：种假账号（默认两个），可选打开备注对话框；
+        // SELINE_READ_ACCOUNT_SEED_COUNT 控制条数（账号页滚动压测要撑高）
+        let accountSeedCount = Int64.parse(
+            probeEnv("SELINE_READ_ACCOUNT_SEED_COUNT", fallback: "2"))
+        state.seedAccountsForTest(count: accountSeedCount)
         state.loggedIn.value = true
         state.accountId.value = "51234001"
         state.setRootTab(TAB_ACCOUNT)
@@ -522,7 +545,7 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         state.seedDetailWithCommentsForTest(count: comments, descriptionParagraphs: paras)
     }
     if ((probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) == "account") {
-        // 账号页滚动压测（账号卡 + 网站下载记录，之前没覆盖）
+        // 账号页滚动压测：账号卡片（网站下载记录已移到下载页）
         state.setRootTab(TAB_ACCOUNT)
         let accountSteps = Int64.parse(probeEnv("SELINE_READ_SCROLL_PERF", fallback: "180"))
         state.startScrollPerfForTest(accountSteps, target: "account")
@@ -1012,11 +1035,6 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
             }
         }
     }
-    if ((probeEnv("SELINE_READ_BOOKLISTS_MINE")) == "1") {
-        // Real-network check: switch to "my booklists" (requires restored login)
-        state.setBooklistsScope(1)
-    }
-
     let booklistOrderEnv = probeEnv("SELINE_READ_BOOKLIST_ORDER")
     if (!booklistOrderEnv.isEmpty()) {
         state.seedBooklistOrderForTest(booklistOrderEnv)
@@ -1138,11 +1156,6 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 边界验收：极长标题/作者/描述，验证截断与换行
         state.seedLongTextForTest()
     }
-    let serverDlSeedEnv = probeEnv("SELINE_READ_SERVER_DOWNLOADS_SEED")
-    if (!serverDlSeedEnv.isEmpty()) {
-        // 验收：账号页「网站下载记录」种假数据（离线、稳定）
-        state.seedServerDownloadsForTest(count: Int64.parse(serverDlSeedEnv))
-    }
     let blCountEnv = probeEnv("SELINE_READ_BOOKLISTS_COUNT")
     if (!blCountEnv.isEmpty() && (probeEnv("SELINE_READ_SCROLL_PERF_TARGET")) != "booklists") {
         // 独立生效：截图/审计只给条数不给滚动目标时也要能种出书单
@@ -1167,6 +1180,13 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         // 边界验收：0 条下载 / 0 个收藏 / 0 份书单，验证空态文案
         state.seedEmptyDataForTest()
     }
+    let serverDlSeedEnv = probeEnv("SELINE_READ_SERVER_DOWNLOADS_SEED")
+    if (!serverDlSeedEnv.isEmpty()) {
+        // 验收：下载页「网站下载记录」种假数据（离线、稳定）。
+        // 放在 EMPTY_DATA 之后：要能先清空本地下载、再单独种网站记录，
+        // 验证"本地为空但网站有记录"的下载页分支。
+        state.seedServerDownloadsForTest(count: Int64.parse(serverDlSeedEnv))
+    }
     if ((probeEnv("SELINE_READ_FAVORITES_SEED")) == "1") {
         // 条数可调：默认 6 条在 1280 宽下只有 1 行，撑不满一屏 → 滚不动
         let seedCount = Int64.parse(probeEnv("SELINE_READ_FAVORITES_SEED_COUNT", fallback: "6"))
@@ -1175,6 +1195,28 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
     // 验收：下载历史（种入三条不同状态；persist=1 再落盘验证读回）
     if ((probeEnv("SELINE_READ_SMOKE_TOUR")) == "1") {
         state.runSmokeTourForTest()
+    }
+    if ((probeEnv("SELINE_READ_LOGIN_DIALOG")) == "1") {
+        // 截图/验收：打开登录弹窗（不提交）
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=>
+                state.openLoginDialog()
+                writeDebugLog("probe: login dialog open=${state.loginDialogOpen.value}")
+            })
+        }
+    }
+    if ((probeEnv("SELINE_READ_PICK_FOLDER")) == "1") {
+        // 验证原生目录选择框：打开下载设置并点「选择…」
+        let _ = spawn {=>
+            sleep(1200 * Duration.millisecond)
+            app.postToUi({=>
+                state.setRootTab(TAB_SETTINGS)
+                state.selectSettingsTab(1)
+                state.openFolderPicker()
+                writeDebugLog("probe: folder picker requested")
+            })
+        }
     }
     if ((probeEnv("SELINE_READ_PROFILE_EDIT")) == "1") {
         // Screenshot check: account page with the profile-edit dialog open
@@ -1205,9 +1247,8 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
 
     let forceTabEnv = probeEnv("SELINE_READ_FORCE_TAB")
     if (!forceTabEnv.isEmpty()) {
-        // 截图用：--tab=0 和"没指定"在命令行里分不开（会恢复上次页签），
-        // 需要可靠地停在某个页签时用这个探针。
-        // 必须延迟：启动流程后面还会 restoreLastTab()，立刻设会被它覆盖（实测截到了下载页）。
+        // 截图用：可靠地停在某个页签（`--tab=` 走启动参数，这里用于探针中途切换）。
+        // 延迟到窗口就绪后再设，避免和启动流程的页签初始化抢跑。
         let _ = spawn {=>
             sleep(800 * Duration.millisecond)
             app.postToUi({=> state.setRootTab(Int64.parse(forceTabEnv)) })
@@ -1224,6 +1265,11 @@ func applyDebugProbes(state: AppState, options: LaunchOptions, app: DesktopApp):
         writeDebugLog("view prefs: favoritesSort=${state.favoritesSort.value} " +
             "downloadSort=${state.downloadSort.value} " +
             "downloadFilter=${state.downloadFilter.value}")
+    }
+    let dlSourceEnv = probeEnv("SELINE_READ_DOWNLOADS_SOURCE")
+    if (!dlSourceEnv.isEmpty()) {
+        // 截图/验收用：下载页分段切到「本地下载」(0) / 「网站下载」(1)
+        state.setDownloadsSource(Int64.parse(dlSourceEnv))
     }
     let dlScrollEnv = probeEnv("SELINE_READ_DOWNLOAD_SCROLL")
     if (!dlScrollEnv.isEmpty()) {

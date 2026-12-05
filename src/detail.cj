@@ -492,19 +492,9 @@ func commentsSection(state: AppState): Unit {
         if (state.commentsLoading.value && state.comments.value.isEmpty()) {
             commentSkeleton(rows: 3)
         }
-        // 滚动中只构造前几条：每条评论的正文折行 + 多个 Label 测量都发生在 build，
-        // 40 条评论实测 85ms/帧（--perf）。滚动时先少建，停下那一帧立刻补齐
-        // （滚动状态在 FrameHandler 里已算好，build 期读到的是本帧的值）。
-        let limit = if (state.isFastScrolling()) {
-            let fast = if (state.commentsVisible.value < 8) {
-                state.commentsVisible.value
-            } else {
-                8
-            }
-            fast
-        } else {
-            state.commentsVisible.value
-        }
+        // 滚动中不再只构造前几条：少建的那几帧内容高度会突然变矮/变高，
+        // 滚动位置跟着跳，用户看到的就是"评论一滚一抽"。一律按可见条数完整构建。
+        let limit = state.commentsVisible.value
         var shown: Int64 = 0
         for (comment in state.comments.value) {
             if (shown >= limit) {
@@ -692,7 +682,7 @@ class CommentRowView <: Widget {
     }
 
     private func pad(): Float32 {
-        10.0
+        12.0
     }
 
     private func lineHeight(): Float32 {
@@ -701,6 +691,11 @@ class CommentRowView <: Widget {
 
     private func captionHeight(): Float32 {
         selineTheme().fontCaption + 6.0
+    }
+
+    /** 头行高度：作者是 fontLabel 粗体，比 caption 高，按它留空间。 */
+    private func headerHeight(): Float32 {
+        selineTheme().fontLabel + 8.0
     }
 
     public func measure(ctx: UiContext, available: Size): Size {
@@ -732,7 +727,7 @@ class CommentRowView <: Widget {
         } else {
             parentLines = ArrayList<String>()
         }
-        var height = pad() * 2.0 + captionHeight()
+        var height = pad() * 2.0 + headerHeight()
         if (comment.isReply) {
             if (comment.parentText.isEmpty()) {
                 height += captionHeight()
@@ -754,39 +749,45 @@ class CommentRowView <: Widget {
         }
         let theme = selineTheme()
         let palette = theme.palette
-        paintSurface(ctx.renderer, frame, palette.surfaceSunken, 8.0)
+        paintSurface(ctx.renderer, frame, palette.surfaceRaised, 10.0,
+            border: palette.border)
         var y = frame.y + pad()
         let caption = captionHeight()
+        let header = headerHeight()
         var x = frame.x + pad()
         // 头行：作者 + 时间 + 赞
         if (comment.isReply) {
-            paintText(ctx.renderer, "回复", Rect(x, y, 40.0, caption), palette.accent,
+            paintText(ctx.renderer, "回复", Rect(x, y, 40.0, header), palette.accent,
                 theme.fontCaption, family: theme.fontFamily)
             x += 34.0
         }
         // 头行宽度必须按"卡片可用宽度 - 日期/赞的预留"来夹，否则超长作者名会一路
         // 冲出卡片右边、把日期和赞挤到屏幕外（手机实测）。
-        let dateW = ctx.renderer.textWidth(comment.dateRelative, pointSize: theme.fontCaption)
-        let likesText = if (comment.likes > 0) { "赞 ${comment.likes}" } else { "" }
+        let dateW = ctx.renderer.textWidth(comment.dateRelative, pointSize: theme.fontCaption,
+            font: Some(theme.fontFamily))
+        let likesText = if (comment.likes > 0) { "· 赞 ${comment.likes}" } else { "" }
         let likesW = if (likesText.isEmpty()) {
             Float32(0.0)
         } else {
-            ctx.renderer.textWidth(likesText, pointSize: theme.fontCaption)
+            ctx.renderer.textWidth(likesText, pointSize: theme.fontCaption,
+                font: Some(theme.fontFamily))
         }
         let authorLimit = commentAuthorWidthLimit(frame.x + frame.w - pad(), x, dateW, likesW)
         let shownAuthor = state.fittedText(ctx, comment.author, authorLimit, theme.fontLabel,
             true, theme.fontFamily)
-        let authorWidth = ctx.renderer.textWidth(shownAuthor, pointSize: theme.fontLabel)
-        paintText(ctx.renderer, shownAuthor, Rect(x, y, authorWidth + 2.0, caption),
+        // 作者是**粗体**：宽度必须按粗体量，否则日期会压在作者最后一个字上（用户截图）。
+        let authorWidth = ctx.renderer.textWidth(shownAuthor, pointSize: theme.fontLabel,
+            style: selineFontStyle(bold: true), font: Some(theme.fontFamily))
+        paintText(ctx.renderer, shownAuthor, Rect(x, y, authorWidth + 2.0, header),
             palette.text, theme.fontLabel, style: selineFontStyle(bold: true),
             family: theme.fontFamily)
         x += authorWidth + 10.0
-        paintText(ctx.renderer, comment.dateRelative, Rect(x, y, dateW + 2.0, caption),
+        paintText(ctx.renderer, comment.dateRelative, Rect(x, y, dateW + 2.0, header),
             palette.textMuted, theme.fontCaption, family: theme.fontFamily)
-        x += dateW + 10.0
+        x += dateW + 8.0
         if (!likesText.isEmpty()) {
-            paintText(ctx.renderer, likesText, Rect(x, y, likesW + 2.0, caption),
-                palette.textMuted, theme.fontCaption, family: theme.fontFamily)
+            paintText(ctx.renderer, likesText, Rect(x, y, likesW + 2.0, header),
+                palette.textFaint, theme.fontCaption, family: theme.fontFamily)
         }
         y += caption
         // 父评论块
@@ -801,7 +802,7 @@ class CommentRowView <: Widget {
                 let blockHeight = caption + caption * Float32(parentLines.size) + 12.0
                 paintSurface(ctx.renderer,
                     Rect(frame.x + pad(), blockTop, frame.w - pad() * 2.0, blockHeight),
-                    palette.surfaceRaised, 6.0)
+                    palette.surfaceSunken, 7.0, border: palette.border)
                 paintText(ctx.renderer, "回复 @${comment.parentAuthor}",
                     Rect(frame.x + pad() + 8.0, blockTop + 6.0, frame.w - pad() * 2.0 - 16.0,
                         caption), palette.accent, theme.fontCaption, family: theme.fontFamily)
@@ -871,6 +872,18 @@ func descScrollThumb(viewHeight: Float32, contentHeight: Float32,
         max(Float32(0.0), min(Float32(1.0), offset / maxOffset))
     }
     DescScrollThumb(travel * ratio, clampedThumb)
+}
+
+/**
+ * 滚轮增量 → 简介内部偏移（纯函数，便于单测）。
+ *
+ * chui 的滚轮符号：**向下滚 `wheelY` 为负**（和 ScrollView 的
+ * `scrollOffsetAfterWheel(0, -1) == +step` 一致）。所以偏移要减去它；
+ * 之前写成 `offset + wheelY * 48`，滚轮方向整反了（用户截图报告"简介滚动反了"）。
+ */
+func descOffsetAfterWheel(current: Float32, wheelY: Float32, limit: Float32): Float32 {
+    let step = -wheelY * 48.0
+    max(0.0, min(limit, current + step))
 }
 
 class DescriptionScroll <: Widget {
@@ -953,7 +966,7 @@ class DescriptionScroll <: Widget {
                     return false
                 }
                 let current = state.detailDescriptionOffset.value
-                let next = max(0.0, min(limit, current + wheelY * 48.0))
+                let next = descOffsetAfterWheel(current, wheelY, limit)
                 if (next == current) {
                     // 已经到顶/到底：滚轮继续传给页面
                     return false

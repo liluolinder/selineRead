@@ -10,6 +10,7 @@ import zlibraryAPI4CJ.core.*
 import std.fs.{Directory, File, Path, exists, remove}
 import chui.*
 import seline_ui.*
+import linderHttp.http.*
 import std.unittest.*
 import std.unittest.testmacro.*
 
@@ -296,16 +297,7 @@ private func panelRowY(index: Int64): Float32 {
     TITLE_BAR_HEIGHT + 6.0 + 4.0 + SEARCH_HISTORY_ROW_H * Float32(index) + SEARCH_HISTORY_ROW_H * 0.5
 }
 
-/* -------------------------------------------------- 书单范围 / 排序 */
-
-@Test
-func booklistScopeRequiresLoginForMine(): Unit {
-    let state = AppState(persist: false)
-    // 未登录点「我的书单」：只提示，范围保持公开
-    state.setBooklistsScope(1)
-    @Expect(state.booklistsMineIndex(), 0)
-    @Expect(state.toastText.value.isEmpty(), false)
-}
+/* -------------------------------------------------- 书单排序 */
 
 @Test
 func booklistSortTogglesAndResets(): Unit {
@@ -1496,7 +1488,7 @@ func clearAccountScopedDataClearsBooklists(): Unit {
     state.booklistOpen.value = true
     state.booklistBooks.value.add(BookCell(9, "h", "t", "a", "", ""))
     state.clearAccountScopedData()
-    // "我的书单"是账号维度：换号/退出后不能还留着上一个账号的书单
+    // 书单页状态也一起清：换号后不能还留着上一个会话的书单/详情
     @Expect(state.booklists.value.isEmpty(), true)
     @Expect(state.booklistOpen.value, false)
     @Expect(state.booklistBooks.value.isEmpty(), true)
@@ -1508,12 +1500,9 @@ func clearAccountScopedDataClearsFavoriteBadges(): Unit {
     state.loggedIn.value = true
     state.applyFavoriteToggleToBadges(42, true)
     @Expect(state.isFavoriteBook(42), true)
-    state.booklistsMine.value = true
     state.clearAccountScopedData()
     // 星标集合是账号维度：换号后不能还带上一个账号的星
     @Expect(state.isFavoriteBook(42), false)
-    // 书单范围退回公开，避免未登录停在"我的书单"一直失败
-    @Expect(state.booklistsMine.value, false)
 }
 
 @Test
@@ -1656,6 +1645,11 @@ func normalizeCoverUrlCases(): Unit {
     @Expect(normalizeCoverUrl("/covers/a.jpg", site), "https://zh.example/covers/a.jpg")
     // 绝对地址原样返回
     @Expect(normalizeCoverUrl("https://cdn.example/a.jpg", site), "https://cdn.example/a.jpg")
+    // 「网站下载记录」接口的封面缺了 collection 段（/collections//<hash>.jpg）：
+    // 补成真实封面路径里的 genesis，否则 CDN 直接 404、整页全是占位图。
+    @Expect(normalizeCoverUrl(
+        "https://cdn.example/covers299/collections//abc.jpg", site),
+        "https://cdn.example/covers299/collections/genesis/abc.jpg")
 }
 
 /* -------------------------------------------------- 主机名 / 日志字节 */
@@ -2458,7 +2452,7 @@ func siteRefreshPrecheck(): Unit {
     state.activeSite.value = OFFICIAL_SITES[0]
     state.refreshSiteNow()
     @Expect(state.siteRefreshBusy.value, false)
-    @Expect(state.networkMessage.value.contains("官方地址"), true)
+    @Expect(state.toastText.value.contains("官方地址"), true)
 }
 
 @Test
@@ -3117,4 +3111,192 @@ func displaySafeTextStripsSupplementaryPlane(): Unit {
     // emoji 在补充平面（UTF-8 4 字节），字体没有字形 → 必须去掉，否则画成豆腐块
     @Expect(displaySafeText("🌱书单🍀"), "书单")
     @Expect(displaySafeText("🔥热门🔥"), "热门")
+}
+
+@Test
+func cardTextIsNeverBudgetedWhileScrolling(): Unit {
+    // 回归：用户要求"滚动时书名不能消失"，所以滚动帧里卡片文字必须全部放行，
+    // 不能被首绘预算（默认 2 张/帧）挡掉。
+    let state = AppState()
+    state.homeScroll.value = 120.0
+    state.beginFrameTextBudget()
+    @Expect(state.isFastScrolling(), true)
+    var i: Int64 = 0
+    while (i < 64) {
+        @Expect(state.grantCardText("scroll-test|${i}"), true)
+        i += 1
+    }
+    // 停下（滚动位置不变 → 位移 0）：没画过的新卡片重新受预算限制，
+    // 避免首屏/换页时一帧首绘几十段文字造成半秒卡顿。
+    state.beginFrameTextBudget()
+    @Expect(state.isFastScrolling(), false)
+    var allowed: Int64 = 0
+    var j: Int64 = 0
+    while (j < 10) {
+        if (state.grantCardText("still-test|${j}")) {
+            allowed += 1
+        }
+        j += 1
+    }
+    @Expect(allowed <= 3, true)
+}
+
+@Test
+func downloadsSourceSwitchResetsScroll(): Unit {
+    // 下载页「本地下载 / 网站下载」分段：切换后滚动位置回顶部，
+    // 避免两个列表的滚动量互相干扰（网站列表可能比本地短很多）。
+    let state = AppState()
+    state.downloadsScroll.value = 640.0
+    state.setDownloadsSource(1)
+    @Expect(state.downloadsSource.value, Int64(1))
+    @Expect(state.downloadsScroll.value, Float32(0.0))
+    // 再点同一个分段不重复重置（避免本来就在顶部也写一遍 State）
+    state.downloadsScroll.value = 120.0
+    state.setDownloadsSource(1)
+    @Expect(state.downloadsScroll.value, Float32(120.0))
+    state.setDownloadsSource(0)
+    @Expect(state.downloadsSource.value, Int64(0))
+}
+
+@Test
+func descOffsetFollowsWheelDirection(): Unit {
+    // chui 滚轮：向下滚 wheelY 为负，简介偏移应该增加（内容向上走）。
+    // 用户实测"简介滚动反了"：之前是 offset + wheelY，方向正好相反。
+    @Expect(descOffsetAfterWheel(0.0, -1.0, 1000.0), 48.0)
+    @Expect(descOffsetAfterWheel(0.0, 1.0, 1000.0), 0.0)
+    @Expect(descOffsetAfterWheel(100.0, -1.0, 1000.0), 148.0)
+    @Expect(descOffsetAfterWheel(100.0, 1.0, 1000.0), 52.0)
+    // 夹到 [0, limit]
+    @Expect(descOffsetAfterWheel(990.0, -1.0, 1000.0), 1000.0)
+    @Expect(descOffsetAfterWheel(10.0, 1.0, 1000.0), 0.0)
+}
+
+@Test
+func settingsTabSwitchResetsScroll(): Unit {
+    let state = AppState(persist: false)
+    state.settingsTab.value = 0
+    state.settingsScroll.value = 320.0
+    state.selectSettingsTab(1)
+    @Expect(state.settingsTab.value, 1)
+    // 三个分页高度不同：沿用旧滚动量会把新分页顶部切掉（用户截图为证）
+    @Expect(state.settingsScroll.value, 0.0)
+    // 点同一个分页不动滚动位置
+    state.settingsScroll.value = 120.0
+    state.selectSettingsTab(1)
+    @Expect(state.settingsScroll.value, 120.0)
+}
+
+@Test
+func dialogClickGuardConsumesOnlyPanelArea(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let guard = DialogClickGuard()
+    guard.layout(ctx, Rect(100.0, 100.0, 300.0, 200.0))
+    // 面板内（标题/说明/内边距）的空白点击：吞掉，不能传给遮罩关闭弹窗
+    @Expect(guard.handle(ctx, UiEvent.MouseDown(MouseButton.Left, 250.0, 200.0)), true)
+    @Expect(guard.handle(ctx, UiEvent.MouseUp(MouseButton.Left, 250.0, 200.0)), true)
+    // 面板外：放行，遮罩仍能点空白关闭
+    @Expect(guard.handle(ctx, UiEvent.MouseDown(MouseButton.Left, 50.0, 50.0)), false)
+    @Expect(guard.handle(ctx, UiEvent.MouseUp(MouseButton.Left, 50.0, 50.0)), false)
+}
+
+@Test
+func folderPickerListsNavigatesAndConfirms(): Unit {    let root = Path("target").join("test-folder-picker").toString()
+    Directory.create(Path(root).join("A"), recursive: true)
+    Directory.create(Path(root).join("B"), recursive: true)
+    let state = AppState(persist: false)
+    state.downloadDir.value = root
+    state.openFolderPicker()
+    @Expect(state.folderPickerOpen.value, true)
+    @Expect(state.folderPickerPath.value, root)
+    @Expect(state.folderPickerDirs.value.size >= 2, true)
+    // 进入 A，再回上一级
+    let a = Path(root).join("A").toString()
+    state.folderPickerGo(a)
+    @Expect(state.folderPickerPath.value, a)
+    state.folderPickerParent()
+    @Expect(state.folderPickerPath.value, root)
+    // 确认当前目录：关闭选择器并写进下载目录
+    state.confirmFolderPicker()
+    @Expect(state.folderPickerOpen.value, false)
+    @Expect(state.downloadDir.value, root)
+    // Esc 也能关
+    state.folderPickerOpen.value = true
+    @Expect(state.handleEscapeShortcut(), true)
+    @Expect(state.folderPickerOpen.value, false)
+    remove(Path(root), recursive: true)
+}
+
+@Test
+func textFieldBlurFiresOnceOnFocusLoss(): Unit {
+    let ctx = UiContext(Renderer.headless(), Theme.light())
+    let hits = ArrayList<Int64>()
+    let field = SelineTextField("seed.example", {_ => ()},
+        onBlur: Some({=> hits.add(1)}), focusId: "test-seed-blur")
+    field.layout(ctx, Rect(0.0, 0.0, 200.0, 38.0))
+    ctx.focus("test-seed-blur")
+    field.draw(ctx)
+    @Expect(hits.size, 0)
+    // 焦点被清掉：下一次 draw 触发一次 onBlur
+    ctx.clearFocus()
+    field.draw(ctx)
+    @Expect(hits.size, 1)
+    // 不会重复弹 toast
+    field.draw(ctx)
+    @Expect(hits.size, 1)
+}
+
+@Test
+func railWheelForwardsToActivePage(): Unit {
+    let state = AppState(persist: false)
+    state.tab.value = 2
+    state.booklistsScroll.value = 0.0
+    state.nudgeActivePageScroll(110.0)
+    @Expect(state.booklistsScroll.value, 110.0)
+    // 到顶不会变成负数
+    state.nudgeActivePageScroll(-500.0)
+    @Expect(state.booklistsScroll.value, 0.0)
+}
+
+@Test
+func contextMenuWheelOffsetClampsAtBothEnds(): Unit {
+    // 内容 510、可见 300 → 最多滚 210；一格 51
+    @Expect(contextMenuWheelOffset(0.0, -1.0, 510.0, 300.0), 51.0)
+    @Expect(contextMenuWheelOffset(0.0, -99.0, 510.0, 300.0), 210.0)
+    @Expect(contextMenuWheelOffset(100.0, 1.0, 510.0, 300.0), 49.0)
+    @Expect(contextMenuWheelOffset(0.0, 1.0, 510.0, 300.0), 0.0)
+    // 内容不够高：怎么滚都是 0
+    @Expect(contextMenuWheelOffset(0.0, -1.0, 200.0, 300.0), 0.0)
+}
+
+@Test
+func downloadMenuHasOnlyDownloadFormats(): Unit {
+    // 网页打开/复制链接已从下载菜单移除：格式一多会把下面两项顶到窗口外
+    let state = AppState(persist: false)
+    let labels = ArrayList<String>()
+    for (item in state.downloadMenuItems()) {
+        labels.add(item.label)
+    }
+    @Expect(labels.contains("在网页打开"), false)
+    @Expect(labels.contains("复制链接"), false)
+}
+
+
+@Test
+func systemProxyParsersCoverAllDesktopPlatforms(): Unit {
+    let win = "    ProxyEnable    REG_DWORD    0x1\n" +
+        "    ProxyServer    REG_SZ    127.0.0.1:7897\n"
+    @Expect(parseSystemProxyRegistry(win).https, "http://127.0.0.1:7897")
+    let mac = "<dictionary> {\n" +
+        "  HTTPEnable : 1\n  HTTPProxy : 127.0.0.1\n  HTTPPort : 7890\n" +
+        "  HTTPSEnable : 1\n  HTTPSProxy : 127.0.0.1\n  HTTPSPort : 7891\n}\n"
+    @Expect(parseScutilProxy(mac).http, "http://127.0.0.1:7890")
+    @Expect(parseScutilProxy(mac).https, "http://127.0.0.1:7891")
+    let gnome = parseGnomeProxy("'manual'", "127.0.0.1", "8080", "", "", true)
+    @Expect(gnome.http, "http://127.0.0.1:8080")
+    @Expect(gnome.https, "http://127.0.0.1:8080")
+}
+@Test
+func systemCaStoreIsReadable(): Unit {
+    // 默认 TLS 应能从操作系统证书库读到根证书；读不到会退回 stdx 默认 CA。
+    @Expect(systemTrustCaCount() > 50, true)
 }

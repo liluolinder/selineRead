@@ -33,7 +33,8 @@ func searchPage(state: AppState): Unit {
                             emptyBlock("tune", "没有符合筛选的书",
                                 "当前筛选：${state.searchFilterSummary()}；清除后再试一次",
                                 actionLabel: "清除筛选",
-                                onAction: Some({=> state.clearSearchFilters()}))
+                                onAction: Some({=> state.clearSearchFilters()}),
+                                actionGlyph: "close")
                         } else {
                             emptyBlock("search", "没有找到匹配的书",
                                 "换个关键词，或检查站点状态")

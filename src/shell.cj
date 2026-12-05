@@ -210,7 +210,10 @@ func appShell(state: AppState): Unit {
             // 内容区：左边距取侧栏的**目标**宽度（不跟着弹簧插值）。
             // 侧栏动画期间内容宽度不变 → 不会整页重排，展开/收起才不卡。
             SelineContentPanel(palette.surface, 14.0, true) {
-                pageFor(state)
+                VStack(spacing: vp(0.0)) {
+                    pageFor(state)
+                }.width(fmax(200.0, SELINE_WINDOW.width - railVisibleWidth()))
+                    .height(fmax(200.0, SELINE_WINDOW.height - TITLE_BAR_HEIGHT))
             }.padding(railVisibleWidth(), 0.0, 0.0, 0.0)
                 .fillWidth().fillHeight()
             // 侧栏浮层：直接作为 ZStack 子节点，位置由父容器给（x=0）
@@ -228,6 +231,10 @@ func appShell(state: AppState): Unit {
     // 账号备注编辑框
     if (state.accountNoteOpen.value) {
         accountNoteDialogPanel(state)
+    }
+    // 下载目录选择器
+    if (state.folderPickerOpen.value) {
+        folderPickerPanel(state)
     }
     // 账号资料编辑框
     if (state.profileEditOpen.value) {
@@ -262,14 +269,16 @@ func appShell(state: AppState): Unit {
             spring: state.downloadMenuSpring,
             // 支点 = 「下载」按钮的右下角：菜单从按钮处展开（不是从左上角）
             pivotX: state.downloadAnchor.x + state.downloadAnchor.w,
-            pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0)
+            pivotY: state.downloadAnchor.y + state.downloadAnchor.h + 6.0,
+            scrollState: state.downloadMenuScroll)
     }
     // 书籍卡片右键菜单（在鼠标位置弹出）
     if (state.bookMenuOpen.value || state.bookMenuClosing.value) {
         let (anchorX, anchorY) = state.bookMenuAnchor()
         SelineContextMenuOverlay(state.bookMenuItems(), anchorX, anchorY,
             {=> state.closeBookMenu()}, width: 210.0,
-            closing: state.bookMenuClosing.value, spring: state.bookMenuSpring)
+            closing: state.bookMenuClosing.value, spring: state.bookMenuSpring,
+            scrollState: state.bookMenuScroll)
     }
     // 快捷键帮助（Ctrl+K 或设置页按钮）
     if (state.shortcutHelpOpen.value) {

@@ -87,7 +87,7 @@ func pageScrollView(scrollState!: ?State<Float32> = None,
     // 否则滚到底时最后一行会被胶囊永久遮住。
     // 条道在右侧、由 `Reserved` 布局从内容宽度里扣掉（见 `SCROLLBAR_LANE`）。
     // 内容补同样的左边距，左右留白才对称 —— 否则右边永远多出一条道宽（偏左）。
-    let view = ScrollView(body: {=>
+    let view = ScrollView(key: Some("page-scroll-${Int64(railVisibleWidth())}"), body: {=>
         VStack(spacing: vp(0.0)) {
             VStack(spacing: vp(0.0)) {
                 body()
@@ -516,7 +516,8 @@ func errorStateCard(title: String, detail: String, retry!: Option<() -> Unit> = 
  * 中性配色（不是错误），只表达"这里现在没有内容"。
  */
 func emptyBlock(glyph: String, title: String, detail: String,
-    actionLabel!: String = "", onAction!: Option<() -> Unit> = None): Unit {
+    actionLabel!: String = "", onAction!: Option<() -> Unit> = None,
+    actionGlyph!: String = "person_fill"): Unit {
     let theme = selineTheme()
     VStack(spacing: vp(SELINE_SPACE_SM)) {
         HStack(spacing: vp(0.0)) {
@@ -534,7 +535,7 @@ func emptyBlock(glyph: String, title: String, detail: String,
         if (!actionLabel.isEmpty() && (let Some(action) <- onAction)) {
             HStack(spacing: vp(0.0)) {
                 Spacer()
-                SelineButton(actionLabel, action, glyph: "person_fill",
+                SelineButton(actionLabel, action, glyph: actionGlyph,
                     kind: SelineButtonKind.Secondary, compact: true)
                 Spacer()
             }.hug().fillWidth()

@@ -192,10 +192,11 @@ class BookCard <: Widget {
             drawGlyph(ctx.renderer, "star",
                 centeredSquare(target.centerX(), target.centerY(), 15.0), tint, 1.0)
         }
-        // 滚动中的帧只画封面：文字 shaping 是滚动帧的大头，跟手优先；停下就补字
-        if (state.isFastScrolling()) {
-            return
-        }
+        // 文字始终跟着卡片一起画：**不允许**在滚动中把书名藏起来。
+        // 之前这里有一句 `if (state.isFastScrolling()) return`，滚动时整排卡片
+        // 只剩封面、停下才补字，用户明确要求不要这种"滚动就消失"的效果。
+        // 文字 shaping 的成本交给后台预热队列（enqueueBookWarmTexts / drainWarmTexts）
+        // 和下面的首绘预算分摊；滚动帧预算直接放行，静止帧才分摊。
         // 文字首绘受每帧预算限制（同书单卡）：没轮到的这一帧只画封面，下一帧补
         if (!state.grantCardText(cell.warmKey)) {
             ctx.requestFrame()

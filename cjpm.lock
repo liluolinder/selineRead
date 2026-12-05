@@ -2,5 +2,5 @@ version = 1
 
 [requires."CJson"]
 version = "1.0.1"
-source = "git+https://gitcode.com/LiquidStudio/CJson.git#d92cac4f20326c9c16d4a99cbb9b43340d2cc85f"
+source = "git+https://gitcode.com/LiquidStudio/CJson.git#357acbae25092b7aebb4bee8f425abcd3838a9b1"
 dependencies = []
