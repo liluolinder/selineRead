@@ -88,7 +88,7 @@ $assets = Join-Path $root "assets"
 if (Test-Path $assets) {
     $targetAssets = Join-Path $stage "assets"
     New-Item -ItemType Directory -Force -Path $targetAssets | Out-Null
-    Copy-Item (Join-Path $assets "*") $targetAssets -Force
+    Copy-Item (Join-Path $assets "*") $targetAssets -Recurse -Force
     Write-Host "  + assets\"
 }
 

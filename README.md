@@ -3108,7 +3108,7 @@ $env:SELINE_READ_TRUST_ALL = "1"
 
 设置 → 显示 → 「关于 / 诊断」：
 
-- **版本**：`Seline Read 0.1.0 · Cangjie 1.2.0`（`APP_VERSION` 与 cjpm.toml 同步）；
+- **版本**：`Seline Read 1.0.0 · Cangjie 1.2.0`（`APP_VERSION` 与 cjpm.toml 同步）；
 - **日志文件 → 打开**：直接打开 `%TEMP%/seline_read_debug.log`（`debugLogPath()`），
   排障不用再让用户自己摸路径；
 - **诊断信息 → 复制**：把版本 / 窗口尺寸与布局模式 / 主题 / 客户端就绪与登录状态 /
@@ -4095,3 +4095,4 @@ pwsh -NoProfile -File scripts\scroll_visibility_shot.ps1 -Page booklists
 - 打包：`pwsh -File scripts\package_release.ps1` → `dist/SelineRead-<ver>-<hash>-win64.zip`。
   运行时 DLL 只剩 SDL3/SDL3_ttf、OpenSSL 3（libssl/libcrypto）；
   仓颉运行时已静态链接进 `SelineRead.exe`。
+

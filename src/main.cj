@@ -613,9 +613,9 @@ func windowSpecFor(options: LaunchOptions): WindowSpec {
  * 注册 emoji 兜底字体（Windows 自带的 Segoe UI Emoji），返回是否注册成功。
  *
  * 为什么需要：真实 Z-Library 书单名大量带 emoji（🌱🍀🔥…），当前主题字体没有对应字形，
- * SDL_ttf 会画成豆腐块 □。chui 的字体链支持 `Fonts.register` + `useApplicationFamily`
- * （链顺序：主题 → 应用 → bundled → 系统），把 emoji 字体放进"应用"这一槽即可，
- * 主题字体里的中文仍优先命中。
+ * SDL_ttf 会画成豆腐块 □。中文字体占 application family，emoji 放到 bundled fallback，
+ * 字体链变成 explicit(JetBrains) → application(Harmony) → bundled(emoji) → 系统，
+ * 中文字形不会被 emoji 字体抢走。
  */
 func installEmojiFallbackFont(): Bool {
     let fontDir = match (getVariable("WINDIR")) {
@@ -629,7 +629,7 @@ func installEmojiFallbackFont(): Bool {
             continue
         }
         Fonts.register(EMOJI_FALLBACK_FAMILY, path)
-        Fonts.useApplicationFamily(EMOJI_FALLBACK_FAMILY)
+        Fonts.registerBundledFallback(path)
         return true
     }
     false
@@ -663,11 +663,15 @@ func registerSelineFonts(): Unit {
     } else {
         writeDebugLog("font latin: none (fallback to system)")
     }
+    // 中文字体必须显式落到「应用 family」：字体链为
+    // explicit(JetBrains) → application(Harmony) → bundled(emoji) → system，
+    // 这样英文命中 JetBrains，中文一定会先命中 Harmony，而不是掉到系统字体。
     match (resolveFallbackFont()) {
         case Some(path) =>
-            Fonts.registerBundledFallback(path)
-            writeDebugLog("fallback font: ${path}")
-        case None => writeDebugLog("fallback font: none")
+            Fonts.register(SELINE_FONT_CJK, path)
+            Fonts.useApplicationFamily(SELINE_FONT_CJK)
+            writeDebugLog("font cjk: ${path}")
+        case None => writeDebugLog("font cjk: none (fallback to system)")
     }
 }
 
@@ -675,12 +679,13 @@ func resolveFallbackFont(): ?String {
     let custom = customFallbackFont()
     let candidates = [
         custom,
-        Path("assets").join("fonts").join("HarmonyOS_Sans_SC_Regular.ttf").toString(),
+        // 可变字重字体：粗体走文件内真正的 Bold 命名实例，避免静态 Regular 被合成粗体撑粗
         Path("assets").join("fonts").join("HarmonyOS_Sans_SC.ttf").toString(),
         Path("target").join("release").join("bin").join("assets").join("fonts")
-            .join("HarmonyOS_Sans_SC_Regular.ttf").toString(),
-        Path("target").join("release").join("bin").join("assets").join("fonts")
             .join("HarmonyOS_Sans_SC.ttf").toString(),
+        Path("assets").join("fonts").join("HarmonyOS_Sans_SC_Regular.ttf").toString(),
+        Path("target").join("release").join("bin").join("assets").join("fonts")
+            .join("HarmonyOS_Sans_SC_Regular.ttf").toString(),
         "C:\\Windows\\Fonts\\HarmonyOS_Sans_SC_Regular.ttf",
         "C:\\Windows\\Fonts\\msyh.ttc",
         "C:\\Windows\\Fonts\\msyhbd.ttc",

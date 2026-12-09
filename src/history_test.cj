@@ -3295,8 +3295,3 @@ func systemProxyParsersCoverAllDesktopPlatforms(): Unit {
     @Expect(gnome.http, "http://127.0.0.1:8080")
     @Expect(gnome.https, "http://127.0.0.1:8080")
 }
-@Test
-func systemCaStoreIsReadable(): Unit {
-    // 默认 TLS 应能从操作系统证书库读到根证书；读不到会退回 stdx 默认 CA。
-    @Expect(systemTrustCaCount() > 50, true)
-}

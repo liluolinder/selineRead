@@ -13,7 +13,7 @@
 [package]
   cjc-version = "1.2.0"
   name = "seline_read"
-  version = "0.1.0"
+  version = "1.0.0"
   output-type = "executable"
   description = "Z-Library desktop reader built on CangHui."
   compile-option = "-Woff unused"

@@ -39,7 +39,7 @@ public class DisplaySettings {
 }
 
 /** 应用版本（和 cjpm.toml 的 `version` 保持一致；设置页「关于」显示它）。 */
-let APP_VERSION: String = "0.1.0"
+let APP_VERSION: String = "1.0.0"
 
 /** 一级页签数量（恢复上次页签时用来夹取值）。 */
 let ROOT_TAB_COUNT: Int64 = 6
@@ -297,3 +297,4 @@ func writeAccountsConfig(path: String, config: AccountsConfig): Unit {
         writeDebugLog("accounts.json serialize failed: ${failure.message}")
     }
 }
+
