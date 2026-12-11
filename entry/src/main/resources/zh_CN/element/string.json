@@ -179,6 +179,18 @@
     {
       "name": "book_detail_similar_failed",
       "value": "相关书籍获取失败"
+    },
+    {
+      "name": "search_empty",
+      "value": "没有找到相关书籍"
+    },
+    {
+      "name": "search_failed",
+      "value": "搜索失败"
+    },
+    {
+      "name": "search_retry",
+      "value": "重试"
     }
   ]
 }

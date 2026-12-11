@@ -1,35 +1,45 @@
-import { BookInfoBriefArk } from "libohos_app_cangjie_entry.zlibrary.so"
-import { BasicDataSource } from "../models/BasicDataSource"
+import { CoverWallSource } from "../models/CoverWallSource"
 import { winVM } from "../viewmodels/window"
 import { XContext } from "../tools/XContext"
 import matrix4 from "@ohos.matrix4"
 
-/** 一次渲染多少本（当前这本 + 两侧各 N 本），再多也没有可见空间 */
-const VISIBLE_RADIUS: number = 3
-/** 一侧最多渲染几本；屏幕再宽也用不上更多 */
-const MAX_SIDE_COUNT: number = 8
-/** 文字块距离系统底栏的留白 */
-const TEXT_BOTTOM_PADDING: number = 12
-/** 封面倒影与文字块之间的间距 */
-const TEXT_GAP: number = 4
 /**
- * 两侧封面的旋转角（度）。
+ * 封面墙（Cover Flow）：中间一本正面放大，两侧绕 Y 轴转过去并带透视，
+ * 每本下方有倒影，底部显示当前书名与作者。
  *
- * 参考图里两侧封面能看清整张脸，是斜着摆的卡片。
- * 50° 时投影剩 `cos50° ≈ 0.64` 倍宽，实测两侧摊得太开、像手掌摊平；
- * 降到 35°（`cos35° ≈ 0.82`），倾斜收敛、能看清的内容也更多。
+ * 几何量全部按参考图量出来的比例定。参考图 2848×1320，正中封面 833×840（方形专辑封面）：
+ * - 正中封面高 0.636 倍舞台高，中心在 0.453 倍舞台高处；
+ * - 侧封面是正中封面的 0.714 倍，转 63.7°；相机离得很近（1.46 倍封面宽），
+ *   所以透视很强：外沿（近边）高是内沿（远边）的 1.56 倍；
+ * - 第一本侧封面整块都看得见，它的远边正好贴着正中封面的边缘；
+ * - 之后每本的中心线都落在前一本的近边上，于是每本只露出靠外的近半边，
+ *   首尾相叠成一堵折扇。
+ *
+ * 透视不能用 `.transform()`：它只做 2D 变换，矩阵里的透视项会被丢掉，
+ * 画出来是平行四边形。这里用 `.transform3D()` 加一张自己算的 4×4 矩阵。
+ * 矩阵里**不能带位移**（在平板上实测：位移和透视写在同一个矩阵里，
+ * 形状会被拉宽成 1.7 倍），所以矩阵只管「绕自己的中心转 + 透视」，
+ * 位置交给外层容器的 `.translate()`。
  */
-const SIDE_ANGLE: number = 35
-/** 正中封面的放大倍数 */
-const CENTER_SCALE: number = 1.32
-/** 两侧封面的缩放倍数 */
-const SIDE_SCALE: number = 0.86
-/** 倒影占封面高度的比例。别太大，否则会压到底部书名 */
-const REFLECTION_RATIO: number = 0.28
-/** 倒影的起始透明度，越靠下越淡 */
-const REFLECTION_OPACITY: number = 0.26
-/** 松手后吸附到最近一本的动画时长（ms） */
-const SNAP_DURATION: number = 260
+
+/** 一侧最多渲染几本；屏幕再宽也用不上更多 */
+const MAX_SIDE_COUNT: number = 16
+/** 封面高宽比 */
+const COVER_ASPECT: number = 1.5
+/** 正中封面高度 / 舞台短边。参考图：840 / 1320 */
+const CENTER_HEIGHT_RATIO: number = 0.636
+/** 正中封面中心在舞台高度的位置。参考图：(178 + 1018) / 2 / 1320 */
+const CENTER_MID_RATIO: number = 0.453
+/** 侧封面相对正中封面的缩放。参考图：外沿 384 / 正中半高 420 ÷ 近边放大 1.28 */
+const SIDE_SCALE: number = 0.714
+/** 侧封面绕 Y 轴的转角（度）。参考图：63.7° */
+const SIDE_ANGLE: number = 63.7
+/** 侧封面外沿 / 内沿的高度比。参考图：384 / 246 */
+const SIDE_TAPER: number = 1.56
+/** 倒影高度 / 封面高度。参考图约 0.1 */
+const REFLECTION_RATIO: number = 0.1
+/** 倒影起始不透明度。参考图约 0.3 */
+const REFLECTION_OPACITY: number = 0.3
 /** 松手速度低于这个值（本/秒）就当普通拖拽，只吸附到最近一本，不滑行 */
 const MIN_FLING_SPEED: number = 1.2
 /** 惯性滑行的减速度（本/秒²）。越小滑得越远 */
@@ -38,46 +48,26 @@ const DECEL: number = 3.2
 const MAX_FLING_TIME: number = 1.6
 /** 滑行速度低于这个值（本/秒）就认为停下，收尾吸附到最近一本 */
 const STOP_SPEED: number = 0.35
-/**
- * 封面墙（Cover Flow）：中间一本正面放大，两侧绕 Y 轴旋转并向中心收拢，
- * 每本下方带倒影，底部显示当前书名与作者。
- *
- * 交互：左右拖拽翻页（带惯性）、点两侧封面跳到那本。
- *
- */
+/** 书名字号 / 舞台高度。参考图约 70 / 1320 */
+const TITLE_SIZE_RATIO: number = 0.053
+/** 作者字号 / 舞台高度。参考图约 48 / 1320 */
+const AUTHOR_SIZE_RATIO: number = 0.036
+/** 书名与作者之间的间距 / 舞台高度 */
+const TEXT_GAP_RATIO: number = 0.021
+/** 文字块底部留白 / 舞台高度 */
+const TEXT_BOTTOM_RATIO: number = 0.052
+
 @ComponentV2
 export struct CoverWall {
-  @Param @Require dataSource: BasicDataSource<BookInfoBriefArk>
-  /** 封面宽度下限（vp），高度按 2:3 推算。容器够大时会按比例放大，超过这个值 */
-  @Param coverWidth: number = 168
-  /**
-   * 相机距离 = 封面宽度 × 这个倍数（换算成 px 后取负）。
-   *
-   * 越小透视越强。2.4 倍时相机离得太远，卡片转过去只是变窄，像平面堆叠；
-   * 拉到 1.5 倍，近处那条边明显比远处那条高，才有参考图那种立体的斜面感。
-   */
-  @Param perspective: number = 1.5
-
+  @Param @Require source: CoverWallSource
   /**
    * 当前所在的连续位置，单位「本」。整数就是正好停在某一本上，
    * 小数是拖拽或惯性滑行途中的中间状态。
-   *
-   * 之前是 `index` + `drag` 两个状态，滑行距离被 `drag` 的上限卡住，
-   * 快速滑动也就只能翻一本；合成一个连续位置后，惯性能按速度滑出好几本。
    *
    * 名字不能叫 `position`：`CustomComponent` 基类上已有同名的通用属性方法
    * （`.position()`，设置绝对定位），ArkTS 会报「不能赋给基类同名属性」。
    */
   @Local private scrollPos: number = 0
-  /** 拖拽中关闭动画，否则封面会跟着手指慢半拍 */
-  @Local private dragging: boolean = false
-  /**
-   * 松手吸附（慢速拖拽）时的长度。
-   *
-   * 只有吸附走补间动画：`0` 表示这次变化是惯性滑行逐帧算出来的，
-   * 不能再叠加整段动画，否则每一帧都会被拉成一次长补间。
-   */
-  @Local private snapDuration: number = SNAP_DURATION
   /** 容器实际尺寸，用来决定封面该多大 */
   @Local private containerWidth: number = 0
   @Local private containerHeight: number = 0
@@ -119,212 +109,64 @@ export struct CoverWall {
     return measured > 0 ? measured : window
   }
 
-  private count(): number {
-    return this.dataSource.totalCount()
-  }
-
-  /**
-   * 顶部要让出的高度。
-   *
-   * 只避让状态栏/挖孔，不避让 `HomeToolBar`：封面墙模式下那条搜索栏本来就不该显示，
-   * 把它算进避让量只会白白吃掉一半的垂直空间（之前多了 56vp，封面因此小了一圈）。
-   */
   private topInset(): number {
     return Math.max(winVM.topRectHeight, 0)
   }
 
   /**
-   * 底部文字区占的高度（vp）。
+   * 正中封面高度（vp）。
    *
-   * 竖屏空间充裕，给足 92：书名 26 号一行 + 作者 16 号一行 + 行距留白。
-   * 横屏容器只有 400vp 出头，再占这么多就把封面压没了，
-   * 所以横屏收紧到 64，字号也相应变小。
-   *
-   * 判据要用 `stageW/stageH`（取两个来源里更小的），
-   * 不能直接比 `containerWidth/containerHeight` ——
-   * 窗口模式切换后它们可能滞后，横竖屏会判反。
+   * 按舞台的短边算：横屏是屏高，竖屏是屏宽（封面宽占屏宽的 41%，两侧还能露出几本）。
    */
-  private isWide(): boolean {
-    return this.stageW() > this.stageH()
+  private coverH(): number {
+    return CENTER_HEIGHT_RATIO * Math.min(this.stageW(), this.stageH())
   }
 
-  /**
-   * 文字块自身的高度：书名一行 + 行距 + 作者一行。
-   *
-   * 横屏 18 + 2 + 13 的行高约 42；竖屏 26 + 6 + 16 约 61。
-   */
-  private bottomTextHeight(): number {
-    return this.isWide() ? 42 : 61
-  }
-
-  /**
-   * 底部真正要留出的空间。
-   *
-   * 必须和文字块的实际位置**逐项对齐**，否则封面组会提前收住，
-   * 和书名之间空出一大块（之前 `bottomInset` 少了「留白」和「文字块高度」这两项，
-   * 封面和书名之间就空了几十 vp）。
-   *
-   * 文字块的顶边 = 容器高 - 底栏 - TEXT_BOTTOM_PADDING - 文字块高度，
-   * 封面组底边就在它上面 `TEXT_GAP` 处。
-   */
-  private bottomInset(): number {
-    return Math.max(winVM.bottomRectHeight, 0) + TEXT_BOTTOM_PADDING +
-      this.bottomTextHeight() + TEXT_GAP
-  }
-
-  /**
-   * 封面实际宽度。
-   *
-   * 取宽、高两个约束里更小的那个，并且**下限不能是 `coverWidth`**：
-   * `coverWidth` 是竖屏下的期望值，横屏时容器高度只有 400vp 出头，
-   * 若硬把它抬到 `coverWidth`，封面就会顶出屏幕（横屏下整张卡片飞出去）。
-   *
-   * 高度约束必须扣掉：顶部避让、底部文字区（`bottomInset`）。
-   * 封面 + 倒影的总高按 `1.5 × (1 + REFLECTION_RATIO)` 算，
-   * 再乘 `CENTER_SCALE`（中间那本被放大）。
-   */
   private coverW(): number {
-    const w = this.stageW()
-    const h = this.stageH()
-    if (w <= 0 || h <= 0) {
-      return this.coverWidth
-    }
-    /*
-     * 横向占比：竖屏 0.42 让两侧各露半本；
-     * 横屏横向更宽，用 0.30 让中间这本更收敛一些，把省下的空间换成高度。
-     */
-    const byWidth = w * (this.isWide() ? 0.30 : 0.42)
-    // 封面组可用的垂直空间：上下都避让之后剩下的
-    const usableHeight = Math.max(h - this.topInset() - this.bottomInset(), 100)
-    const totalRatio = 1.5 * (1 + REFLECTION_RATIO)
-    // 留 4% 间隙，避免浮点误差导致刚好贴住边界
-    const byHeight = usableHeight * 0.96 / totalRatio / CENTER_SCALE
-    // 下限给 56：横屏最小的手机也放得下，同时不至于缩到看不见
-    return this.clamp(Math.min(byWidth, byHeight), 56, 640)
+    return this.coverH() / COVER_ASPECT
+  }
+
+  /** 所有封面的公共中线（vp，从舞台顶边算）。 */
+  private midY(): number {
+    return Math.max(CENTER_MID_RATIO * this.stageH(), this.topInset() + this.coverH() / 2 + 4)
   }
 
   /**
-   * 构造「矩形 → 梯形」的投影矩阵，供 `transform` 使用。
+   * 相机到封面所在平面的距离（vp）。
    *
-   * ## 为什么不用 rotate / transform3D
-   *
-   * `.rotate({ y, angle, perspective })`：透视不生效，封面转过去只是变窄，上下边是平的。
-   * `.transform3D(matrix4.init([...]))`：`matrix4.init` 是**列主序**，
-   * 按行主序写会把透视项放到 z 平移的位置，旋转也被抵消。
-   *
-   * ## setPolyToPoly 的坐标系与「不能拉伸」
-   *
-   * `src` / `dst` 的点都在**组件自身坐标系**内，原点在组件左上角，单位 px。
-   *
-   * 关键约束：`setPolyToPoly` 做的是**四角映射**，它会按目标四边形的包围盒
-   * 把源矩形整体拉伸过去。所以 `dst` 的宽高比例必须和 `src` 接近，
-   * 否则画面会被压扁/拉长，看起来像斜切而不是旋转。
-   *
-   * 上一版的错误就在这里：目标宽取了 `w·cosθ·scale`（只有源的 55%），
-   * 高度却接近源尺寸，横向硬挤了一次，于是每本书都成了斜切的平行四边形。
-   *
-   * 现在的做法：目标梯形**横向保持源宽**，只让左右两条边的**高度**不同：
-   *   - 近边高 `h·d/(d-z)`，远边高 `h·d/(d+z)`
-   *   - 两边各自以中心对齐（上下各差一半），整体高度取两者平均
-   *
-   * 这样画面只被纵向拉伸了极小的比例，透视效果靠「一边高一边低」表达。
-   * 投影收窄（cosθ）改由外层 `.scale()` 负责，两者分开就不会互相污染。
+   * 透视只取决于「半宽在视线方向上的分量 ÷ 视距」。
+   * 侧封面转过 `SIDE_ANGLE` 后外沿 / 内沿的高度比是 `SIDE_TAPER`，
+   * 也就是 `(d + z) / (d - z) = SIDE_TAPER`，解出 `d = z·(TAPER + 1) / (TAPER - 1)`。
    */
-  private coverMatrix(i: number): matrix4.Matrix4Transit {
-    const angle = this.itemAngle(i)
-    const rad = Math.abs(angle) * Math.PI / 180
-    const sin = Math.sin(rad)
-
-    // 矩阵单位是 px，封面尺寸是 vp
-    const w = XContext.vp2px(this.coverW())
-    const h = w * 1.5 * (1 + REFLECTION_RATIO)
-    const d = XContext.vp2px(this.coverW() * this.perspective)
-
-    // 透视系数：近边放大，远边缩小
-    const z = (w / 2) * sin
-    const near = d / (d - z)
-    const far = d / (d + z)
-
-    // 以组件中心为基准，左右两条边各自居中，只改高度
-    const cx = w / 2
-    const cy = h / 2
-    const nearH = (h / 2) * near
-    const farH = (h / 2) * far
-
-    /*
-     * 近边在**内侧**：左侧那本的右边缘靠近观察者，右侧那本反之。
-     *
-     * 这样两侧的书都是朝中心「收拢」的 —— 和参考图一致：
-     * 中间那本正面朝向观众，两侧的书像绕着一个圆心向外展开。
-     *
-     * 上一版把近边放在外侧（左书左边缘更高），画面是向外翻的，
-     * 和参考图的圆心方向正好相反。
-     */
-    const leftH = angle > 0 ? farH : nearH
-    const rightH = angle > 0 ? nearH : farH
-
-    const src: matrix4.Point[] = [
-      { x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }
-    ]
-    const dst: matrix4.Point[] = [
-      { x: 0, y: cy - leftH },
-      { x: w, y: cy - rightH },
-      { x: w, y: cy + rightH },
-      { x: 0, y: cy + leftH }
-    ]
-    return matrix4.identity().setPolyToPoly({ src: src, dst: dst })
-  }
-
-  private coverHeight(): number {
-    return this.coverW() * 1.5
+  private cameraDistance(): number {
+    const z = SIDE_SCALE * this.coverW() / 2 * Math.sin(SIDE_ANGLE * Math.PI / 180)
+    return z * (SIDE_TAPER + 1) / (SIDE_TAPER - 1)
   }
 
   /**
-   * 相邻封面之间的间距：正中到第一本。
+   * 侧封面的近半边 / 远半边在屏幕上的宽度（vp）。
    *
-   * 中间那本放大 1.32 倍，半宽 0.66 倍封面宽；第一本侧面书转过 35°，
-   * 投影半宽约 `0.86 × cos35° ÷ 2 ≈ 0.35` 倍。它的内边缘落在 `gap - 0.35`，
-   * 要压住中间那本的边缘（0.66），gap 得小于 1.01。
-   *
-   * 取 0.74：算上梯形变换后侧面的实际视觉边缘会再收一点，
-   * 这个值能让第一本侧面书稳稳压在中间那本后面，不留黑缝。
+   * 封面绕自己的中心转过去，近边放大、远边缩小，所以近半边比远半边宽。
    */
-  private gap(): number {
-    return this.coverW() * 0.74
+  private sideHalfWidth(near: boolean): number {
+    const halfW = SIDE_SCALE * this.coverW() / 2
+    const z = halfW * Math.sin(SIDE_ANGLE * Math.PI / 180)
+    const d = this.cameraDistance()
+    return halfW * Math.cos(SIDE_ANGLE * Math.PI / 180) * d / (near ? d - z : d + z)
   }
 
-  /**
-   * 两侧封面之间的间距。
-   *
-   * 侧面书转过 35° 后，投影宽约 `0.86 × cos35° ≈ 0.70` 倍封面宽。
-   * 30% 的间距让每本露出约六成，从截图看偏松散；收到 22%，
-   * 每本露出约七成重叠、只露一条明显可见的边，和参考图的紧贴感一致。
-   */
-  private stackGap(): number {
-    return this.coverW() * 0.22
+  /** 相邻两本侧封面的中心距（vp）：后一本的中心线正好落在前一本的近边上。 */
+  private pitch(): number {
+    return this.sideHalfWidth(true)
+  }
+
+  /** 第一本侧封面的中心离正中多远（vp）：它的远边正好贴着正中封面的边缘。 */
+  private firstOffset(): number {
+    return this.coverW() / 2 + this.sideHalfWidth(false)
   }
 
   private clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), max)
-  }
-
-  /**
-   * 一侧要渲染几本。
-   *
-   * 参考图里两侧的封面是**铺出屏幕边缘**的（最外那本被屏幕截断），
-   * 所以这里不做避让：算到能盖住半屏之后再多给两本，让它们自然溢出窗口。
-   */
-  private sideCount(): number {
-    const w = this.stageW()
-    if (w <= 0) {
-      return VISIBLE_RADIUS
-    }
-    const room = w / 2 - this.gap()
-    if (room <= 0) {
-      return 1
-    }
-    // +2：让最外两本落在屏幕外，视觉上书堆是「延伸出去」的
-    return this.clamp(Math.ceil(room / this.stackGap()) + 2, 2, MAX_SIDE_COUNT)
   }
 
   /** 第 i 本相对中心的偏移，单位「本」；负数在左，正数在右 */
@@ -332,63 +174,82 @@ export struct CoverWall {
     return i - this.scrollPos
   }
 
-  private itemX(i: number): number {
+  /**
+   * 第 i 本的姿态：`[中心横向偏移(vp), 中心纵向偏移(vp), 带符号转角(度), 缩放]`。
+   *
+   * 偏移从舞台中心算起。
+   * - 偏不到一本：转角、缩放、位置都按偏移量线性过渡，
+   *   封面从正中「转出去」的同时滑到第一本侧封面的位置。
+   * - 偏过一本：转角和缩放不再变，按 `pitch()` 一格格往外排。
+   *
+   * 转角的符号：右半边的封面要让**右**沿（外沿）靠近镜头，
+   * 矩阵里 `z' = sin(转角)·x`、`w' = 1 + z'/d`，所以右半边取负、左半边取正。
+   */
+  private pose(i: number): number[] {
     const o = this.offsetOf(i)
     const a = Math.abs(o)
-    if (a <= 1) {
-      return o * this.gap()
-    }
-    const sign = o < 0 ? -1 : 1
-    return sign * (this.gap() + (a - 1) * this.stackGap())
+    const t = Math.min(a, 1)
+    const x = a <= 1 ? a * this.firstOffset() : this.firstOffset() + (a - 1) * this.pitch()
+    const sign: number = o < 0 ? -1 : 1
+    return [
+      sign * x,
+      this.midY() - this.stageH() / 2,
+      -sign * t * SIDE_ANGLE,
+      1 + (SIDE_SCALE - 1) * t
+    ]
   }
 
   /**
-   * 封面的 Y 轴旋转角。
+   * 第 i 本的 4×4 变换矩阵（列主序，`.transform3D()` 用）。
    *
-   * 方向要符合「从正面围成一圈」：左侧那本朝右、右侧那本朝左，
-   * 两侧的**内侧边缘朝观察者、外侧边缘朝里**。
+   * `transform3D` 的矩阵是**以组件中心为原点**作用的（在平板上实测：
+   * 按左上角原点写的矩阵会被整体偏到 `中心 + 矩阵(0)` 的位置）。
+   * 组件在 Stack 里居中，封面中心又正好落在组件中心（内层 Column 下移了半个倒影），
+   * 所以矩阵里封面的局部坐标就是「相对封面中心」的坐标：
+   * 先缩放、绕 Y 轴旋转，再以封面中心为消失点做透视（`w' = 1 - z/d`）。
    *
-   * 这个符号是**在设备上试出来的**，不是推导出来的：
-   * 之前按「x 右、y 下、z 朝里是右手系」推过一次，结论是 `offset × SIDE_ANGLE`，
-   * 实测转反了（两侧封面背向中心）。所以这里取负号。
+   * 消失点落在每本封面自己的中心上 —— 这样每一本的梯形都一模一样，
+   * 不会因为离屏幕中心越远而被拉得越宽（参考图里各本形状相同）。
    *
-   * 如果哪天又反了，只改这一行的符号即可 —— `perspectiveValue()` 的负号
-   * 不要一起动，那是相机方向，和旋转方向是两件事。
-   *
-   * 超过 1 本之后角度不再增加，否则远处的封面会转到背面。
+   * 矩阵里不带位移：位置由外层容器的 `.translate()` 负责。
    */
-  private itemAngle(i: number): number {
-    return -this.clamp(this.offsetOf(i), -1, 1) * SIDE_ANGLE
-  }
-
-  private itemScale(i: number): number {
-    const a = Math.min(Math.abs(this.offsetOf(i)), 1)
-    return CENTER_SCALE + (SIDE_SCALE - CENTER_SCALE) * a
-  }
-
-  private itemZ(i: number): number {
-    return Math.round(100 - Math.abs(this.offsetOf(i)) * 10)
+  private cardMatrix(i: number): matrix4.Matrix4Transit {
+    const p = this.pose(i)
+    const rad = p[2] * Math.PI / 180
+    const s = p[3]
+    const c = Math.cos(rad)
+    const k = s * Math.sin(rad)
+    const d = XContext.vp2px(this.cameraDistance())
+    return matrix4.init([
+      s * c, 0, -k, k / d,
+      0, s, 0, 0,
+      k, 0, s * c, -(s * c) / d,
+      0, 0, 0, 1
+    ])
   }
 
   /**
-   * 需要渲染的索引：离中心最近的那本 ± VISIBLE_RADIUS。
+   * 需要渲染的索引：离中心最近的那本 ± 能铺满半屏的本数。
    *
-   * 必须跟着 `position` 一起算，否则滑行途中外侧的封面还没渲染，
+   * 必须跟着 `scrollPos` 一起算，否则滑行途中外侧的封面还没渲染，
    * 画面边缘会先空一格、停下后才突然冒出来。
-   *
-   * 半径取 `sideCount()`：屏幕多宽就铺多少本，一直铺到边缘，
-   * 而不是固定 3 本 —— 那样两侧会空出一大片。
    */
   private visibleRange(): number[] {
     const result: number[] = []
     const center = Math.round(this.scrollPos)
-    const radius = this.sideCount()
+    const radius = this.clamp(
+      Math.ceil((this.stageW() / 2 - this.coverW() / 2) / this.pitch()) + 1,
+      2, MAX_SIDE_COUNT)
     const start = Math.max(0, center - radius)
     const end = Math.min(this.count() - 1, center + radius)
     for (let i = start; i <= end; i++) {
       result.push(i)
     }
     return result
+  }
+
+  private count(): number {
+    return this.source.totalCount()
   }
 
   /** 离中心最近的那本，底部文字用它 */
@@ -403,7 +264,7 @@ export struct CoverWall {
   /**
    * 立刻停掉正在跑的惯性滑行。
    *
-   * 每次触碰、点按钮、点封面都要先调它，否则滑行定时器会继续往回改 `scrollPos`，
+   * 每次触碰、点封面都要先调它，否则滑行定时器会继续往回改 `scrollPos`，
    * 把用户新的操作覆盖掉。
    */
   private stopFling(): void {
@@ -415,21 +276,14 @@ export struct CoverWall {
   }
 
   /**
-   * 平滑地移动到某一本（点击封面、点按钮时用）。
+   * 平滑地移动到某一本（松手吸附、点击封面时用）。
    *
-   * 为什么不直接 `scrollPos = i` 配补间：
-   * 补间是「起点 → 终点」一次插值，曲线固定、中途速度不受距离影响，
-   * 跨两三本时就是一段匀速平移，看起来硬。
-   *
-   * 这里用**指数逼近**：每帧吃掉剩余距离的固定比例，
-   * 于是起步快、越接近越慢，跨多本和跨一本的观感一致，
-   * 和系统列表松手后的收尾是同一种手感。
+   * 用**指数逼近**：每帧吃掉剩余距离的固定比例，于是起步快、越接近越慢，
+   * 跨多本和跨一本的观感一致，和系统列表松手后的收尾是同一种手感。
+   * 最后一段按最小步长走完，不留长尾巴。
    */
   private glideTo(target: number): void {
     this.stopFling()
-    this.dragging = false
-    // 逐帧推进，不能再叠补间
-    this.snapDuration = 0
 
     const end = this.clamp(target, 0, this.lastIndex())
     this.flingTimer = setInterval(() => {
@@ -438,46 +292,30 @@ export struct CoverWall {
       if (Math.abs(remain) < 0.004) {
         this.scrollPos = end
         this.stopFling()
-        this.snapDuration = SNAP_DURATION
         return
       }
-      // 每帧吃掉剩余距离的 18%，约 230ms 收敛
-      this.scrollPos = this.scrollPos + remain * 0.18
+      // 每帧吃掉剩余距离的 20%；最后几步走不动了就直接落位
+      const step = remain * 0.2
+      this.scrollPos = Math.abs(step) < 0.006 ? end : this.scrollPos + step
     }, 16)
   }
 
   /**
    * 松手：慢速拖拽直接吸附到最近一本；快速滑动交给惯性滑行。
    *
-   * 为什么之前「生硬」：
-   * 上一版把滑行终点一次性算好（d = v·t/2），再让 `.animation()` 用一条曲线补过去。
-   * 那是**一段固定时长的补间**，速度曲线是框架给的，和手指甩出去的速度没关系，
-   * 所以无论怎么划，看起来都是「匀速平移一段然后停住」。
-   *
-   * 现在改成逐帧积分：每 16ms 让 `scrollPos` 前进 `v·dt`，同时 `v` 按 `DECEL` 衰减。
-   * 位置更新时 `snapDuration = 0`，不叠加补间，于是每帧就是当帧的真实位移 ——
-   * 甩得越猛，起始速度越快、滑得越远，最后自然减速停住，和系统列表的手感一致。
+   * 惯性是逐帧积分：每 16ms 让 `scrollPos` 前进 `v·dt`，同时 `v` 按 `DECEL` 衰减，
+   * 甩得越猛起始速度越快、滑得越远，最后自然减速停住。
    *
    * @param velocityX 手势速度，单位 vp/s；往左划（翻到下一本）为负
    */
   private settle(velocityX: number): void {
     this.stopFling()
-    this.dragging = false
 
     // vp/s → 本/秒；往左划为负，取反后「往后翻」为正
-    const v = -velocityX / this.gap()
+    const v = -velocityX / this.pitch()
 
     if (Math.abs(v) < MIN_FLING_SPEED) {
-      // 慢速拖拽：吸附到最近的一本。
-      // 位移不到半本时用补间最平滑；一旦要跨过一整本，补间就是长距离匀速平移，
-      // 改走指数逼近，起步快、收尾慢。
-      const target = this.clamp(Math.round(this.scrollPos), 0, this.lastIndex())
-      if (Math.abs(target - this.scrollPos) > 0.9) {
-        this.glideTo(target)
-      } else {
-        this.snapDuration = SNAP_DURATION
-        this.scrollPos = target
-      }
+      this.glideTo(Math.round(this.scrollPos))
       return
     }
 
@@ -500,10 +338,8 @@ export struct CoverWall {
       }
       this.flingVelocity = Math.sign(this.flingVelocity) * decayed
 
-      // 逐帧推进，且不叠加补间
       const next = this.scrollPos + this.flingVelocity * 0.016
       const max = this.lastIndex()
-      this.snapDuration = 0
       if (next <= 0 || next >= max) {
         // 撞到两端：停在边界
         this.scrollPos = this.clamp(next, 0, max)
@@ -514,109 +350,109 @@ export struct CoverWall {
     }, 16)
   }
 
-  /** 惯性结束：吸附到最近一本，走一段短补间收尾 */
+  /** 惯性结束：吸附到最近一本 */
   private endFling(): void {
-    this.stopFling()
-    this.snapDuration = SNAP_DURATION
-    this.scrollPos = this.clamp(Math.round(this.scrollPos), 0, this.lastIndex())
+    this.glideTo(Math.round(this.scrollPos))
+  }
+
+  /**
+   * 舞台横坐标 x 处点的是离中心第几本（带符号）；0 表示点的是正中那本。
+   *
+   * 封面的显示位置全在矩阵和 translate 里，布局盒都叠在舞台正中，
+   * 命中测试靠不上，只能按投影后的位置反推：
+   * 第 1 本露出的是「正中边缘 ~ 它自己的近边」（整块都看得见），
+   * 之后每本只露 `pitch()` 宽的一段。
+   */
+  private hitOffset(x: number): number {
+    const half = this.stageW() / 2
+    const dx = Math.abs(x - half)
+    const coverHalf = this.coverW() / 2
+    if (dx <= coverHalf) {
+      return 0
+    }
+    const first = this.sideHalfWidth(true) + this.sideHalfWidth(false)
+    const k = dx <= coverHalf + first ? 1 : 2 + Math.floor((dx - coverHalf - first) / this.pitch())
+    return x < half ? -k : k
+  }
+
+  private titleSize(): number {
+    return this.clamp(this.stageH() * TITLE_SIZE_RATIO, 18, 64)
+  }
+
+  private authorSize(): number {
+    return this.clamp(this.stageH() * AUTHOR_SIZE_RATIO, 13, 48)
+  }
+
+  private textBottom(): number {
+    return Math.max(this.stageH() * TEXT_BOTTOM_RATIO, winVM.bottomRectHeight + 6)
   }
 
   @Builder
   coverItem(i: number) {
     /*
-     * 外层只管位置和层级；旋转 + 透视放在内层。
-     *
-     * `translate` / `rotate` / `scale` 链在同一个组件上时，后面的 2D 变换会把
-     * `rotate` 里的透视投影抹平 —— 表现就是封面只是变窄、上下边仍是平的，
-     * 完全没有参考图那种梯形斜面。
-     * 拆成两层之后，旋转在它自己的坐标系里完成，透视能保留下来。
+     * 三层，职责分开：
+     * - 外层：只管位置（`.translate()`）。布局盒在 Stack 里居中，
+     *   位移量是「封面中心相对舞台中心的偏移」。
+     * - 中层：绕自己的中心转 + 透视（`.transform3D()`）。矩阵里不带位移。
+     * - 内层：封面 + 倒影，整体下移半个倒影高，让封面中心落在组件中心。
      */
     Column() {
       Column() {
-        Image(this.dataSource.getData(i).cover)
-          .alt($r('app.media.default_cover'))
-          .width(this.coverW())
-          .aspectRatio(2 / 3)
-          .objectFit(ImageFit.Cover)
-          .borderRadius(6)
-          .clip(true)
-
-        /*
-         * 倒影：当前 SDK 没有 `reflection` 属性，所以自己做。
-         * 把同一张封面绕 X 轴转 180° 得到镜像，裁掉下半部分，
-         * 再压一层由透明到背景色的渐变，让它向下淡出。
-         * 因为和封面在同一个内层 Column 里一起旋转，倒影始终贴着封面所在的平面。
-         */
-        Stack({ alignContent: Alignment.Top }) {
-          Image(this.dataSource.getData(i).cover)
+        Column() {
+          Image(this.source.getCover(i))
             .alt($r('app.media.default_cover'))
             .width(this.coverW())
-            .aspectRatio(2 / 3)
+            .height(this.coverH())
             .objectFit(ImageFit.Cover)
-            .rotate({ x: 1, angle: 180 })
-            .opacity(REFLECTION_OPACITY)
+            .borderRadius(4)
+            .clip(true)
 
-          // 渐变终点必须是纯黑：舞台背景就是纯黑，倒影才能干净地融进去
-          Column()
-            .width('100%')
-            .height('100%')
-            .linearGradient({
-              direction: GradientDirection.Bottom,
-              colors: [['#00000000', 0.0], ['#E6000000', 0.55], ['#FF000000', 1.0]]
-            })
+          /*
+           * 倒影：当前 SDK 没有 `reflection` 属性，所以自己做。
+           * 把同一张封面绕 X 轴转 180° 得到镜像，裁掉下半部分，
+           * 再压一层由透明到背景色的渐变，让它向下淡出。
+           */
+          Stack({ alignContent: Alignment.Top }) {
+            Image(this.source.getCover(i))
+              .alt($r('app.media.default_cover'))
+              .width(this.coverW())
+              .height(this.coverH())
+              .objectFit(ImageFit.Cover)
+              .rotate({ x: 1, angle: 180 })
+              .opacity(REFLECTION_OPACITY)
+
+            // 渐变终点必须是纯黑：舞台背景就是纯黑，倒影才能干净地融进去
+            Column()
+              .width('100%')
+              .height('100%')
+              .linearGradient({
+                direction: GradientDirection.Bottom,
+                colors: [['#00000000', 0.0], ['#B3000000', 0.5], ['#FF000000', 1.0]]
+              })
+          }
+          .width(this.coverW())
+          .height(this.coverH() * REFLECTION_RATIO)
+          .clip(true)
         }
+        /*
+         * 方向别搞反：组件高度是「封面 + 倒影」，封面本身从顶边开始，
+         * 它的中心天然比组件中心**高** `R/2 × 封面高`，所以要往下挪才是对齐。
+         */
         .width(this.coverW())
-        .height(this.coverHeight() * REFLECTION_RATIO)
-        .clip(true)
+        .height(this.coverH() * (1 + REFLECTION_RATIO))
+        .translate({ y: this.coverH() * REFLECTION_RATIO / 2 })
       }
-      /*
-       * 内层必须显式定尺寸，而且要和 `coverMatrix()` 里算的 w×h 完全一致。
-       *
-       * `setPolyToPoly` 的 src/dst 是相对**组件自身**的坐标：
-       * 只有这个 Column 的实际尺寸恰好是 `coverW × (封面高 + 倒影高)`，
-       * 矩阵里的 w/h 才对得上，梯形才会绕组件中心旋转。
-       * 尺寸没定死时 Column 会按子节点撑开，一旦和矩阵里的 w/h 有偏差，
-       * 每本书就绕着自己的角旋转，整组散成扇形 —— 上一版截图就是这样。
-       */
       .width(this.coverW())
-      .height(this.coverHeight() * (1 + REFLECTION_RATIO))
-      .alignItems(HorizontalAlign.Center)
-      .justifyContent(FlexAlign.Start)
-      // 梯形变换：只负责「一边高一一边低」的透视
-      .transform(this.coverMatrix(i))
+      .height(this.coverH() * (1 + REFLECTION_RATIO))
+      .transform3D(this.cardMatrix(i))
     }
-    /*
-     * 垂直居中于「顶部避让之下、底部文字之上」这段空白带。
-     *
-     * 封面本来就居中在整屏，要让它的中心落在空白带的中心上，
-     * 偏移量 = (顶部避让 - 底部文字区) / 2。
-     */
-    .translate({
-      x: this.itemX(i),
-      y: (this.topInset() - this.bottomInset()) / 2
-    })
-    /*
-     * 投影收窄和整体缩放放在外层，和 `coverMatrix()` 的梯形分开。
-     *
-     * 横向必须乘 `cosθ`：卡片绕 Y 轴转过 θ 后，投影宽度就是 `w·cosθ`。
-     * 如果把这个收窄塞进 setPolyToPoly 的目标点，它会把整个画面横向压扁
-     * （目标宽只有源的 55%），看起来像斜切 —— 上一版就是这样。
-     * 拆开之后，梯形只管纵向的透视，横向由 scale 负责，互不污染。
-     */
-    .scale({
-      x: this.itemScale(i) * Math.cos(Math.abs(this.itemAngle(i)) * Math.PI / 180),
-      y: this.itemScale(i)
-    })
-    .zIndex(this.itemZ(i))
-    .animation({
-      // 惯性滑行时是 0：每帧的位置已经由定时器算好，不能再套一层补间
-      duration: this.dragging ? 0 : this.snapDuration,
-      curve: Curve.LinearOutSlowIn
-    })
-    .onClick(() => {
-      // 点封面：走指数逼近，跨多本时也不会是一段匀速平移
-      this.glideTo(i)
-    })
+    .width(this.coverW())
+    .height(this.coverH() * (1 + REFLECTION_RATIO))
+    .translate({ x: this.pose(i)[0], y: this.pose(i)[1] })
+    // 离中心越近压得越靠上：中间那本永远盖住两侧
+    .zIndex(Math.round(1000 - Math.abs(this.offsetOf(i)) * 10))
+    // 布局盒都叠在正中，点了哪本由舞台自己按位置判断
+    .hitTestBehavior(HitTestMode.None)
   }
 
   build() {
@@ -629,22 +465,22 @@ export struct CoverWall {
         /*
          * 底部只留书名/作者，不加背景遮罩，也不放按钮栏。
          *
-         * 定位方式：这个 Column 必须撑满整个 Stack 的高度，再靠 `Alignment.Bottom`
+         * 定位方式：这个 Column 必须撑满整个 Stack 的高度，再靠 `justifyContent(End)`
          * 把内部文字推到最下面。只写 `.align(Alignment.Bottom)` 是不够的 ——
          * 它的高度只有文字那么高，Stack 又是居中的，结果整块就被摆在屏幕正中。
          */
-        Column({ space: this.isWide() ? 2 : 6 }) {
-          Text(this.dataSource.getData(this.focusIndex()).title)
-            .fontSize(this.isWide() ? 18 : 26)
+        Column({ space: this.stageH() * TEXT_GAP_RATIO }) {
+          Text(this.source.getTitle(this.focusIndex()))
+            .fontSize(this.titleSize())
             .fontWeight(FontWeight.Bold)
             .fontColor(Color.White)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .textAlign(TextAlign.Center)
             .width('100%')
-          Text(this.dataSource.getData(this.focusIndex()).author)
-            .fontSize(this.isWide() ? 13 : 16)
-            .fontColor('#B3FFFFFF')
+          Text(this.source.getAuthor(this.focusIndex()))
+            .fontSize(this.authorSize())
+            .fontColor('#D9D9D9')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .textAlign(TextAlign.Center)
@@ -654,16 +490,7 @@ export struct CoverWall {
         .height('100%')
         .justifyContent(FlexAlign.End)
         .alignItems(HorizontalAlign.Center)
-        /*
-         * 底部留白只算「系统底栏 + 留白」，**不含文字块自身高度**：
-         * 文字块的高度由内容自然撑开，`bottomInset()` 已经把它算进
-         * 封面组的避让量里，两边靠 `TEXT_BOTTOM_PADDING` 对齐。
-         */
-        .padding({
-          left: '14%',
-          right: '14%',
-          bottom: Math.max(winVM.bottomRectHeight, 0) + TEXT_BOTTOM_PADDING
-        })
+        .padding({ left: '14%', right: '14%', bottom: this.textBottom() })
         // 文字不拦截触摸，否则底部这条区域拖不动
         .hitTestBehavior(HitTestMode.None)
         .zIndex(1145)
@@ -681,18 +508,24 @@ export struct CoverWall {
         this.containerHeight = newValue.height
       }
     })
+    .onClick((event: ClickEvent) => {
+      // 点两侧的封面跳到那本；点正中那本不动
+      const k = this.hitOffset(event.x)
+      if (k != 0) {
+        this.glideTo(Math.round(this.scrollPos) + k)
+      }
+    })
     .gesture(
       PanGesture({ fingers: 1, direction: PanDirection.Horizontal, distance: 4 })
         .onActionStart(() => {
           // 手指一碰就接管：正在滑行的惯性必须立刻停下，否则会跟新的拖拽抢 scrollPos
           this.stopFling()
-          this.dragging = true
           this.dragStart = this.scrollPos
         })
         .onActionUpdate((event: GestureEvent) => {
-          // offsetX 单位 vp，gap 也是 vp，相除就是「拖了几本」；往左拖是往后翻，取负
+          // offsetX 单位 vp，pitch 也是 vp，相除就是「拖了几本」；往左拖是往后翻，取负
           this.scrollPos = this.clamp(
-            this.dragStart - event.offsetX / this.gap(),
+            this.dragStart - event.offsetX / this.pitch(),
             0,
             this.lastIndex()
           )
@@ -702,11 +535,7 @@ export struct CoverWall {
         })
         // 取消时拿不到手势信息（这个重载不返回 event），所以只按位置吸附，不做惯性
         .onActionCancel(() => {
-          this.stopFling()
-          this.dragging = false
-          this.snapDuration = SNAP_DURATION
-          this.scrollPos = this.clamp(Math.round(this.scrollPos), 0, this.lastIndex())
-        })
-    )
+          this.glideTo(Math.round(this.scrollPos))
+        })    )
   }
 }

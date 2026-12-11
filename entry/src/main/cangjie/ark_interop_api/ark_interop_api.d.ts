@@ -1,10 +1,48 @@
 export declare class Zlib {
     addListen(returnFunc: (funcArg0: string, funcArg1: string) => void): void
+    login(email: string, password: string, errFunc: (funcArg0: string) => void): void
     getPopularBooks(returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
+    searchBook(param: SearchParam, returnFunc: (funcArg0: BookPageArk) => void, errFunc: (funcArg0: string) => void): void
     getBookDetailInfo(book: BookInfoBriefArk, returnFunc: (funcArg0: BookInfoArk) => void, errFunc: (funcArg0: string) => void): void
     getBookComments(bookId: number, offset: number, returnFunc: (funcArg0: BookCommentsPageArk) => void, errFunc: (funcArg0: string) => void): void
     getBookDownloadFormats(book: BookInfoBriefArk, returnFunc: (funcArg0: Array<BookFormatArk>) => void, errFunc: (funcArg0: string) => void): void
     getSimilarBook(book: BookInfoArk, returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
+    getDownloadUrlByBook(book: BookInfoArk, returnFunc: (funcArg0: DownloadInfoArk) => void, errFunc: (funcArg0: string) => void): void
+    getBookList(param: BookListParam, returnFunc: (funcArg0: BooklistPageArk) => void, errFunc: (funcArg0: string) => void): void
+}
+
+export declare class PaginationArk {
+    limit: number
+    current: number
+    totalItems: number
+    totalPages: number
+    hasMore: boolean
+}
+
+export declare class BookPageArk {
+    books: Array<BookInfoArk>
+    pagination: PaginationArk
+}
+
+export declare class SearchParam {
+    searchWord: string
+    yearFrom: number | undefined
+    yearTo: number | undefined
+    languages: Array<string>
+    extensions: Array<string>
+    order: string | undefined
+    page: number
+    limit: number
+}
+
+export declare class DownloadInfoArk {
+    downloadLink: string
+    description: string | undefined
+    author: string | undefined
+    extension: string
+    allowDownload: boolean
+    available: boolean
+    fileName: string
 }
 
 export declare class BookCommentsPageArk {
@@ -40,6 +78,48 @@ export declare class CommentUserArk {
     isPremium: boolean
     isCurrentUser: boolean
     isAdmin: boolean
+}
+
+export declare class ReadlistPreviewBookArk {
+    id: number
+    title: string
+    author: string
+    cover: string
+    coverUrl: string
+    link: string
+    language: string
+    identifier: string
+}
+
+export declare class ReadlistArk {
+    id: number
+    userId: number
+    title: string
+    description: string
+    languages: string
+    publicReadlist: boolean
+    adult: boolean
+    editorsChoice: boolean
+    viewsCount: number
+    booksCount: number
+    favoritesCount: number
+    commentsCount: number
+    color: number
+    date: string
+    dateUpdated: string
+    link: string
+}
+
+export declare class BooklistPageArk {
+    readlists: Array<ReadlistArk>
+    nextPage: number
+    previewBoks(readlistId: number): Array<ReadlistPreviewBookArk>
+}
+
+export declare class BookListParam {
+    page: number
+    order: string
+    searchQuery: string
 }
 
 export declare class BookInfoBriefArk {
@@ -102,12 +182,29 @@ export declare class BookFormatArk {
     sizeText: string
 }
 
+export declare class LinderLog {
+    info(message: string): void
+    warn(message: string): void
+    error(message: string): void
+    debug(message: string): void
+    moduleName(): string
+}
+
 export declare interface CustomLib {
+    LinderLog: {new (module: string): LinderLog}
     BookFormatArk: {new (): BookFormatArk}
     BookInfoArk: {new (): BookInfoArk}
     BookInfoBriefArk: {new (): BookInfoBriefArk}
+    BookListParam: {new (): BookListParam}
+    BooklistPageArk: {new (): BooklistPageArk}
+    ReadlistArk: {new (): ReadlistArk}
+    ReadlistPreviewBookArk: {new (): ReadlistPreviewBookArk}
     CommentUserArk: {new (): CommentUserArk}
     BookCommentArk: {new (): BookCommentArk}
     BookCommentsPageArk: {new (): BookCommentsPageArk}
+    DownloadInfoArk: {new (): DownloadInfoArk}
+    SearchParam: {new (): SearchParam}
+    BookPageArk: {new (): BookPageArk}
+    PaginationArk: {new (): PaginationArk}
     Zlib: {new (baseUrl: string, seedUrl: string): Zlib}
 }

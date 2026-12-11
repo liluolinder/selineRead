@@ -4,6 +4,7 @@ import { SegmentButtonV2Items, SymbolGlyphModifier, TabSegmentButtonV2, uiMateri
 import { BookDetailVM } from "../viewmodels/bookDetail";
 import { BookDetailSkeleton } from "../components/BookDetailSkeleton";
 import { WaterFlowLayout } from "../components/WaterFlowLayout";
+import { zlibVM } from "../viewmodels/zlib";
 
 @Builder
 function BookDetailBuilder() {
@@ -520,6 +521,12 @@ export struct BookDetail {
       MenuItem({
         content: this.extensionText(),
         labelInfo: this.bookDetailVM.bookInfo.sizeText()
+      }).onClick(()=>{
+        zlibVM.client.getDownloadUrlByBook(this.bookDetailVM.bookInfo,(downloadInfo)=>{
+          console.log(`meow:书名${downloadInfo.fileName}， 下载链接:${downloadInfo.downloadLink}`)
+        },(error)=>{
+          console.log(`meow:${error}`)
+        })
       })
 
       ForEach(this.bookDetailVM.downloadFormats, (item: BookFormatArk) => {

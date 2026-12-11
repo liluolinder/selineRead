@@ -28,7 +28,7 @@ export class BookDetailVM {
   @Trace commendArray: BasicDataSource<BookCommentArk> = new BasicDataSource<BookCommentArk>()
 
   /** 下一次请求的 offset（服务端忽略 limit，只能靠 offset 递增翻页）。 */
-  @Trace commentOffset: number = 0
+  private commentOffset: number = 0
 
   /** 是否还有更多评论：上一页返回空即认为到底。 */
   @Trace commentHasMore: boolean = true
@@ -46,7 +46,7 @@ export class BookDetailVM {
   @Trace commentError: string = ""
 
   /** 详情请求的错误文案。 */
-  @Trace detailError: string = ""
+  private detailError: string = ""
 
   /** 详情是否正在加载中——骨架屏据此显示。初值为 true，避免首帧闪空白。 */
   @Trace detailLoading: boolean = true
@@ -54,20 +54,20 @@ export class BookDetailVM {
   /** 详情是否已加载完成（成功或失败都算），用于避免骨架屏一直挂着。 */
   @Trace detailLoadedOnce: boolean = false
 
-  /** 路由带进来的简要信息；下载格式接口要的是它（`BookInfoBriefArk`）。 */
-  @Trace brief: BookInfoBriefArk = new BookInfoBriefArk()
+  /** 路由带进来的简要信息；下载格式接口要的是它（`BookInfoBriefArk`）。仅内部使用。 */
+  private brief: BookInfoBriefArk = new BookInfoBriefArk()
 
   /** 其他可用下载格式（不含详情那本本身）。 */
   @Trace downloadFormats: BookFormatArk[] = []
 
   /** 其他格式是否正在加载。 */
-  @Trace formatsLoading: boolean = false
+  private formatsLoading: boolean = false
 
   /** 其他格式是否已经拉过一次（避免重复请求）。 */
-  @Trace formatsLoadedOnce: boolean = false
+  private formatsLoadedOnce: boolean = false
 
   /** 其他格式加载失败的错误文案。 */
-  @Trace formatsError: string = ""
+  private formatsError: string = ""
 
   /** 相关书籍数据源（`WaterFlowLayout` 直接吃 `IDataSource`）。 */
   @Trace similarArray: BasicDataSource<BookInfoBriefArk> = new BasicDataSource<BookInfoBriefArk>()
@@ -76,7 +76,7 @@ export class BookDetailVM {
   @Trace similarLoading: boolean = false
 
   /** 相关书籍是否已经拉过一次（避免重复请求）。 */
-  @Trace similarLoadedOnce: boolean = false
+  private similarLoadedOnce: boolean = false
 
   /** 相关书籍加载失败的错误文案。 */
   @Trace similarError: string = ""

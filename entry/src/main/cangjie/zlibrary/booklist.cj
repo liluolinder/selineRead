@@ -25,6 +25,18 @@ public class BooklistPageArk {
 
     public var nextPage: Int64 = 0
 
+    public func previewBoks(readlistId: Int64): JSArrayEx<ReadlistPreviewBookArk> {
+        let res = if (let Some(books) <- cjValue.previewOf(readlistId)) {
+            let v = books
+                .toArray()
+                .map({v => ReadlistPreviewBookArk.fromCJ(v)})
+            JSArrayEx<ReadlistPreviewBookArk>(v)
+        } else {
+            JSArrayEx<ReadlistPreviewBookArk>([])
+        }
+        res
+    }
+
     var cjValue: BooklistPage = BooklistPage()
 
     public BooklistPageArk() {}
@@ -93,4 +105,32 @@ public class ReadlistArk {
     }
 
     public ReadlistArk() {}
+}
+
+@Interop[ArkTS]
+public class ReadlistPreviewBookArk {
+    public var id: Int64 = 0
+    public var title: String = ""
+    public var author: String = ""
+    public var cover: String = ""
+    public var coverUrl: String = ""
+    public var link: String = ""
+    public var language: String = ""
+    public var identifier: String = ""
+
+    @Interop[ArkTS, Invisible]
+    public static func fromCJ(cjv: ReadlistPreviewBook): ReadlistPreviewBookArk {
+        let r = ReadlistPreviewBookArk()
+        r.id = cjv.id
+        r.title = cjv.title
+        r.author = cjv.author
+        r.cover = cjv.cover
+        r.coverUrl = cjv.coverUrl
+        r.link = cjv.link
+        r.language = cjv.language
+        r.identifier = cjv.identifier
+        r
+    }
+
+    public ReadlistPreviewBookArk() {}
 }

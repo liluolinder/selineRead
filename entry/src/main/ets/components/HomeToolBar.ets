@@ -58,12 +58,25 @@ export struct HomeToolBar {
         .onTouch(() => {
           homeVM.searchIsInForce = true
         })
+        .onChange((value)=>{
+           homeVM.searchWord = value
+          if (value == '') {
+            XAnimation.runWithAnimation(()=>{
+              homeVM.pageMode = HomePageMode.Recommend
+            })
+          }
+        })
         .onSubmit((value) => {
-          //关闭搜索栏聚焦
+          if (value == '') {
+            XAnimation.runWithAnimation(()=>{
+              homeVM.pageMode = HomePageMode.Recommend
+            })
+          }else {
+            homeVM.startSearch(value)
+          }
           XAnimation.runWithAnimation(() => {
             homeVM.searchIsInForce = false
           })
-
         })
         .systemMaterial(new uiMaterial.ImmersiveMaterial({
           style: uiMaterial.ImmersiveStyle.REGULAR,

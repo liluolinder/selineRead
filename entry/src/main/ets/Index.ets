@@ -7,6 +7,7 @@ import { homeVM } from './viewmodels/home';
 import { XAnimation } from './tools/AnimationManager';
 import { indexVM } from './viewmodels';
 import { HomeLayoutType } from './models/HomeTypes';
+import { BookList } from './views/booklist';
 
 @Entry
 @ComponentV2
@@ -31,7 +32,7 @@ struct Index {
       }, $r('app.string.Home')))
 
       TabContent() {
-
+        BookList()
       }.tabBar(new BottomTabBarStyle({
         normal: new SymbolGlyphModifier($r('sys.symbol.bookshelf')),
       }, $r('app.string.BookList')))

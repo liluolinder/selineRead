@@ -1,7 +1,7 @@
 package ohos_app_cangjie_entry
 
-import zlibraryAPI4CJ.*
 import ohos.ark_interop_advance.*
+
 
 var globalcontext: Option<JSContext> = None
 

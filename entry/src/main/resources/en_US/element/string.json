@@ -179,6 +179,18 @@
     {
       "name": "book_detail_similar_failed",
       "value": "Failed to load related books"
+    },
+    {
+      "name": "search_empty",
+      "value": "No matching books"
+    },
+    {
+      "name": "search_failed",
+      "value": "Search failed"
+    },
+    {
+      "name": "search_retry",
+      "value": "Retry"
     }
   ]
 }

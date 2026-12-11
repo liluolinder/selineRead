@@ -8,7 +8,7 @@
     },
     "cangjieOptions": {
       "path": "./cjpm.toml",
-      "checkDeviceTypes": false
+      "checkDeviceTypes": false,
     },
     "nativeLib": {
       "filter": {
