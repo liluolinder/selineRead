@@ -13,232 +13,172 @@
       "value": "Seline Read"
     },
     {
-      "name": "Tip_GettingBookNow",
-      "value": "Getting Now, Wait Please"
-    },
-    {
-      "name": "Tip_GettingError",
-      "value": "Error "
-    },
-    {
-      "name": "Tip_SavingNow",
-      "value": "Saving Now"
-    },
-    {
-      "name": "Tip_SaveError",
-      "value": "Error"
-    },
-    {
-      "name": "Tip_SaveSuccess",
-      "value": "Success"
-    },
-    {
-      "name": "Text_Rate",
-      "value": "Rate"
-    },
-    {
-      "name": "Text_Language",
-      "value": "Language"
-    },
-    {
-      "name": "Text_Publisher",
-      "value": "Publisher"
-    },
-    {
-      "name": "Text_PublishYear",
-      "value": "Date of publish"
-    },
-    {
-      "name": "Text_TotalPage",
-      "value": "Total Pages"
-    },
-    {
-      "name": "Title_AccountManager",
-      "value": "Acount Manager"
-    },
-    {
-      "name": "reasonDownload",
-      "value": "Save Book To Download Path, Read Book From Download Path"
-    },
-    {
-      "name": "Tip_DownloadError",
-      "value": "Download Error, Maybe you are not login or just change account or over the download limit,please login , check the download limit and reopen the book information page"
-    },
-    {
-      "name": "Tip_StartDownload",
-      "value": "Start Download"
-    },
-    {
-      "name": "Tip_DownloadingError",
-      "value": "Error"
-    },
-    {
-      "name": "Tip_DownloadSuccess",
-      "value": "Success Download"
-    },
-    {
-      "name": "Tip_TryToDownload",
-      "value": "Try to download"
-    },
-    {
-      "name": "Title_Home",
+      "name": "Home",
       "value": "Home"
-    },
-    {
-      "name": "Title_BookShelf",
-      "value": "Book Shelf"
-    },
-    {
-      "name": "Title_Setting",
-      "value": "Setting"
-    },
-    {
-      "name": "Title_AboutUS",
-      "value": "About us"
-    },
-    {
-      "name": "Title_VersionInfo",
-      "value": "Version Info"
-    },
-    {
-      "name": "Title_Appreciation",
-      "value": "Appreciation"
-    },
-    {
-      "name": "Title_QQ",
-      "value": "QQ"
-    },
-    {
-      "name": "Title_Meow",
-      "value": "Meow Account"
-    },
-    {
-      "name": "Title_Acknowledgments",
-      "value": "Acknowledgments"
-    },
-    {
-      "name": "Title_DownloadManager",
-      "value": "Download Manager"
-    },
-    {
-      "name": "Title_Setting_zlib",
-      "value": "Setting for Zlibrary"
-    },
-    {
-      "name": "Title_ServerAddress",
-      "value": "Serve Address"
-    },
-    {
-      "name": "Tip_Success",
-      "value": "Success"
-    },
-    {
-      "name": "Tip_Failed",
-      "value": "Failed"
-    },
-    {
-      "name": "Tip_TapHereToType",
-      "value": "Tap here to type"
-    },
-    {
-      "name": "Title_OpenSourceReferences",
-      "value": "Open source project references"
-    },
-    {
-      "name": "Text_ProjectName",
-      "value": "Project Name"
-    },
-    {
-      "name": "Text_ProjectLicense",
-      "value": "Project License"
-    },
-    {
-      "name": "Text_GoTo",
-      "value": "Go To"
-    },
-    {
-      "name": "Tip_ThereAreNotEmptyAnyMore",
-      "value": "It has never been this empty here."
-    },
-    {
-      "name": "Text_ConflictFileHandling",
-      "value": "Conflict File Handling"
-    },
-    {
-      "name": "Text_Override",
-      "value": "Override"
-    },
-    {
-      "name": "Text_Coexistence",
-      "value": "Coexistence"
-    },
-    {
-      "name": "Title_DownloadSetting",
-      "value": "Download Setting"
-    },
-    {
-      "name": "Title_DisplaySetting",
-      "value": "Display Setting"
-    },
-    {
-      "name": "Title_ShareAfterDownload",
-      "value": "Open HUAWEI Share after download"
-    },
-    {
-      "name": "Text_Share",
-      "value": "Share"
-    },
-    {
-      "name": "Text_Export",
-      "value": "Export"
-    },
-    {
-      "name": "Text_Delete",
-      "value": "Delete"
-    },
-    {
-      "name": "Text_SearchSame",
-      "value": "Search for the same style"
-    },
-    {
-      "name": "Text_Detail",
-      "value": "View Details"
-    },
-    {
-      "name": "Title_AreYouSure",
-      "value": "Are you sure?"
-    },
-    {
-      "name": "Title_DeleteEnsure",
-      "value": "This operation will make the file lost for a very, very long time (T_T)"
-    },
-    {
-      "name": "Title_Welcome",
-      "value": "Welcome"
-    },
-    {
-      "name": "Text_Account",
-      "value": "Account"
-    },
-    {
-      "name": "Text_Password",
-      "value": "Password"
-    },
-    {
-      "name": "Text_CreateAccount",
-      "value": "Create new account"
-    },
-    {
-      "name": "Title_BookShelfSetting",
-      "value": "Bookshelf Setting"
     },
     {
       "name": "search",
       "value": "Search"
     },
     {
-      "name": "perceptiveGrip",
-      "value": "Perceptive Grip"
+      "name": "BookList",
+      "value": "Lists"
+    },
+    {
+      "name": "BookShelf",
+      "value": "Shelf"
+    },
+    {
+      "name": "User",
+      "value": "Me"
+    },
+    {
+      "name": "book_detail_loading",
+      "value": "Loading book details…"
+    },
+    {
+      "name": "book_detail_failed",
+      "value": "Failed to load book details"
+    },
+    {
+      "name": "book_detail_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "book_detail_intro",
+      "value": "Description"
+    },
+    {
+      "name": "book_detail_download",
+      "value": "Download"
+    },
+    {
+      "name": "book_detail_read_online",
+      "value": "Read online"
+    },
+    {
+      "name": "book_detail_unavailable",
+      "value": "Unavailable"
+    },
+    {
+      "name": "book_detail_pages",
+      "value": "Pages"
+    },
+    {
+      "name": "book_detail_year",
+      "value": "Year"
+    },
+    {
+      "name": "book_detail_language",
+      "value": "Language"
+    },
+    {
+      "name": "book_detail_publisher",
+      "value": "Publisher"
+    },
+    {
+      "name": "book_detail_isbn",
+      "value": "ISBN"
+    },
+    {
+      "name": "book_detail_tab_basic",
+      "value": "Info"
+    },
+    {
+      "name": "book_detail_tab_intro",
+      "value": "Description"
+    },
+    {
+      "name": "book_detail_tab_comments",
+      "value": "Comments"
+    },
+    {
+      "name": "book_detail_tab_related",
+      "value": "Related"
+    },
+    {
+      "name": "book_detail_section_info",
+      "value": "Book info"
+    },
+    {
+      "name": "book_detail_empty_intro",
+      "value": "No description"
+    },
+    {
+      "name": "book_detail_empty_comments",
+      "value": "No comments yet"
+    },
+    {
+      "name": "book_detail_empty_related",
+      "value": "No related books"
+    },
+    {
+      "name": "book_detail_edition",
+      "value": "Edition"
+    },
+    {
+      "name": "book_detail_series",
+      "value": "Series"
+    },
+    {
+      "name": "book_detail_format",
+      "value": "Format"
+    },
+    {
+      "name": "book_detail_filesize",
+      "value": "Size"
+    },
+    {
+      "name": "book_detail_author",
+      "value": "Author"
+    },
+    {
+      "name": "book_detail_placeholder",
+      "value": "—"
+    },
+    {
+      "name": "book_detail_can_download",
+      "value": "Available"
+    },
+    {
+      "name": "book_detail_cannot_download",
+      "value": "Not available"
+    },
+    {
+      "name": "home_layout_cover_wall",
+      "value": "Cover Flow"
+    },
+    {
+      "name": "home_layout_waterfall",
+      "value": "Waterfall"
+    },
+    {
+      "name": "home_layout_list",
+      "value": "List"
+    },
+    {
+      "name": "book_detail_comments_end",
+      "value": "No more comments"
+    },
+    {
+      "name": "book_detail_comment_admin",
+      "value": "Admin"
+    },
+    {
+      "name": "book_detail_comments_disabled",
+      "value": "Comments are disabled"
+    },
+    {
+      "name": "book_detail_comments_failed",
+      "value": "Failed to load comments"
+    },
+    {
+      "name": "book_detail_formats_failed",
+      "value": "Failed to load formats, tap to retry"
+    },
+    {
+      "name": "book_detail_similar_failed",
+      "value": "Failed to load related books"
     }
   ]
 }

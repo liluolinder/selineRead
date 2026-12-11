@@ -4,7 +4,7 @@
       {
         "name": "default",
         "signingConfig": "default",
-        "targetSdkVersion": "26.0.0",
+        "targetSdkVersion": "26.0.1",
         "compatibleSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS",
         "buildOption": {
@@ -17,25 +17,10 @@
     ],
     "buildModeSet": [
       {
-        "name": "debug"
+        "name": "debug",
       },
       {
         "name": "release"
-      }
-    ],
-    "signingConfigs": [
-      {
-        "name": "default",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "C:\\Users\\liluo\\.ohos\\config\\default_SelineRead_wW2rXNdf8r7cep3QrXAbGvnnZ62RHxWeK8Nsmc7AYk0=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001BE12779DC265CA85C5C4872E7D0C828893BAF07E507A48F20F980DF6A9E642E77806F527A2D0C09",
-          "profile": "C:\\Users\\liluo\\.ohos\\config\\default_SelineRead_wW2rXNdf8r7cep3QrXAbGvnnZ62RHxWeK8Nsmc7AYk0=.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\liluo\\.ohos\\config\\default_SelineRead_wW2rXNdf8r7cep3QrXAbGvnnZ62RHxWeK8Nsmc7AYk0=.p12",
-          "storePassword": "0000001BF9BCAEC406BB000C7C513BAA8CC685C9E73A236B9F86F6AA5D10372E1D3958270EBFE8567F63C2"
-        }
       }
     ]
   },
@@ -43,42 +28,6 @@
     {
       "name": "entry",
       "srcPath": "./entry",
-      "targets": [
-        {
-          "name": "default",
-          "applyToProducts": [
-            "default"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "templateComponent",
-      "srcPath": "./features/templateComponent",
-      "targets": [
-        {
-          "name": "default",
-          "applyToProducts": [
-            "default"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "color",
-      "srcPath": "./features/color",
-      "targets": [
-        {
-          "name": "default",
-          "applyToProducts": [
-            "default"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "commonPackage",
-      "srcPath": "./features/commonPackage",
       "targets": [
         {
           "name": "default",

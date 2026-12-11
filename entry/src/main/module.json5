@@ -8,9 +8,6 @@
       "phone",
       "tablet",
       "2in1",
-      "tv",
-      "wearable",
-      "car"
     ],
     "deliveryWithInstall": true,
     "installationFree": false,
@@ -23,36 +20,20 @@
     "abilities": [
       {
         "name": "EntryAbility",
-        "srcEntry": "./ets/entryability/EntryAbility.ets",
+        "srcEntry": "./ets/EntryAbility.ets",
         "description": "$string:EntryAbility_desc",
         "icon": "$media:layered_image",
-        "orientation": "auto_rotation_restricted",
         "label": "$string:EntryAbility_label",
         "startWindowIcon": "$media:zlib",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
-        "backgroundModes": [
-         "dataTransfer"
-        ],
         "skills": [
           {
             "entities": [
               "entity.system.home"
             ],
             "actions": [
-              "ohos.want.action.home"
-            ]
-          },
-          {
-            "actions": [
-              // actions不能为空，actions为空会造成目标方匹配失败。
-              "ohos.want.action.viewData"
-            ],
-            "uris": [
-              {
-                "scheme": "linder",
-                "host": "seline.book.read"
-              }
+              "action.system.home"
             ]
           }
         ]
@@ -60,12 +41,16 @@
     ],
     "extensionAbilities": [
       {
-        "name": "MyStatusBarViewAbility",
-        "icon": "$media:zlib",
-        "description": "statusBar",
-        "type": "statusBarView",
-        "exported": true,
-        "srcEntry": "./ets/statusBarViewAbility/StatusBarViewAbility.ets"
+        "name": "EntryBackupAbility",
+        "srcEntry": "./ets/EntryBackupAbility.ets",
+        "type": "backup",
+        "exported": false,
+        "metadata": [
+          {
+            "name": "ohos.extension.backup",
+            "resource": "$profile:backup_config"
+          }
+        ]
       }
     ],
     "requestPermissions": [

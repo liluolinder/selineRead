@@ -13,232 +13,172 @@
       "value": "阅韵心读"
     },
     {
-      "name": "Tip_GettingBookNow",
-      "value": "正在获取，请稍后"
-    },
-    {
-      "name": "Tip_GettingError",
-      "value": "获取错误"
-    },
-    {
-      "name": "Tip_SavingNow",
-      "value": "正在保存"
-    },
-    {
-      "name": "Tip_SaveError",
-      "value": "保存成功"
-    },
-    {
-      "name": "Tip_SaveSuccess",
-      "value": "保存成功"
-    },
-    {
-      "name": "Text_Rate",
-      "value": "评分"
-    },
-    {
-      "name": "Text_Language",
-      "value": "语言"
-    },
-    {
-      "name": "Text_Publisher",
-      "value": "出版社"
-    },
-    {
-      "name": "Text_PublishYear",
-      "value": "出版日期"
-    },
-    {
-      "name": "Text_TotalPage",
-      "value": "总页数"
-    },
-    {
-      "name": "Title_AccountManager",
-      "value": "账号管理"
-    },
-    {
-      "name": "reasonDownload",
-      "value": "保存下载的文件至下载目录，读取下载目录的书籍"
-    },
-    {
-      "name": "Tip_DownloadError",
-      "value": "下载错误,可能是未登录或切换了账号或超出下载额度限制,请登录&检查下载额度并重新打开书籍详细页再试"
-    },
-    {
-      "name": "Tip_StartDownload",
-      "value": "开始下载"
-    },
-    {
-      "name": "Tip_DownloadingError",
-      "value": "下载错误"
-    },
-    {
-      "name": "Tip_DownloadSuccess",
-      "value": "下载成功"
-    },
-    {
-      "name": "Tip_TryToDownload",
-      "value": "尝试下载"
-    },
-    {
-      "name": "Title_Home",
+      "name": "Home",
       "value": "主页"
-    },
-    {
-      "name": "Title_BookShelf",
-      "value": "书架"
-    },
-    {
-      "name": "Title_Setting",
-      "value": "设置"
-    },
-    {
-      "name": "Title_AboutUS",
-      "value": "关于"
-    },
-    {
-      "name": "Title_VersionInfo",
-      "value": "版本信息"
-    },
-    {
-      "name": "Title_Appreciation",
-      "value": "赞赏"
-    },
-    {
-      "name": "Title_QQ",
-      "value": "QQ"
-    },
-    {
-      "name": "Title_Meow",
-      "value": "Meow频道"
-    },
-    {
-      "name": "Title_Acknowledgments",
-      "value": "鸣谢"
-    },
-    {
-      "name": "Title_DownloadManager",
-      "value": "下载管理"
-    },
-    {
-      "name": "Title_Setting_zlib",
-      "value": "Zlibrary设置"
-    },
-    {
-      "name": "Title_ServerAddress",
-      "value": "服务地址"
-    },
-    {
-      "name": "Tip_Success",
-      "value": "成功"
-    },
-    {
-      "name": "Tip_Failed",
-      "value": "失败"
-    },
-    {
-      "name": "Tip_TapHereToType",
-      "value": "点击输入文本"
-    },
-    {
-      "name": "Title_OpenSourceReferences",
-      "value": "开源项目引用"
-    },
-    {
-      "name": "Text_ProjectName",
-      "value": "项目名称"
-    },
-    {
-      "name": "Text_ProjectLicense",
-      "value": "项目协议"
-    },
-    {
-      "name": "Text_GoTo",
-      "value": "转跳"
-    },
-    {
-      "name": "Tip_ThereAreNotEmptyAnyMore",
-      "value": "这里从未如此空旷"
-    },
-    {
-      "name": "Text_ConflictFileHandling",
-      "value": "冲突文件处理"
-    },
-    {
-      "name": "Text_Override",
-      "value": "覆盖"
-    },
-    {
-      "name": "Text_Coexistence",
-      "value": "共存"
-    },
-    {
-      "name": "Title_DownloadSetting",
-      "value": "下载设置"
-    },
-    {
-      "name": "Title_DisplaySetting",
-      "value": "显示设置"
-    },
-    {
-      "name": "Title_ShareAfterDownload",
-      "value": "下载完成打开分享"
-    },
-    {
-      "name": "Text_Share",
-      "value": "分享"
-    },
-    {
-      "name": "Text_Export",
-      "value": "导出至"
-    },
-    {
-      "name": "Text_Delete",
-      "value": "删除"
-    },
-    {
-      "name": "Text_SearchSame",
-      "value": "搜同款"
-    },
-    {
-      "name": "Text_Detail",
-      "value": "详细"
-    },
-    {
-      "name": "Title_AreYouSure",
-      "value": "确定吗"
-    },
-    {
-      "name": "Title_DeleteEnsure",
-      "value": "此操作会使文件失去很久很久(T_T)"
-    },
-    {
-      "name": "Title_Welcome",
-      "value": "欢迎"
-    },
-    {
-      "name": "Text_Account",
-      "value": "账号"
-    },
-    {
-      "name": "Text_Password",
-      "value": "密码"
-    },
-    {
-      "name": "Text_CreateAccount",
-      "value": "创建账号"
-    },
-    {
-      "name": "Title_BookShelfSetting",
-      "value": "书架设置"
     },
     {
       "name": "search",
       "value": "搜索"
     },
     {
-      "name": "perceptiveGrip",
-      "value": "适人握持"
+      "name": "BookList",
+      "value": "书单"
+    },
+    {
+      "name": "BookShelf",
+      "value": "书架"
+    },
+    {
+      "name": "User",
+      "value": "我的"
+    },
+    {
+      "name": "book_detail_loading",
+      "value": "正在获取图书详情…"
+    },
+    {
+      "name": "book_detail_failed",
+      "value": "获取图书详情失败"
+    },
+    {
+      "name": "book_detail_retry",
+      "value": "重试"
+    },
+    {
+      "name": "book_detail_intro",
+      "value": "简介"
+    },
+    {
+      "name": "book_detail_download",
+      "value": "下载"
+    },
+    {
+      "name": "book_detail_read_online",
+      "value": "在线阅读"
+    },
+    {
+      "name": "book_detail_unavailable",
+      "value": "暂不可用"
+    },
+    {
+      "name": "book_detail_pages",
+      "value": "页数"
+    },
+    {
+      "name": "book_detail_year",
+      "value": "年份"
+    },
+    {
+      "name": "book_detail_language",
+      "value": "语言"
+    },
+    {
+      "name": "book_detail_publisher",
+      "value": "出版社"
+    },
+    {
+      "name": "book_detail_isbn",
+      "value": "ISBN"
+    },
+    {
+      "name": "book_detail_tab_basic",
+      "value": "基本信息"
+    },
+    {
+      "name": "book_detail_tab_intro",
+      "value": "简介"
+    },
+    {
+      "name": "book_detail_tab_comments",
+      "value": "评论"
+    },
+    {
+      "name": "book_detail_tab_related",
+      "value": "相关书籍"
+    },
+    {
+      "name": "book_detail_section_info",
+      "value": "书籍信息"
+    },
+    {
+      "name": "book_detail_empty_intro",
+      "value": "暂无简介"
+    },
+    {
+      "name": "book_detail_empty_comments",
+      "value": "暂无评论"
+    },
+    {
+      "name": "book_detail_empty_related",
+      "value": "暂无相关书籍"
+    },
+    {
+      "name": "book_detail_edition",
+      "value": "版本"
+    },
+    {
+      "name": "book_detail_series",
+      "value": "系列"
+    },
+    {
+      "name": "book_detail_format",
+      "value": "格式"
+    },
+    {
+      "name": "book_detail_filesize",
+      "value": "文件大小"
+    },
+    {
+      "name": "book_detail_author",
+      "value": "作者"
+    },
+    {
+      "name": "book_detail_placeholder",
+      "value": "—"
+    },
+    {
+      "name": "book_detail_can_download",
+      "value": "可下载"
+    },
+    {
+      "name": "book_detail_cannot_download",
+      "value": "暂不可下载"
+    },
+    {
+      "name": "home_layout_cover_wall",
+      "value": "封面墙"
+    },
+    {
+      "name": "home_layout_waterfall",
+      "value": "瀑布流"
+    },
+    {
+      "name": "home_layout_list",
+      "value": "列表流"
+    },
+    {
+      "name": "book_detail_comments_end",
+      "value": "没有更多评论了"
+    },
+    {
+      "name": "book_detail_comment_admin",
+      "value": "管理员"
+    },
+    {
+      "name": "book_detail_comments_disabled",
+      "value": "该书籍已关闭评论"
+    },
+    {
+      "name": "book_detail_comments_failed",
+      "value": "评论加载失败"
+    },
+    {
+      "name": "book_detail_formats_failed",
+      "value": "格式获取失败，点击重试"
+    },
+    {
+      "name": "book_detail_similar_failed",
+      "value": "相关书籍获取失败"
     }
   ]
 }

@@ -1,0 +1,17 @@
+{
+  "signingConfigs": [
+    {
+      "name": "default",
+      "type": "HarmonyOS",
+      "material": {
+        "certpath": "C:\\Users\\liluo\\.ohos\\config\\default_SelineReadNext_M9Ixe6f66-OkjVMNxorXfe0cPZWy2EuQADI9axxFv1g=.cer",
+        "keyAlias": "debugKey",
+        "keyPassword": "0000001B547EEC3363790BDD6CEFEC1097240E017E4D994CB78AF5AB99F00D9EB436DEFC2C890D1E42B4AE",
+        "profile": "C:\\Users\\liluo\\.ohos\\config\\default_SelineReadNext_M9Ixe6f66-OkjVMNxorXfe0cPZWy2EuQADI9axxFv1g=.p7b",
+        "signAlg": "SHA256withECDSA",
+        "storeFile": "C:\\Users\\liluo\\.ohos\\config\\default_SelineReadNext_M9Ixe6f66-OkjVMNxorXfe0cPZWy2EuQADI9axxFv1g=.p12",
+        "storePassword": "0000001B346CAB57D5E0F079BA27CD808253CD6E53AD849358DC1832AD67112F5A8D6C846A6F15D17A9923"
+      }
+    }
+  ]
+}
