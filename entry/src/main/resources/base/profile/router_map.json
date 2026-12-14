@@ -1,0 +1,39 @@
+{
+    "routerMap": [
+        {
+            "name": "BookDetail",
+            "pageSourceFile": "src/main/ets/views/bookDetail.ets",
+            "buildFunction": "BookDetailBuilder"
+        },
+        {
+            "name": "BookListDetail",
+            "pageSourceFile": "src/main/ets/views/bookListDetail.ets",
+            "buildFunction": "BookListDetailBuilder"
+        },
+        {
+            "name": "Account",
+            "pageSourceFile": "src/main/ets/views/account.ets",
+            "buildFunction": "AccountBuilder"
+        },
+        {
+            "name": "VersionInfo",
+            "pageSourceFile": "src/main/ets/views/versionInfo.ets",
+            "buildFunction": "VersionInfoBuilder"
+        },
+        {
+            "name": "OpenSource",
+            "pageSourceFile": "src/main/ets/views/openSource.ets",
+            "buildFunction": "OpenSourceBuilder"
+        },
+        {
+            "name": "Acknowledgments",
+            "pageSourceFile": "src/main/ets/views/acknowledgments.ets",
+            "buildFunction": "AcknowledgmentsBuilder"
+        },
+        {
+            "name": "Logs",
+            "pageSourceFile": "src/main/ets/views/logs.ets",
+            "buildFunction": "LogsBuilder"
+        }
+    ]
+}

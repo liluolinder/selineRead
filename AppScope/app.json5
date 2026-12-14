@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "seline.book.read",
+    "vendor": "liquid",
+    "versionCode": 20000000,
+    "versionName": "2.0.0.0",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}

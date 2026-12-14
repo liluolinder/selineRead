@@ -1,0 +1,313 @@
+
+import {
+  BookInfoArk,
+  ReadlistArk,
+  ReadlistPreviewBookArk
+} from "libohos_app_cangjie_entry.zlibrary.so"
+import { BasicDataSource } from "../models/BasicDataSource"
+import { ListLayout } from "../components/ListLayout"
+import { WaterFlowLayout } from "../components/WaterFlowLayout"
+import { bookListVM } from "../viewmodels/booklist"
+import { winVM } from "../viewmodels/window"
+import { zlibVM } from "../viewmodels/zlib"
+import { uiMaterial } from "@kit.ArkUI"
+import { XContext } from "../tools/XContext"
+
+@Builder
+function BookListDetailBuilder() {
+  BookListDetail()
+}
+
+@ComponentV2
+export struct BookListDetail {
+  @Local readlist: ReadlistArk = new ReadlistArk()
+
+  /**
+   * 书单内的书籍。
+   *
+   * 用 `BasicDataSource` 而不是普通数组：`WaterFlowLayout` / `ListLayout` 吃的是
+   * `BasicDataSource`，这样书籍区域可以直接复用首页那两个布局组件，
+   * 不必在这里重写一套列表 + 卡片。
+   */
+  @Local books: BasicDataSource<BookInfoArk> = new BasicDataSource<BookInfoArk>()
+
+  @Local loading: boolean = false
+
+  @Local loadingMore: boolean = false
+
+  @Local loadedOnce: boolean = false
+
+  private page: number = 1
+
+  /**
+   * 在途请求序号，用于丢弃过期响应。
+   *
+   * `loadingMore` 只挡住「上一次还没回来时」的重复调用；但列表重建、
+   * 内外层滚动联动等情况下，回调可能比标志复位早触发，所以再用序号兜一层：
+   * 回来的结果不是最新请求的直接丢掉。
+   */
+  private requestId: number = 0
+
+  private scrolled: boolean = false
+
+  private hasMore: boolean = true
+
+  private static readonly PAGE_SIZE: number = 20
+
+  private loadFirst(force: boolean = false): void {
+    if (this.loading) {
+      return
+    }
+    if (this.loadedOnce && !force) {
+      return
+    }
+    this.loading = true
+    this.page = 1
+    this.hasMore = true
+    const seq = ++this.requestId
+    zlibVM.client.getBookListBooks(this.readlist.id, this.page, (books: BookInfoArk[]) => {
+      if (seq !== this.requestId) {
+        return
+      }
+      this.loading = false
+      this.loadedOnce = true
+      this.books.clearData()
+      this.books.pushAllData(books)
+      this.hasMore = books.length >= BookListDetail.PAGE_SIZE
+    }, (message: string) => {
+      if (seq !== this.requestId) {
+        return
+      }
+      this.loading = false
+      this.loadedOnce = true
+      XContext.openTextDialog({
+        title: "错误",
+        message: message,
+        primaryButton: {
+          value: "知道了",
+          action: () => {}
+        }
+      })
+    })
+  }
+
+  private loadMore(): void {
+    if (this.loading || this.loadingMore || !this.hasMore) {
+      return
+    }
+    // 还没滚动过就不翻页：首屏撑不满时 `onReachEnd` 也会立刻触发，
+    // 那不是用户意图，等他自己往下拉
+    if (!this.scrolled) {
+      return
+    }
+    this.loadingMore = true
+    const seq = ++this.requestId
+    XContext.toast(`正在获取page=${this.page + 1}`)
+    zlibVM.client.getBookListBooks(this.readlist.id, this.page + 1, (books: BookInfoArk[]) => {
+      if (seq !== this.requestId) {
+        return
+      }
+      this.loadingMore = false
+      this.page += 1
+      // 追加而不是替换，已有内容保持不动
+      this.books.pushAllData(books)
+      this.hasMore = books.length >= BookListDetail.PAGE_SIZE
+    }, (message: string) => {
+      if (seq !== this.requestId) {
+        return
+      }
+      this.loadingMore = false
+      XContext.openTextDialog({
+        title: "错误",
+        message: message,
+        primaryButton: {
+          value: "知道了",
+          action: () => {}
+        }
+      })
+    })
+  }
+
+  private stats(): Array<[Resource, string]> {
+    const rows: Array<[Resource, string]> = []
+    // `booksCount` 服务端经常不回，用已加载条数兜底更可靠
+    const count = this.readlist.booksCount > 0 ? this.readlist.booksCount : this.books.totalCount()
+    rows.push([$r('app.string.booklist_detail_books'), `${count}`])
+    rows.push([$r('app.string.booklist_detail_views'), `${this.readlist.viewsCount}`])
+    rows.push([$r('app.string.booklist_detail_favorites'), `${this.readlist.favoritesCount}`])
+    return rows
+  }
+
+  private dateText(raw: string): string {
+    const head = raw.indexOf('T')
+    return head > 0 ? raw.substring(0, head) : raw
+  }
+
+  @Builder
+  headerBlock() {
+    Column({ space: 10 }) {
+      Text(this.readlist.title)
+        .fontSize(20)
+        .fontWeight(FontWeight.Medium)
+        .width('100%')
+
+      Row({ space: 16 }) {
+        ForEach(this.stats(), (item: [Resource, string]) => {
+          Column({ space: 2 }) {
+            Text(item[1])
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+            Text(item[0])
+              .fontSize(11)
+              .opacity(0.5)
+          }
+          .alignItems(HorizontalAlign.Center)
+        }, (item: [Resource, string]) => `${item[0]}`)
+      }
+      .width('100%')
+
+      if (this.readlist.description.length > 0) {
+        Text(this.readlist.description)
+          .fontSize(13)
+          .opacity(0.8)
+          .lineHeight(20)
+          .maxLines(6)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+      }
+
+      Row({ space: 16 }) {
+        Text(`${this.dateText(this.readlist.date)}`)
+          .fontSize(11)
+          .opacity(0.5)
+        Text(`${this.dateText(this.readlist.dateUpdated)}`)
+          .fontSize(11)
+          .opacity(0.5)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(16)
+    .borderRadius(20)
+    .backgroundColor($r("sys.color.comp_background_list_card"))
+  }
+
+  @Builder
+  stateBlock() {
+    // 错误统一用弹窗提示，这里只留空态
+    if (this.loadedOnce && this.books.totalCount() === 0 && !this.loading) {
+      Text($r('app.string.booklist_detail_empty'))
+        .fontSize(14)
+        .opacity(0.6)
+        .width('100%')
+        .padding(32)
+        .textAlign(TextAlign.Center)
+    }
+  }
+
+  @Builder
+  booksLayout() {
+    if (winVM.isWide()) {
+      // 宽屏空间够，用瀑布流铺满；它独占右栏、自己滚动，翻页由它触发
+      WaterFlowLayout({
+        type:"detail",
+        data: this.books,
+        needSkeleton: this.loading && this.books.totalCount() === 0,
+        // 嵌在页面卡片里，没有悬浮工具栏与底部 Tab 栏
+        contentStartOffset: 0,
+        contentEndOffset: 16,
+        horizontalPadding: 0,
+        onReachEnd: () => {
+          // 宽屏没有外层 List，滚动由组件自己产生，触底就是真实用户行为
+          this.scrolled = true
+          this.loadMore()
+        }
+      })
+    } else {
+      ListLayout({
+        type:"detail",
+        data: this.books,
+        needSkeleton: this.loading && this.books.totalCount() === 0,
+        contentStartOffset: 0,
+        contentEndOffset: 0,
+        horizontalPadding: 0,
+        onReachEnd: () => {}
+      })
+    }
+  }
+
+  build() {
+    NavDestination() {
+      if (winVM.isWide()) {
+        // 宽屏：左侧头部固定，右侧书籍区独立滚动
+        Row({ space: 12 }) {
+          Column() {
+            this.headerBlock()
+          }
+          .width(320)
+          .height('100%')
+          .alignItems(HorizontalAlign.Start)
+
+          Column() {
+            this.booksLayout()
+          }
+          .layoutWeight(1)
+          .height('100%')
+        }
+        .width('100%')
+        .height('100%')
+        .alignItems(VerticalAlign.Top)
+        .padding({ left: 16, right: 16, bottom: 16 })
+      } else {
+        // 窄屏：头部与书籍共处一个 List —— 整页一起滚动。
+        // `ListLayout` 内部的 List 带 nestedScroll(PARALLEL)，与外层联动，
+        // 所以嵌套不会出现「内层吃掉了滚动」的死锁。
+        List({ space: 12 }) {
+          ListItem() {
+            this.headerBlock()
+          }
+
+          ListItem() {
+            this.stateBlock()
+          }
+
+          ListItem() {
+            this.booksLayout()
+          }
+        }
+        .width('100%')
+        .height('100%')
+        .padding({ left: 16, right: 16 })
+        .contentEndOffset(Math.max(16, winVM.bottomRectHeight))
+        .edgeEffect(EdgeEffect.Spring)
+        // 翻页由这个占满屏幕的外层 List 负责：
+        // 内层组件嵌在 ListItem 里、整块始终可见，报触底等于「一进来就到底」。
+        .onReachEnd(() => {
+          this.loadMore()
+        })
+        .onScrollIndex(() => {
+          // 只要用户产生过滚动，就说明触底回调是真实的用户行为
+          this.scrolled = true
+        })
+      }
+    }
+    .title(this.readlist.title, {
+      systemMaterial: new uiMaterial.ImmersiveMaterial({
+        style: uiMaterial.ImmersiveStyle.ULTRA_THIN,
+        colorInvert: true,
+        interactive: true,
+        lightEffect: { color: Color.White }
+      }),
+      barStyle: BarStyle.STANDARD
+    })
+    .padding({ top: Math.max(16, winVM.topRectHeight) })
+    .backgroundColor($r("sys.color.comp_background_gray"))
+    .onReady((navCtx) => {
+      const param = navCtx.pathInfo.param as ReadlistArk
+      if (param !== undefined) {
+        this.readlist = param
+        this.loadFirst()
+      }
+    })
+  }
+}
