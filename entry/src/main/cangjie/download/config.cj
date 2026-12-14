@@ -4,7 +4,7 @@
 package ohos_app_cangjie_entry.download
 
 import selineDownload.DownloadConfig
-import ohos.ark_interop_advance.*
+import ohos.ark_interop.*
 import ohos.ark_interop_macro.*
 
 @Interop[ArkTS]

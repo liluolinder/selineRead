@@ -22,7 +22,7 @@
 package ohos_app_cangjie_entry.applog
 
 import stdx.log.*
-import ohos.ark_interop_advance.*
+import ohos.ark_interop.*
 import ohos.ark_interop_macro.*
 import ohos_app_cangjie_entry.applog.core.*
 import ohos_app_cangjie_entry.run2JS

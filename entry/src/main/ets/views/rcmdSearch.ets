@@ -18,11 +18,7 @@ export struct RcmdSearchPage {
   private wallSource: CoverWallSource = new BookBriefWallSource(homeVM.rcmdBookArray)
 
   aboutToAppear(): void {
-    initDownloadLog()
-    setLogCallback((level, message) => {
-      logVM.logs.pushData(new LogInfo(level, message))
-    })
-    // homeVM.ensureRecommend()
+   // homeVM.ensureRecommend()
   }
 
   /**

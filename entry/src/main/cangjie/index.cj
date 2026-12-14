@@ -1,6 +1,6 @@
 package ohos_app_cangjie_entry
 
-import ohos.ark_interop_advance.*
+import ohos.ark_interop.*
 
 
 var globalcontext: Option<JSContext> = None

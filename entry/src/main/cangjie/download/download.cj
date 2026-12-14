@@ -6,7 +6,7 @@ package ohos_app_cangjie_entry.download
 import selineDownload.DownloadLogger
 import ohos_app_cangjie_entry.applog.core.*
 import stdx.log.*
-import ohos.ark_interop_advance.*
+import ohos.ark_interop.*
 import ohos.ark_interop_macro.*
 /**
  * 接上 selineDownload 的日志。
