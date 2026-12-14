@@ -2,7 +2,6 @@ package ohos_app_cangjie_entry
 
 import ohos.ark_interop.*
 
-
 var globalcontext: Option<JSContext> = None
 
 let _ = JSModule.registerModule {
@@ -16,3 +15,4 @@ public func run2JS(task: () -> Unit) {
         }
     }
 }
+

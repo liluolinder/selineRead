@@ -2,6 +2,7 @@ import { BookCommentArk, BookCommentsPageArk, BookFormatArk, BookInfoArk, BookIn
 import { indexVM } from "."
 import { BasicDataSource } from "../models/BasicDataSource"
 import { XContext } from "../tools/XContext"
+import { bookShelfVM } from "./bookshelf"
 import { homeVM } from "./home"
 import { zlibVM } from "./zlib"
 
@@ -66,6 +67,12 @@ export class BookDetailVM {
 
   /** 详情失败原因；只用于日志，不展示在页面上。 */
 
+  /** 当前这本书是否已收藏（服务端状态，初始值来自详情里的 isUserSavedBook） */
+  @Trace saved: boolean = false
+
+  /** 收藏/取消收藏请求是否在途，防止连点重复发请求 */
+  private saveBusy: boolean = false
+
   /** 路由带进来的简要信息；下载格式接口要的是它（`BookInfoBriefArk`）。仅内部使用。 */
   private brief: BookInfoBriefArk = new BookInfoBriefArk()
 
@@ -83,6 +90,8 @@ export class BookDetailVM {
     this.detailRequestId++
     this.brief = this.briefOf(info)
     this.bookInfo = info
+    this.saved = info.isUserSavedBook
+    this.saveBusy = false
     this.detailLoading = false
     this.detailLoadedOnce = true
     this.detailFailed = false
@@ -209,6 +218,8 @@ export class BookDetailVM {
         return
       }
       this.bookInfo = info
+      this.saved = info.isUserSavedBook
+      this.saveBusy = false
       this.detailLoading = false
       this.detailLoadedOnce = true
       // 评论与相关书籍不在这里拉：它们要切到对应页签时才请求，
@@ -220,14 +231,15 @@ export class BookDetailVM {
       this.detailLoading = false
       this.detailLoadedOnce = true
       this.detailFailed = true
+      this.saveBusy = false
       // 详情失败时退回列表页带过来的 id
       this.bookInfo.id = brief.id
       // 首屏失败：页面同时给占位与重试按钮，这里只弹窗提示原因
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
@@ -240,6 +252,50 @@ export class BookDetailVM {
       return
     }
     this.loadDetail(this.brief)
+  }
+
+  /**
+   * 收藏 / 取消收藏（详情页心形按钮）。
+   *
+   * 以当前 `saved` 取反决定调用 `saveBook` 还是 `unsaveBook`；
+   * 成功才改状态并提示，失败保持原状态。
+   */
+  async toggleSaved(): Promise<void> {
+    if (this.saveBusy || this.bookInfo.id <= 0) {
+      return
+    }
+    if (!await zlibVM.requireLogin()) {
+      return
+    }
+    if (this.saveBusy) {
+      return
+    }
+    const bookId = this.bookInfo.id
+    const target = !this.saved
+    this.saveBusy = true
+    // 立即给反馈：网络请求期间先提示进行中
+    XContext.toast(target ? $r('app.string.book_detail_saving') : $r('app.string.book_detail_unsaving'))
+    const onSuccess = (): void => {
+      this.saveBusy = false
+      this.saved = target
+      // 同步书架的账户收藏列表：新增/移除本地条目，不再发请求
+      if (target) {
+        bookShelfVM.addSavedBook(this.bookInfo)
+      } else {
+        bookShelfVM.removeSavedBook(bookId)
+      }
+      XContext.toast(target ? $r('app.string.book_detail_save_success') : $r('app.string.book_detail_unsave_success'))
+    }
+    const onError = (error: string): void => {
+      this.saveBusy = false
+      XContext.toast($r('app.string.common_failure'))
+      console.error(`[BookDetail] ${target ? '收藏' : '取消收藏'}失败: ${error}`)
+    }
+    if (target) {
+      zlibVM.client.saveBook(bookId, onSuccess, onError)
+    } else {
+      zlibVM.client.unsaveBook(bookId, onSuccess, onError)
+    }
   }
 
   /**
@@ -269,10 +325,10 @@ export class BookDetailVM {
       this.formatsFailed = true
       this.downloadFormats = []
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
@@ -314,10 +370,10 @@ export class BookDetailVM {
       this.similarLoadedOnce = true
       this.similarFailed = true
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
@@ -376,10 +432,10 @@ export class BookDetailVM {
         this.commentHasMore = false
       }
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })

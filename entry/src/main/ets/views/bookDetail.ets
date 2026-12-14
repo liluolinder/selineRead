@@ -566,6 +566,7 @@ export struct BookDetail {
         if (!await zlibVM.requireLogin()) {
           return
         }
+        XContext.toast($r('app.string.book_detail_getting_download'))
         zlibVM.client.getDownloadUrlByBook(this.bookDetailVM.bookInfo, (downloadInfo) => {
           XContext.getDownloadFolderPath().then((downloadPath) => {
             let savePath = downloadPath + downloadInfo.fileName
@@ -581,15 +582,16 @@ export struct BookDetail {
             downloadVM.localEntries.pushUnshiftData(downloadModel)
             saveLocalDownload(downloadModel).then((downloadID: number) => {
               downloadModel.downloadID = downloadID
+              XContext.toast($r('app.string.book_detail_prepare_download'))
               downloadModel.start()
             })
           })
         }, (error) => {
           XContext.openTextDialog({
-            title: "错误",
+            title: $r('app.string.common_error'),
             message: error,
             primaryButton: {
-              value: "知道了",
+              value: $r('app.string.common_ok'),
               action: () => {
               }
             }
@@ -614,10 +616,14 @@ export struct BookDetail {
       !this.bookDetailVM.detailFailed) {
       Row({ space: 10 }) {
         Button({ type: ButtonType.Circle }) {
-          SymbolGlyph($r('sys.symbol.heart'))
+          // 已收藏显示实心粉红心，未收藏显示空心灰心
+          SymbolGlyph(this.bookDetailVM.saved ? $r('sys.symbol.heart_fill') : $r('sys.symbol.heart'))
             .fontSize(24)
-            .fontColor([$r('sys.color.font_secondary')])
+            .fontColor([this.bookDetailVM.saved ? $r('app.color.bilibili_pink') : $r('sys.color.font_secondary')])
         }
+        .onClick(() => {
+          this.bookDetailVM.toggleSaved()
+        })
         .size({ width: 40, height: 40 })
         .backgroundColor($r('sys.color.button_background_color_transparent'))
         .systemMaterial(new uiMaterial.ImmersiveMaterial({

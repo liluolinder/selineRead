@@ -3,9 +3,11 @@ import {
   ReadlistPreviewBookArk
 } from "libohos_app_cangjie_entry.zlibrary.so";
 import { BookListToolBar } from "../components/BookListToolBar";
+import { SearchHistoryPanel } from "../components/SearchHistoryPanel";
 import { XAnimation } from "../tools/AnimationManager";
 import { bookListVM } from "../viewmodels/booklist";
 import { indexVM } from "../viewmodels";
+import { SearchHistoryItem } from "../viewmodels/SearchHistoryItem";
 import { winVM } from "../viewmodels/window";
 
 /**
@@ -24,6 +26,7 @@ export struct BookList {
 
   aboutToAppear(): void {
     bookListVM.ensureAll()
+    bookListVM.loadSearchHistory()
   }
 
   /** 骨架占位下标：6 张足够铺满一行。 */
@@ -173,9 +176,6 @@ export struct BookList {
    Stack({alignContent:Alignment.Top}){
      BookListToolBar()
      Column() {
-       // 首屏失败且没有任何数据时，整块换成占位。
-       // 放在 List 外面：塞进 ListItem 的话高度由内容撑开，
-       // 视觉上会偏上，没法真正居中
        if (bookListVM.failed && bookListVM.readlists.length === 0 && !bookListVM.loading) {
          Column({ space: 12 }) {
            SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
@@ -256,6 +256,31 @@ export struct BookList {
              bookListVM.searchIsInForce = false
            })
          })
+
+       if (bookListVM.searchHistory.length > 0) {
+         Column() {
+           SearchHistoryPanel({
+             history: bookListVM.searchHistory,
+             onSelect: (item: SearchHistoryItem) => {
+               bookListVM.searchWord = item.value
+               bookListVM.startSearch(item.value)
+               XAnimation.runWithAnimation(() => {
+                 bookListVM.searchIsInForce = false
+               })
+             },
+             onDelete: (item: SearchHistoryItem) => {
+               bookListVM.removeSearchHistory(item.value)
+             },
+             onClear: () => {
+               bookListVM.clearSearchHistory()
+             }
+           })
+         }
+         .width('100%')
+         .padding({ left: 16, right: 16, top: Math.max(winVM.topRectHeight, 16) + 56 })
+         .alignItems(HorizontalAlign.Start)
+         .transition(XAnimation.getAnimation('bottom'))
+       }
      }
 
    }.size({ width: "100%", height: "100%" })

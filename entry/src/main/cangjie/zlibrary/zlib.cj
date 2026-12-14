@@ -29,13 +29,18 @@ public class Zlib {
         client = ZlibClient.create(baseUrl: baseUrl, seed: seedUrl, config: config)
         ZlibLogger.sink = AppLogStream()
         ZlibLogger.defaultLevel = LogLevel.INFO
-        ZlibLogger.configure(time: false, library: true, module: true, level: false)
+        //ZlibLogger.configure(time: false, library: true, module: true, level: false)
     }
 
     public func addListen(returnFunc: (String, String) -> Unit): Unit {
-        client
+        let _ = client
             .sites
-            .addSiteChangeListener(returnFunc)
+            .addSiteChangeListener({ old, now =>
+                // 自动换站发生在后台请求线程，必须经 run2JS 投递回 JS 线程再回调
+                run2JS {
+                    returnFunc(old, now)
+                }
+            })
     }
 
     public func login(email: String, password: String, returnFunc: (ZlibUserArk) -> Unit,
@@ -88,6 +93,51 @@ public class Zlib {
         }
     }
 
+    public func getUserSaved(page: Int64, returnFunc: (BookPageArk) -> Unit, errFunc: (String) -> Unit): Unit {
+        spawn {
+            try {
+                let res = UserApi.saved(client, page: page,) |> BookPageArk.fromCJ
+                run2JS {
+                    res |> returnFunc
+                }
+            } catch (e: ZlibError) {
+                run2JS {
+                    e.message |> errFunc
+                }
+            }
+        }
+    }
+
+    public func saveBook(bookId: Int64, returnFunc: () -> Unit, errFunc: (String) -> Unit): Unit {
+        spawn {
+            try {
+                BookApi.save(client, bookId)
+                run2JS {
+                    returnFunc()
+                }
+            } catch (e: ZlibError) {
+                run2JS {
+                    e.message |> errFunc
+                }
+            }
+        }
+    }
+
+    public func unsaveBook(bookId: Int64, returnFunc: () -> Unit, errFunc: (String) -> Unit): Unit {
+        spawn {
+            try {
+                BookApi.unsave(client, bookId)
+                run2JS {
+                    returnFunc()
+                }
+            } catch (e: ZlibError) {
+                run2JS {
+                    e.message |> errFunc
+                }
+            }
+        }
+    }
+
     public func getPopularBooks(returnFunc: (JSArrayEx<BookInfoBriefArk>) -> Unit, errFunc: (String) -> Unit): Unit {
         spawn {
             try {
@@ -107,7 +157,8 @@ public class Zlib {
         }
     }
 
-    public func getUserRecommendBook(returnFunc: (JSArrayEx<BookInfoBriefArk>) -> Unit, errFunc: (String) -> Unit): Unit {
+    public func getUserRecommendBook(returnFunc: (JSArrayEx<BookInfoBriefArk>) -> Unit,
+        errFunc: (String) -> Unit): Unit {
         spawn {
             try {
                 let v = UserApi
@@ -279,7 +330,7 @@ public class Zlib {
         errFunc: (String) -> Unit): Unit {
         spawn {
             try {
-                let res = UserApi.downloaded(client, page: page, order:"date") |> BookPageArk.fromCJ
+                let res = UserApi.downloaded(client, page: page, order: "date") |> BookPageArk.fromCJ
                 run2JS {
                     res |> returnFunc
                 }

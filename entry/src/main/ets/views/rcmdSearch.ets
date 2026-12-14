@@ -1,11 +1,13 @@
 import { CoverWall } from '../components/CoverWall'
 import { HomeToolBar } from '../components/HomeToolBar'
 import { ListLayout } from '../components/ListLayout'
+import { SearchHistoryPanel } from '../components/SearchHistoryPanel'
 import { WaterFlowLayout } from '../components/WaterFlowLayout'
-import { HomeLayoutType, HomePageMode } from '../models/HomeTypes'
+import { LayoutType, HomePageMode } from '../models/HomeTypes'
 import { BookBriefWallSource, CoverWallSource } from '../models/CoverWallSource'
 import { XAnimation } from '../tools/AnimationManager'
 import { homeVM } from '../viewmodels/home'
+import { SearchHistoryItem } from '../viewmodels/SearchHistoryItem'
 import { zlibVM } from '../viewmodels/zlib'
 import { winVM } from '../viewmodels/window'
 import { LinderLog, setLogCallback } from 'libohos_app_cangjie_entry.applog.so'
@@ -18,7 +20,8 @@ export struct RcmdSearchPage {
   private wallSource: CoverWallSource = new BookBriefWallSource(homeVM.rcmdBookArray)
 
   aboutToAppear(): void {
-   // homeVM.ensureRecommend()
+    homeVM.ensureRecommend()
+    homeVM.loadSearchHistory()
   }
 
   /**
@@ -76,7 +79,7 @@ export struct RcmdSearchPage {
   build() {
     Stack({ alignContent: Alignment.Top }) {
       //顶部搜索栏+切换按钮
-      if (homeVM.layoutType != HomeLayoutType.CoverWall) {
+      if (homeVM.layoutType != LayoutType.CoverWall) {
         HomeToolBar()
       }
 
@@ -107,7 +110,7 @@ export struct RcmdSearchPage {
         .width('100%')
         .height('100%')
         .justifyContent(FlexAlign.Center)
-      } else if (homeVM.layoutType == HomeLayoutType.WaterFlow) {
+      } else if (homeVM.layoutType == LayoutType.WaterFlow) {
         // 推荐流和搜索结果拆成两个分支，切模式时列表整个重建。
         // 写成三元表达式共用同一个 LazyForEach 的话，内部数据源只是被替换，
         // 列表不会重新拉取，清空搜索词后屏幕上还是上一次的搜索结果。
@@ -130,7 +133,7 @@ export struct RcmdSearchPage {
             }
           })
         }
-      } else if (homeVM.layoutType == HomeLayoutType.List) {
+      } else if (homeVM.layoutType == LayoutType.List) {
         if (homeVM.pageMode == HomePageMode.Recommend) {
           ListLayout({
             type: "brief",
@@ -165,6 +168,31 @@ export struct RcmdSearchPage {
               homeVM.searchIsInForce = false
             })
           })
+
+        if (homeVM.searchHistory.length > 0) {
+          Column() {
+            SearchHistoryPanel({
+              history: homeVM.searchHistory,
+              onSelect: (item: SearchHistoryItem) => {
+                homeVM.searchWord = item.value
+                homeVM.startSearch(item.value)
+                XAnimation.runWithAnimation(() => {
+                  homeVM.searchIsInForce = false
+                })
+              },
+              onDelete: (item: SearchHistoryItem) => {
+                homeVM.removeSearchHistory(item.value)
+              },
+              onClear: () => {
+                homeVM.clearSearchHistory()
+              }
+            })
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: Math.max(winVM.topRectHeight, 16) + 56 })
+          .alignItems(HorizontalAlign.Start)
+          .transition(XAnimation.getAnimation('bottom'))
+        }
       }
 
       if (this.searchEmpty()) {

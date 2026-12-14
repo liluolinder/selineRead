@@ -27,11 +27,20 @@ export struct VersionInfo {
         '下载页区分「本地下载」与「账户下载」两个页签',
         '首页推荐：登录后优先个性化推荐，未登录或获取失败时回退热门',
         '新增版本信息、鸣谢、开源项目引用页面',
-        '宽屏适配：平板与 2in1 上使用双栏或多列布局'
+        '宽屏适配：平板与 2in1 上使用双栏或多列布局',
+        '设置页：支持深色模式、语言切换、通知设置与 Zlib 站点管理',
+        '新增主页搜索历史与书单搜索历史，重复搜索自动置顶'
       ],
       optimizeArray: [
         '下载卡片显示下载时间与真实落盘文件名',
-        '列表统一改为卡片式布局，深浅色跟随系统'
+        '列表统一改为卡片式布局，深浅色跟随系统',
+        '下载通知默认开启，发送前实时校验权限，首次下载时按需申请授权',
+        'Zlib 自动换站后同步覆盖当前选中站点并持久化',
+        '书架切换到该页签时强制刷新，书籍文件不存在时自动重扫'
+      ],
+      fixBugsArray: [
+        '修复 Zlib 自动换站后当前选中站点未同步的问题',
+        '修复系统通知关闭后应用内下载通知开关仍显示开启的问题'
       ]
     },
     {
@@ -202,6 +211,9 @@ export struct VersionInfo {
   /** 当前展开的条目下标，-1 表示全部收起。 */
   @Local currentIndex: number = -1
 
+  /** 顶部图标是否切换成「又改崩了」表情包 */
+  @Local showSticker: boolean = false
+
   /** 从包信息里读出来的版本号；读不到留空。 */
   @Local versionName: string = ''
 
@@ -230,9 +242,17 @@ export struct VersionInfo {
   @Builder
   headerBlock() {
     Column({ space: 14 }) {
-      Image($r('app.media.zlib'))
-        .size({ width: 72, height: 72 })
+      Image(this.showSticker ? $r('app.media.version_broken_sticker') : $r('app.media.zlib'))
+        .width(this.showSticker ? 144 : 72)
+        .height(this.showSticker ? 139 : 72)
         .borderRadius(18)
+        .objectFit(ImageFit.Cover)
+        .clip(true)
+        .onClick(() => {
+          XAnimation.runWithAnimation(() => {
+            this.showSticker = !this.showSticker
+          })
+        })
 
       Column({ space: 4 }) {
         Text($r('app.string.EntryAbility_label'))
@@ -251,6 +271,7 @@ export struct VersionInfo {
         .opacity(0.6)
         .textAlign(TextAlign.Center)
         .padding({ left: 8, right: 8 })
+
     }
     .width('100%')
     .padding({ top: 8, bottom: 8 })

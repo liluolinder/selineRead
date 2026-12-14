@@ -191,8 +191,7 @@
     {
       "name": "search_retry",
       "value": "Retry"
-    }
-,
+    },
     {
       "name": "order_popular",
       "value": "Most Popular"
@@ -248,7 +247,7 @@
     {
       "name": "Love",
       "value": "Love"
-    },
+    },
     {
       "name": "download_status_pending",
       "value": "Waiting"
@@ -420,6 +419,430 @@
     {
       "name": "search_empty_booklist",
       "value": "No booklists found"
+    },
+    {
+      "name": "settings_title",
+      "value": "Settings"
+    },
+    {
+      "name": "settings_display_section",
+      "value": "Display"
+    },
+    {
+      "name": "settings_dark_mode",
+      "value": "Dark mode"
+    },
+    {
+      "name": "settings_follow_system",
+      "value": "System"
+    },
+    {
+      "name": "settings_dark_on",
+      "value": "On"
+    },
+    {
+      "name": "settings_dark_off",
+      "value": "Off"
+    },
+    {
+      "name": "settings_language",
+      "value": "Language"
+    },
+    {
+      "name": "settings_lang_zh",
+      "value": "简体中文"
+    },
+    {
+      "name": "settings_lang_en",
+      "value": "English"
+    },
+    {
+      "name": "settings_zlib_section",
+      "value": "Zlib"
+    },
+    {
+      "name": "settings_custom_sites",
+      "value": "Custom sites"
+    },
+    {
+      "name": "settings_sites_empty",
+      "value": "No custom sites yet"
+    },
+    {
+      "name": "settings_add_site_placeholder",
+      "value": "Site address, e.g. https://example.com"
+    },
+    {
+      "name": "settings_add",
+      "value": "Add"
+    },
+    {
+      "name": "settings_invalid_url",
+      "value": "Enter an address starting with http:// or https://"
+    },
+    {
+      "name": "settings_site_exists",
+      "value": "This site already exists"
+    },
+    {
+      "name": "settings_site_added",
+      "value": "Added"
+    },
+    {
+      "name": "settings_site_add_failed",
+      "value": "Failed to add"
+    },
+    {
+      "name": "settings_site_deleted",
+      "value": "Deleted"
+    },
+    {
+      "name": "settings_seed_site",
+      "value": "Seed site"
+    },
+    {
+      "name": "settings_seed_placeholder",
+      "value": "Seed site address"
+    },
+    {
+      "name": "settings_save",
+      "value": "Save"
+    },
+    {
+      "name": "settings_saved",
+      "value": "Saved"
+    },
+    {
+      "name": "settings_download_section",
+      "value": "Download"
+    },
+    {
+      "name": "settings_download_notify",
+      "value": "Show notifications while downloading"
+    },
+    {
+      "name": "settings_share_after_download",
+      "value": "Open system share sheet after download"
+    },
+    {
+      "name": "settings_share_reserved",
+      "value": "Reserved setting, not active yet"
+    },
+    {
+      "name": "settings_notify_denied",
+      "value": "Please enable notification permission in system settings first"
+    },
+    {
+      "name": "settings_notify_enabled",
+      "value": "Notifications enabled"
+    },
+    {
+      "name": "settings_webdav_section",
+      "value": "WebDAV"
+    },
+    {
+      "name": "settings_webdav_empty",
+      "value": "Not available yet"
+    },
+    {
+      "name": "settings_current",
+      "value": "Current"
+    },
+    {
+      "name": "settings_expand",
+      "value": "Expand"
+    },
+    {
+      "name": "settings_collapse",
+      "value": "Collapse"
+    },
+    {
+      "name": "settings_language_restart",
+      "value": "Language changed"
+    },
+    {
+      "name": "settings_language_fail",
+      "value": "Failed to change language"
+    },
+    {
+      "name": "settings_site_selected",
+      "value": "Switched to this site"
+    },
+    {
+      "name": "settings_site_in_use",
+      "value": "In use, cannot delete"
+    },
+    {
+      "name": "settings_site_last",
+      "value": "The last site cannot be deleted"
+    },
+    {
+      "name": "common_error",
+      "value": "Error"
+    },
+    {
+      "name": "common_ok",
+      "value": "Got it"
+    },
+    {
+      "name": "common_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "common_failure",
+      "value": "Failed"
+    },
+    {
+      "name": "common_tip",
+      "value": "Notice"
+    },
+    {
+      "name": "common_loading",
+      "value": "Loading…"
+    },
+    {
+      "name": "common_loading_page",
+      "value": "Loading page %d"
+    },
+    {
+      "name": "common_open_link_failed",
+      "value": "Unable to open link"
+    },
+    {
+      "name": "notification_downloading",
+      "value": "Downloading"
+    },
+    {
+      "name": "notification_download_finished",
+      "value": "Download complete"
+    },
+    {
+      "name": "notification_download_failed",
+      "value": "Download failed"
+    },
+    {
+      "name": "dialog_need_login",
+      "value": "Sign in required"
+    },
+    {
+      "name": "dialog_need_login_message",
+      "value": "Please sign in to a Z-Library account to continue."
+    },
+    {
+      "name": "login_button",
+      "value": "Sign in"
+    },
+    {
+      "name": "book_detail_saving",
+      "value": "Adding to favorites…"
+    },
+    {
+      "name": "book_detail_unsaving",
+      "value": "Removing from favorites…"
+    },
+    {
+      "name": "book_detail_save_success",
+      "value": "Added to favorites"
+    },
+    {
+      "name": "book_detail_unsave_success",
+      "value": "Removed from favorites"
+    },
+    {
+      "name": "book_detail_getting_download",
+      "value": "Getting download link…"
+    },
+    {
+      "name": "book_detail_prepare_download",
+      "value": "Preparing download…"
+    },
+    {
+      "name": "bookshelf_no_more",
+      "value": "No more items"
+    },
+    {
+      "name": "bookshelf_saved_load_failed",
+      "value": "Failed to load favorites: %s"
+    },
+    {
+      "name": "bookshelf_diag_no_dir",
+      "value": "Unable to access download folder: %s"
+    },
+    {
+      "name": "bookshelf_diag_read_fail",
+      "value": "Unable to read folder: %s (%s)"
+    },
+    {
+      "name": "bookshelf_diag_empty",
+      "value": "No e-books found in folder: %s (%d files)"
+    },
+    {
+      "name": "bookshelf_no_app",
+      "value": "No app available to open this book"
+    },
+    {
+      "name": "bookshelf_delete_message",
+      "value": "Delete “%s”? The file will be removed from this device."
+    },
+    {
+      "name": "bookshelf_menu_open",
+      "value": "Open"
+    },
+    {
+      "name": "bookshelf_menu_open_gewu",
+      "value": "Open with Gewu Reader"
+    },
+    {
+      "name": "bookshelf_menu_open_huawei",
+      "value": "Open with Huawei Reader"
+    },
+    {
+      "name": "bookshelf_empty",
+      "value": "Your bookshelf is empty. Download some books to get started."
+    },
+    {
+      "name": "bookshelf_saved_failed",
+      "value": "Failed to load favorites"
+    },
+    {
+      "name": "bookshelf_saved_empty",
+      "value": "No favorites in this account yet"
+    },
+    {
+      "name": "bookshelf_saved_load_more_failed",
+      "value": "Failed to load. Tap to retry"
+    },
+    {
+      "name": "bookshelf_saved_loading",
+      "value": "Loading…"
+    },
+    {
+      "name": "logs_no_copy",
+      "value": "No logs to copy"
+    },
+    {
+      "name": "logs_copy_failed",
+      "value": "Copy failed"
+    },
+    {
+      "name": "logs_copied_count",
+      "value": "Copied %d log entries"
+    },
+    {
+      "name": "logs_cleared",
+      "value": "Logs cleared"
+    },
+    {
+      "name": "logs_filter_all",
+      "value": "All"
+    },
+    {
+      "name": "logs_count",
+      "value": "%d entries"
+    },
+    {
+      "name": "logs_action_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "logs_action_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "logs_action_export",
+      "value": "Export"
+    },
+    {
+      "name": "logs_copied_one",
+      "value": "Copied this log entry"
+    },
+    {
+      "name": "logs_empty",
+      "value": "No logs yet"
+    },
+    {
+      "name": "logs_title",
+      "value": "Runtime Logs"
+    },
+    {
+      "name": "logs_export_header_title",
+      "value": "# SelineRead runtime logs"
+    },
+    {
+      "name": "logs_export_time",
+      "value": "# Exported at: %s"
+    },
+    {
+      "name": "logs_export_count",
+      "value": "# Log entries: %d"
+    },
+    {
+      "name": "logs_export_no_data",
+      "value": "No logs to export"
+    },
+    {
+      "name": "logs_export_cancelled",
+      "value": "Export cancelled"
+    },
+    {
+      "name": "logs_export_success",
+      "value": "Logs exported"
+    },
+    {
+      "name": "login_welcome",
+      "value": "Welcome"
+    },
+    {
+      "name": "login_email_placeholder",
+      "value": "Enter account"
+    },
+    {
+      "name": "login_password_placeholder",
+      "value": "Enter password"
+    },
+    {
+      "name": "login_register",
+      "value": "Create account"
+    },
+    {
+      "name": "login_account_exists",
+      "value": "This account has already been added. Switch to it in the account list."
+    },
+    {
+      "name": "login_error_empty",
+      "value": "Account or password cannot be empty"
+    },
+    {
+      "name": "user_open_meow_failed",
+      "value": "Unable to open the MeoW channel"
+    },
+    {
+      "name": "user_qq_copied",
+      "value": "QQ group number copied"
+    },
+    {
+      "name": "user_donate_notice",
+      "value": "Note: This donation supports the developer, not Z-Library. It does not increase your download quota or appear on the account page (which only shows Z-Library donations)."
+    },
+    {
+      "name": "user_donate_scan_hint",
+      "value": "scan the QR code"
+    },
+    {
+      "name": "user_donate_sheet_title",
+      "value": "Support the developer"
+    },
+    {
+      "name": "user_donate_sheet_subtitle",
+      "value": "Your support keeps us going"
+    },
+    {
+      "name": "open_source_intro",
+      "value": "This app is built with Cangjie and uses the following open-source projects"
+    },
+    {
+      "name": "bookshelf_file_missing_refresh",
+      "value": "The file no longer exists. Bookshelf refreshed."
     }
   ]
 }

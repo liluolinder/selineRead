@@ -3,6 +3,7 @@ import { uiMaterial } from "@kit.ArkUI"
 import { XContext } from "../tools/XContext"
 import { LogInfo, logVM } from "../viewmodels/logInfo"
 import { winVM } from "../viewmodels/window"
+import { SRFile } from "../utils/file"
 
 @Builder
 export function LogsBuilder() {
@@ -40,29 +41,26 @@ export struct Logs {
     return $r('sys.color.font_secondary')
   }
 
-  private copyText(lines: string[], tip: string): void {
+  private copyText(lines: string[], tip: ResourceStr): void {
     if (lines.length === 0) {
-      XContext.toast('没有可复制的日志')
+      XContext.toast($r('app.string.logs_no_copy'))
       return
     }
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, lines.join('\n'))
     pasteboard.getSystemPasteboard().setData(data).then(() => {
       XContext.toast(tip)
     }).catch(() => {
-      XContext.toast('复制失败')
+      XContext.toast($r('app.string.logs_copy_failed'))
     })
   }
 
   private copyAll(): void {
     const lines = this.collectLines()
-    this.copyText(lines, `已复制 ${lines.length} 条日志`)
+    this.copyText(lines, XContext.getStringFromResource($r('app.string.logs_copied_count'), lines.length))
   }
 
-  private exportLog():void{
-    const lines = this.collectLines()
-    const logDir = XContext.getTempDir()
-    console.log(`meow:Log地址为${logDir}`)
-    //LFileKit.access()
+  private async exportLog(): Promise<void> {
+    await SRFile.exportLog(this.collectLines())
   }
 
   private collectLines(): string[] {
@@ -79,7 +77,7 @@ export struct Logs {
 
   private clearAll(): void {
     logVM.logs.clearData()
-    XContext.toast('已清空日志')
+    XContext.toast($r('app.string.logs_cleared'))
   }
 
   private scrollToBottom(): void {
@@ -87,7 +85,7 @@ export struct Logs {
   }
 
   @Builder
-  filterChip(label: string, value: string) {
+  filterChip(label: ResourceStr, value: string) {
     Text(label)
       .fontSize(12)
       .fontWeight(FontWeight.Medium)
@@ -103,14 +101,14 @@ export struct Logs {
   @Builder
   filterRow() {
     Row({ space: 8 }) {
-      this.filterChip('全部', 'ALL')
+      this.filterChip($r('app.string.logs_filter_all'), 'ALL')
       this.filterChip('INFO', 'INFO')
       this.filterChip('WARN', 'WARN')
       this.filterChip('ERROR', 'ERROR')
 
       Blank()
 
-      Text(`${logVM.logs.totalCount()} 条`)
+      Text(XContext.getStringFromResource($r('app.string.logs_count'), logVM.logs.totalCount()))
         .fontSize(12)
         .opacity(0.5)
     }
@@ -122,15 +120,15 @@ export struct Logs {
   @Builder
   codeHeader() {
     Row({ space: 0 }) {
-      this.headerDot('#FF5F57', '清空', () => {
+      this.headerDot('#FF5F57', $r('app.string.logs_action_clear'), () => {
         this.clearAll()
       })
 
-      this.headerDot('#FEBC2E', '复制', () => {
+      this.headerDot('#FEBC2E', $r('app.string.logs_action_copy'), () => {
         this.copyAll()
       })
 
-      this.headerDot('#28C840', '导出', () => {
+      this.headerDot('#28C840', $r('app.string.logs_action_export'), () => {
        this.exportLog()
       })
 
@@ -146,7 +144,7 @@ export struct Logs {
   }
 
   @Builder
-  headerDot(color: string, label: string, action: () => void) {
+  headerDot(color: string, label: Resource, action: () => void) {
     Row() {
       Circle({ width: 14, height: 14 })
         .fill(color)
@@ -182,14 +180,14 @@ export struct Logs {
     .alignItems(VerticalAlign.Top)
     .padding({ left: 16, right: 16, top: 5, bottom: 5 })
     .onClick(() => {
-      this.copyText([log.message], '已复制该条日志')
+      this.copyText([log.message], $r('app.string.logs_copied_one'))
     })
   }
 
   @Builder
   emptyBlock() {
     Column({ space: 8 }) {
-      Text('暂无日志')
+      Text($r('app.string.logs_empty'))
         .fontSize(12)
         .fontFamily('monospace')
         .opacity(0.4)
@@ -257,7 +255,7 @@ export struct Logs {
       .width('100%')
       .height('100%')
     }
-    .title('运行日志', {
+    .title($r('app.string.logs_title'), {
       systemMaterial: new uiMaterial.ImmersiveMaterial({
         style: uiMaterial.ImmersiveStyle.ULTRA_THIN,
         colorInvert: true,

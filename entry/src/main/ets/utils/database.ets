@@ -13,6 +13,8 @@ import { DownloadStatus } from "../models/DownloadTypes"
 import { Row, XDataBase } from "../tools/XDataBase"
 import { DownloadModel, downloadVM } from "../viewmodels/download"
 import { ZlibAccount } from "../viewmodels/ZlibAccount"
+import { ZlibCustomSite } from "../viewmodels/ZlibCustomSite"
+import { SearchHistoryItem } from "../viewmodels/SearchHistoryItem"
 import { zlibVM } from "../viewmodels/zlib"
 import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
 
@@ -88,6 +90,27 @@ async function doInitDatabase(): Promise<void> {
           'hash TEXT',
           'downloadTime INTEGER',
           'filePath TEXT'
+        ])
+        log.info('建表 ZlibCustomSite')
+        await dataBase.createTable('ZlibCustomSite', [
+          'id INTEGER PRIMARY KEY AUTOINCREMENT',
+          'address TEXT NOT NULL UNIQUE'
+        ])
+        // 自定义站表创建时写入默认提供的官方主站
+        log.info('写入默认自定义站 https://bookroom.lifestyle')
+        await dataBase.execute(
+          'INSERT OR IGNORE INTO ZlibCustomSite (address) VALUES (?)',
+          ['https://bookroom.lifestyle']
+        )
+        log.info('建表 HomeSearchHistory')
+        await dataBase.createTable('HomeSearchHistory', [
+          'value TEXT PRIMARY KEY',
+          'time INTEGER NOT NULL'
+        ])
+        log.info('建表 BookListSearchHistory')
+        await dataBase.createTable('BookListSearchHistory', [
+          'value TEXT PRIMARY KEY',
+          'time INTEGER NOT NULL'
         ])
       }
     })
@@ -347,4 +370,161 @@ export async function updateLocalDownloadStatus(downloadID: number, status: Down
   } catch (error) {
     log.error(`更新下载状态失败 downloadID=${downloadID}: ${error}`)
   }
+}
+
+// ---------- ZlibCustomSite（自定义站点列表） ----------
+
+/** 读取全部自定义站点，按 id 升序（先添加的在前）。 */
+export async function listCustomSites(): Promise<ZlibCustomSite[]> {
+  await ensureOpen()
+  try {
+    const rows: Row[] = await dataBase.query('SELECT id, address FROM ZlibCustomSite ORDER BY id ASC')
+    const sites: ZlibCustomSite[] = []
+    for (const row of rows) {
+      sites.push(new ZlibCustomSite(asNumber(row['id']), asString(row['address'])))
+    }
+    log.info(`读取自定义站完成，共 ${sites.length} 条`)
+    return sites
+  } catch (error) {
+    log.error(`读取自定义站失败: ${error}`)
+    return []
+  }
+}
+
+/**
+ * 新增一个自定义站点。
+ * @returns 成功返回新条目的自增 id；地址重复或失败返回 -1
+ */
+export async function addCustomSite(address: string): Promise<number> {
+  await ensureOpen()
+  try {
+    const id = await dataBase.insert('ZlibCustomSite', { address: address })
+    log.info(`新增自定义站 id=${id} address=${address}`)
+    return id
+  } catch (error) {
+    log.error(`新增自定义站失败 address=${address}: ${error}`)
+    return -1
+  }
+}
+
+/**
+ * 自动换站后，用新地址覆盖当前选中的自定义站记录。
+ * @returns 是否更新成功
+ */
+export async function updateCustomSiteAddress(id: number, address: string): Promise<boolean> {
+  await ensureOpen()
+  if (id <= 0) {
+    return false
+  }
+  try {
+    await dataBase.execute('UPDATE ZlibCustomSite SET address = ? WHERE id = ?', [address, id])
+    log.info(`更新自定义站地址 id=${id} address=${address}`)
+    return true
+  } catch (error) {
+    log.error(`更新自定义站地址失败 id=${id} address=${address}: ${error}`)
+    return false
+  }
+}
+
+/** 按自增 id 删除一个自定义站点；返回是否成功。 */
+export async function deleteCustomSite(id: number): Promise<boolean> {
+  await ensureOpen()
+  try {
+    await dataBase.execute('DELETE FROM ZlibCustomSite WHERE id = ?', [id])
+    log.info(`删除自定义站 id=${id}`)
+    return true
+  } catch (error) {
+    log.error(`删除自定义站失败 id=${id}: ${error}`)
+    return false
+  }
+}
+
+// ---------- 搜索历史（HomeSearchHistory / BookListSearchHistory） ----------
+
+/** 按时间倒序读取一张搜索历史表；同一时间戳再按插入顺序(rowid)倒序，保证最新在最前。 */
+async function readSearchHistory(table: string): Promise<SearchHistoryItem[]> {
+  await ensureOpen()
+  try {
+    const rows: Row[] = await dataBase.query(
+      `SELECT value, time FROM ${table} ORDER BY time DESC, rowid DESC`
+    )
+    const items: SearchHistoryItem[] = []
+    for (const row of rows) {
+      items.push(new SearchHistoryItem(asString(row['value']), asNumber(row['time'])))
+    }
+    return items
+  } catch (error) {
+    log.error(`读取搜索历史失败 table=${table}: ${error}`)
+    return []
+  }
+}
+
+/** 记录一条搜索：value 已存在时用新的 time 覆盖，从而刷新排序位置到最前面。 */
+async function saveSearchHistory(table: string, value: string, time: number): Promise<void> {
+  await ensureOpen()
+  const keyword = value.trim()
+  if (keyword.length === 0) {
+    return
+  }
+  try {
+    await dataBase.execute(
+      `INSERT OR REPLACE INTO ${table} (value, time) VALUES (?, ?)`,
+      [keyword, time]
+    )
+    log.info(`记录搜索历史 table=${table} value=${keyword}`)
+  } catch (error) {
+    log.error(`记录搜索历史失败 table=${table} value=${keyword}: ${error}`)
+  }
+}
+
+async function removeSearchHistory(table: string, value: string): Promise<void> {
+  await ensureOpen()
+  try {
+    await dataBase.execute(`DELETE FROM ${table} WHERE value = ?`, [value])
+    log.info(`删除单条搜索历史 table=${table} value=${value}`)
+  } catch (error) {
+    log.error(`删除搜索历史失败 table=${table} value=${value}: ${error}`)
+  }
+}
+
+async function wipeSearchHistory(table: string): Promise<void> {
+  await ensureOpen()
+  try {
+    await dataBase.execute(`DELETE FROM ${table}`)
+    log.info(`清空搜索历史 table=${table}`)
+  } catch (error) {
+    log.error(`清空搜索历史失败 table=${table}: ${error}`)
+  }
+}
+
+export function readHomeSearchHistory(): Promise<SearchHistoryItem[]> {
+  return readSearchHistory('HomeSearchHistory')
+}
+
+export function saveHomeSearchHistory(value: string, time: number): Promise<void> {
+  return saveSearchHistory('HomeSearchHistory', value, time)
+}
+
+export function removeHomeSearchHistory(value: string): Promise<void> {
+  return removeSearchHistory('HomeSearchHistory', value)
+}
+
+export function wipeHomeSearchHistory(): Promise<void> {
+  return wipeSearchHistory('HomeSearchHistory')
+}
+
+export function readBookListSearchHistory(): Promise<SearchHistoryItem[]> {
+  return readSearchHistory('BookListSearchHistory')
+}
+
+export function saveBookListSearchHistory(value: string, time: number): Promise<void> {
+  return saveSearchHistory('BookListSearchHistory', value, time)
+}
+
+export function removeBookListSearchHistory(value: string): Promise<void> {
+  return removeSearchHistory('BookListSearchHistory', value)
+}
+
+export function wipeBookListSearchHistory(): Promise<void> {
+  return wipeSearchHistory('BookListSearchHistory')
 }

@@ -52,14 +52,14 @@ export struct WaterFlowBookCard {
             .width('100%')
             .constraintSize({ minHeight: 42 })
 
-          if (this.bookInfo!.author.length > 0) {
-            Text(this.bookInfo!.author)
-              .fontSize(12)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .opacity(0.6)
-              .width('100%')
-          }
+          // 作者行始终占位：有的书没有作者，条件渲染会让卡片高度参差不齐
+          Text(this.bookInfo?.author ?? '')
+            .fontSize(12)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .opacity(0.6)
+            .width('100%')
+            .constraintSize({ minHeight: 16 })
         }
       }
       .alignItems(HorizontalAlign.Start)

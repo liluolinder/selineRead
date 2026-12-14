@@ -75,14 +75,14 @@ export struct OpenSource {
       uri: url
     }
     XContext.getAbilityContext().startAbility(want).catch(() => {
-      XContext.toast('无法打开链接')
+      XContext.toast($r('app.string.common_open_link_failed'))
     })
   }
 
   /** 页头说明：这是谁用了什么。 */
   @Builder
   headerBlock() {
-    Text('本应用基于仓颉语言开发，使用了以下开源项目')
+    Text($r('app.string.open_source_intro'))
       .fontSize(13)
       .opacity(0.6)
       .width('100%')

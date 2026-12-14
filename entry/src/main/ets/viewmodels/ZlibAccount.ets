@@ -51,7 +51,7 @@ export class ZlibAccount {
     silentFailure: boolean = false) {
     this.changeClient()
     if (needGettingToast) {
-      XContext.toast('正在获取中')
+      XContext.toast($r('app.string.common_loading'))
     }
     zlibVM.client.getProfile((info) => {
       this.userName = info.name
@@ -69,10 +69,10 @@ export class ZlibAccount {
       this.hasGetData = false
       if (!silentFailure) {
         XContext.openTextDialog({
-          title: "错误",
+          title: $r('app.string.common_error'),
           message: error,
           primaryButton: {
-            value: "知道了",
+            value: $r('app.string.common_ok'),
             action: () => {
             }
           }

@@ -191,8 +191,7 @@
     {
       "name": "search_retry",
       "value": "重试"
-    }
-,
+    },
     {
       "name": "order_popular",
       "value": "最受欢迎"
@@ -248,7 +247,7 @@
     {
       "name": "Love",
       "value": "收藏"
-    },
+    },
     {
       "name": "download_status_pending",
       "value": "等待开始"
@@ -420,6 +419,430 @@
     {
       "name": "search_empty_booklist",
       "value": "没有找到相关书单"
+    },
+    {
+      "name": "settings_title",
+      "value": "设置"
+    },
+    {
+      "name": "settings_display_section",
+      "value": "显示设置"
+    },
+    {
+      "name": "settings_dark_mode",
+      "value": "深色模式"
+    },
+    {
+      "name": "settings_follow_system",
+      "value": "跟随系统"
+    },
+    {
+      "name": "settings_dark_on",
+      "value": "开启"
+    },
+    {
+      "name": "settings_dark_off",
+      "value": "关闭"
+    },
+    {
+      "name": "settings_language",
+      "value": "语言"
+    },
+    {
+      "name": "settings_lang_zh",
+      "value": "简体中文"
+    },
+    {
+      "name": "settings_lang_en",
+      "value": "English"
+    },
+    {
+      "name": "settings_zlib_section",
+      "value": "Zlib 设置"
+    },
+    {
+      "name": "settings_custom_sites",
+      "value": "自定义站"
+    },
+    {
+      "name": "settings_sites_empty",
+      "value": "暂无自定义站"
+    },
+    {
+      "name": "settings_add_site_placeholder",
+      "value": "输入站点地址，如 https://example.com"
+    },
+    {
+      "name": "settings_add",
+      "value": "添加"
+    },
+    {
+      "name": "settings_invalid_url",
+      "value": "请输入以 http:// 或 https:// 开头的地址"
+    },
+    {
+      "name": "settings_site_exists",
+      "value": "该站点已存在"
+    },
+    {
+      "name": "settings_site_added",
+      "value": "已添加"
+    },
+    {
+      "name": "settings_site_add_failed",
+      "value": "添加失败"
+    },
+    {
+      "name": "settings_site_deleted",
+      "value": "已删除"
+    },
+    {
+      "name": "settings_seed_site",
+      "value": "种子站"
+    },
+    {
+      "name": "settings_seed_placeholder",
+      "value": "输入种子站地址"
+    },
+    {
+      "name": "settings_save",
+      "value": "保存"
+    },
+    {
+      "name": "settings_saved",
+      "value": "已保存"
+    },
+    {
+      "name": "settings_download_section",
+      "value": "下载设置"
+    },
+    {
+      "name": "settings_download_notify",
+      "value": "下载时打开通知"
+    },
+    {
+      "name": "settings_share_after_download",
+      "value": "下载完成后打开系统分享面板"
+    },
+    {
+      "name": "settings_share_reserved",
+      "value": "预留设置，暂未生效"
+    },
+    {
+      "name": "settings_notify_denied",
+      "value": "请先在系统设置中开启通知权限"
+    },
+    {
+      "name": "settings_notify_enabled",
+      "value": "已开启通知"
+    },
+    {
+      "name": "settings_webdav_section",
+      "value": "WebDAV 设置"
+    },
+    {
+      "name": "settings_webdav_empty",
+      "value": "暂未开放"
+    },
+    {
+      "name": "settings_current",
+      "value": "当前"
+    },
+    {
+      "name": "settings_expand",
+      "value": "展开"
+    },
+    {
+      "name": "settings_collapse",
+      "value": "收起"
+    },
+    {
+      "name": "settings_language_restart",
+      "value": "语言已切换"
+    },
+    {
+      "name": "settings_language_fail",
+      "value": "切换语言失败"
+    },
+    {
+      "name": "settings_site_selected",
+      "value": "已切换到该站点"
+    },
+    {
+      "name": "settings_site_in_use",
+      "value": "正在使用，不可删除"
+    },
+    {
+      "name": "settings_site_last",
+      "value": "最后一个站点不能删除"
+    },
+    {
+      "name": "common_error",
+      "value": "错误"
+    },
+    {
+      "name": "common_ok",
+      "value": "知道了"
+    },
+    {
+      "name": "common_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "common_failure",
+      "value": "失败"
+    },
+    {
+      "name": "common_tip",
+      "value": "提示"
+    },
+    {
+      "name": "common_loading",
+      "value": "正在获取中"
+    },
+    {
+      "name": "common_loading_page",
+      "value": "正在获取第 %d 页"
+    },
+    {
+      "name": "common_open_link_failed",
+      "value": "无法打开链接"
+    },
+    {
+      "name": "notification_downloading",
+      "value": "正在下载"
+    },
+    {
+      "name": "notification_download_finished",
+      "value": "下载完成"
+    },
+    {
+      "name": "notification_download_failed",
+      "value": "下载失败"
+    },
+    {
+      "name": "dialog_need_login",
+      "value": "需要登录"
+    },
+    {
+      "name": "dialog_need_login_message",
+      "value": "该操作需要登录 Z-Library 账户后才能继续。"
+    },
+    {
+      "name": "login_button",
+      "value": "去登录"
+    },
+    {
+      "name": "book_detail_saving",
+      "value": "收藏中…"
+    },
+    {
+      "name": "book_detail_unsaving",
+      "value": "取消收藏中…"
+    },
+    {
+      "name": "book_detail_save_success",
+      "value": "收藏成功"
+    },
+    {
+      "name": "book_detail_unsave_success",
+      "value": "已取消收藏"
+    },
+    {
+      "name": "book_detail_getting_download",
+      "value": "获取下载地址中"
+    },
+    {
+      "name": "book_detail_prepare_download",
+      "value": "准备下载"
+    },
+    {
+      "name": "bookshelf_no_more",
+      "value": "没有更多了"
+    },
+    {
+      "name": "bookshelf_saved_load_failed",
+      "value": "加载收藏失败：%s"
+    },
+    {
+      "name": "bookshelf_diag_no_dir",
+      "value": "取不到下载目录：%s"
+    },
+    {
+      "name": "bookshelf_diag_read_fail",
+      "value": "读不了目录：%s（%s）"
+    },
+    {
+      "name": "bookshelf_diag_empty",
+      "value": "目录里没有找到电子书：%s（共 %d 个文件）"
+    },
+    {
+      "name": "bookshelf_no_app",
+      "value": "没有可以打开这本书的应用"
+    },
+    {
+      "name": "bookshelf_delete_message",
+      "value": "确定删除《%s》？文件会从本机移除。"
+    },
+    {
+      "name": "bookshelf_menu_open",
+      "value": "打开"
+    },
+    {
+      "name": "bookshelf_menu_open_gewu",
+      "value": "用格物阅读打开"
+    },
+    {
+      "name": "bookshelf_menu_open_huawei",
+      "value": "用华为阅读打开"
+    },
+    {
+      "name": "bookshelf_empty",
+      "value": "书架还是空的，去下载几本书吧"
+    },
+    {
+      "name": "bookshelf_saved_failed",
+      "value": "收藏加载失败"
+    },
+    {
+      "name": "bookshelf_saved_empty",
+      "value": "账户里还没有收藏的书"
+    },
+    {
+      "name": "bookshelf_saved_load_more_failed",
+      "value": "加载失败，点击重试"
+    },
+    {
+      "name": "bookshelf_saved_loading",
+      "value": "加载中…"
+    },
+    {
+      "name": "logs_no_copy",
+      "value": "没有可复制的日志"
+    },
+    {
+      "name": "logs_copy_failed",
+      "value": "复制失败"
+    },
+    {
+      "name": "logs_copied_count",
+      "value": "已复制 %d 条日志"
+    },
+    {
+      "name": "logs_cleared",
+      "value": "已清空日志"
+    },
+    {
+      "name": "logs_filter_all",
+      "value": "全部"
+    },
+    {
+      "name": "logs_count",
+      "value": "%d 条"
+    },
+    {
+      "name": "logs_action_clear",
+      "value": "清空"
+    },
+    {
+      "name": "logs_action_copy",
+      "value": "复制"
+    },
+    {
+      "name": "logs_action_export",
+      "value": "导出"
+    },
+    {
+      "name": "logs_copied_one",
+      "value": "已复制该条日志"
+    },
+    {
+      "name": "logs_empty",
+      "value": "暂无日志"
+    },
+    {
+      "name": "logs_title",
+      "value": "运行日志"
+    },
+    {
+      "name": "logs_export_header_title",
+      "value": "# SelineRead 运行日志"
+    },
+    {
+      "name": "logs_export_time",
+      "value": "# 导出时间: %s"
+    },
+    {
+      "name": "logs_export_count",
+      "value": "# 日志条数: %d"
+    },
+    {
+      "name": "logs_export_no_data",
+      "value": "没有可导出的日志"
+    },
+    {
+      "name": "logs_export_cancelled",
+      "value": "已取消导出"
+    },
+    {
+      "name": "logs_export_success",
+      "value": "日志已导出"
+    },
+    {
+      "name": "login_welcome",
+      "value": "欢迎"
+    },
+    {
+      "name": "login_email_placeholder",
+      "value": "请输入账号"
+    },
+    {
+      "name": "login_password_placeholder",
+      "value": "请输入密码"
+    },
+    {
+      "name": "login_register",
+      "value": "注册账号"
+    },
+    {
+      "name": "login_account_exists",
+      "value": "该账号已添加过了，请直接在账户列表里切换"
+    },
+    {
+      "name": "login_error_empty",
+      "value": "账号或密码不能为空"
+    },
+    {
+      "name": "user_open_meow_failed",
+      "value": "无法打开 MeoW 频道"
+    },
+    {
+      "name": "user_qq_copied",
+      "value": "已复制QQ群号"
+    },
+    {
+      "name": "user_donate_notice",
+      "value": "注意：该赞助是对开发者的赞助，不是 Z-Library 的赞助，不会增加你的下载额度，也不会在账号页显示（那里只显示赞助 Z-Library 的额度）。"
+    },
+    {
+      "name": "user_donate_scan_hint",
+      "value": "扫码识别"
+    },
+    {
+      "name": "user_donate_sheet_title",
+      "value": "赞助开发者"
+    },
+    {
+      "name": "user_donate_sheet_subtitle",
+      "value": "您的赞助，我们的动力"
+    },
+    {
+      "name": "open_source_intro",
+      "value": "本应用基于仓颉语言开发，使用了以下开源项目"
+    },
+    {
+      "name": "bookshelf_file_missing_refresh",
+      "value": "文件已不存在，书架已刷新"
     }
   ]
 }

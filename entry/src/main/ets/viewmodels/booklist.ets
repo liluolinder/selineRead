@@ -6,7 +6,15 @@ import {
 } from "libohos_app_cangjie_entry.zlibrary.so"
 import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
 import { BookListOrderOption, BookListPageMode } from "../models/BookListTypes"
+import { XAnimation } from "../tools/AnimationManager"
 import { XContext } from "../tools/XContext"
+import {
+  readBookListSearchHistory,
+  removeBookListSearchHistory,
+  saveBookListSearchHistory,
+  wipeBookListSearchHistory
+} from "../utils/database"
+import { SearchHistoryItem } from "./SearchHistoryItem"
 import { zlibVM } from "./zlib"
 
 /**
@@ -48,6 +56,12 @@ class BookListVM {
   @Trace searchWord: string = ""
 
   @Trace searchIsInForce:boolean = false
+
+  /** 书单搜索历史：最新搜索在最前面，同一关键词只保留一条 */
+  @Trace searchHistory: SearchHistoryItem[] = []
+
+  /** 搜索历史是否已经从数据库读过一次 */
+  private searchHistoryLoaded: boolean = false
 
   /** 当前排序方式；切换后重新拉第一页。 */
   @Trace order: string = this.orderOption[0].value
@@ -245,10 +259,10 @@ class BookListVM {
         this.allLoadedOnce = true
         this.allFailed = true
         XContext.openTextDialog({
-          title: "错误",
+          title: $r('app.string.common_error'),
           message: message,
           primaryButton: {
-            value: "知道了",
+            value: $r('app.string.common_ok'),
             action: () => {}
           }
         })
@@ -261,7 +275,7 @@ class BookListVM {
       return
     }
     this.allLoading = true
-    XContext.toast(`正在获取page=${this.allNextPage}`)
+    XContext.toast(XContext.getStringFromResource($r('app.string.common_loading_page'), this.allNextPage))
     zlibVM.client.getBookList(this.paramOf("", this.allNextPage),
       (page: BooklistPageArk) => {
         this.allLoading = false
@@ -272,10 +286,10 @@ class BookListVM {
       }, (message: string) => {
         this.allLoading = false
         XContext.openTextDialog({
-          title: "错误",
+          title: $r('app.string.common_error'),
           message: message,
           primaryButton: {
-            value: "知道了",
+            value: $r('app.string.common_ok'),
             action: () => {}
           }
         })
@@ -284,10 +298,55 @@ class BookListVM {
 
   // ---------- 搜索 ----------
 
+  /** 从数据库读取书单搜索历史（按时间倒序，最新在最前）。 */
+  async loadSearchHistory(): Promise<void> {
+    if (this.searchHistoryLoaded) {
+      return
+    }
+    const rows = await readBookListSearchHistory()
+    this.searchHistoryLoaded = true
+    this.searchHistory = rows
+  }
+
+  /**
+   * 记录一次书单搜索：先移除同关键词旧记录，再把新记录放到数组最前并更新 time，
+   * 随后写入 BookListSearchHistory 表（同 value 覆盖 time，排序刷新到最前）。
+   */
+  async addSearchHistory(value: string): Promise<void> {
+    const keyword = value.trim()
+    if (keyword.length === 0) {
+      return
+    }
+    const time = Date.now()
+    const item = new SearchHistoryItem(keyword, time)
+    this.searchHistoryLoaded = true
+    XAnimation.runWithAnimation(() => {
+      this.searchHistory = [item].concat(this.searchHistory.filter((old: SearchHistoryItem) => old.value !== keyword))
+    })
+    await saveBookListSearchHistory(keyword, time)
+  }
+
+  /** 删除单条书单搜索历史。 */
+  async removeSearchHistory(value: string): Promise<void> {
+    XAnimation.runWithAnimation(() => {
+      this.searchHistory = this.searchHistory.filter((item: SearchHistoryItem) => item.value !== value)
+    })
+    await removeBookListSearchHistory(value)
+  }
+
+  /** 清空书单搜索历史。 */
+  async clearSearchHistory(): Promise<void> {
+    XAnimation.runWithAnimation(() => {
+      this.searchHistory = []
+    })
+    await wipeBookListSearchHistory()
+  }
+
   /**
    * 提交搜索。
    *
    * 同一个关键词且已有结果时**直接切回缓存**，不重新请求；换关键词才重建。
+   * 无论走缓存还是重新请求，都记录搜索历史，让该关键词排到最前面。
    *
    * @param word 关键词；空串表示退出搜索态，回到全部书单
    */
@@ -300,6 +359,8 @@ class BookListVM {
       this.ensureAll()
       return
     }
+    // 记录搜索历史 / 刷新排序位置（同一关键词也会重新排到最前）
+    this.addSearchHistory(keyword)
     // 关键词没变、结果还在：切回缓存即可
     if (this.activeQuery === keyword && this.searchLoadedOnce) {
       this.pageMode = BookListPageMode.Search
@@ -341,7 +402,7 @@ class BookListVM {
     this.searchFailed = false
     // 只有翻页（追加）才提示；换关键词的首屏加载不弹
     if (append) {
-      XContext.toast(`正在获取page=${page}`)
+      XContext.toast(XContext.getStringFromResource($r('app.string.common_loading_page'), page))
     }
     zlibVM.client.getBookList(this.paramOf(keyword, page), (result: BooklistPageArk) => {
       // 过期响应（用户已经换了关键词）直接丢弃
@@ -362,10 +423,10 @@ class BookListVM {
       this.searchLoadedOnce = true
       this.searchFailed = true
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: message,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })

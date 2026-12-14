@@ -6,7 +6,7 @@ export declare class DownloadTaskArk {
     setResumeCallback(callback: () => void): DownloadTaskArk
     setCancelCallback(callback: () => void): DownloadTaskArk
     setRetryCallback(callback: (funcArg0: number, funcArg1: number) => void): DownloadTaskArk
-    setCompleteCallback(callback: () => void): DownloadTaskArk
+    setCompleteCallback(callback: (funcArg0: string) => void): DownloadTaskArk
     setStatusCallback(callback: (funcArg0: string) => void): DownloadTaskArk
     setPendingCallback(callback: () => void): DownloadTaskArk
     setCheckingCallback(callback: () => void): DownloadTaskArk

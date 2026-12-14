@@ -42,6 +42,8 @@ export struct BookDetailSkeleton {
       this.bar('46%', 14)
     }
     .width('100%')
+    // 卡片占满所在栏剩余高度：宽屏右栏、窄屏下方都要触底
+    .layoutWeight(1)
     .alignItems(HorizontalAlign.Start)
     .padding(16)
     .borderRadius(20)
@@ -76,6 +78,7 @@ export struct BookDetailSkeleton {
             this.contentCard()
           }
           .layoutWeight(1)
+          .height('100%')
           .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
@@ -105,7 +108,8 @@ export struct BookDetailSkeleton {
           this.contentCard()
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
+        .height('100%')
+        .padding({ left: 16, right: 16, bottom: 16 })
       }
     }
     .width('100%')

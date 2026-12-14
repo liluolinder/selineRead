@@ -8,12 +8,19 @@ import {
 } from "../models/DownloadTypes"
 import { XContext } from "../tools/XContext"
 import { deleteLocalDownload, updateLocalDownloadPath, updateLocalDownloadStatus } from "../utils/database"
+import { DownloadBackgroundTask } from "../utils/backgroundTask"
+import { AppNotify } from "../utils/notification"
+import { LayoutType } from "../models/HomeTypes"
+import { configVM } from "./config"
 import { zlibVM } from "./zlib"
 
 @ObservedV2
 export class DownloadVM {
   /** 当前页签下标：`0` 本地下载 / `1` 账户下载。 */
   @Trace segIndex: number = 0
+
+  /** 视图模式：列表流 / 瀑布流（启动时从首选项恢复） */
+  @Trace layoutType: LayoutType = LayoutType.WaterFlow
 
   @Monitor("segIndex")
   segIndexChange() {
@@ -121,7 +128,7 @@ export class DownloadVM {
     this.accountFailed = false
     // 只有翻页才提示；首屏加载没有用户主动触发，弹 toast 反而打扰
     if (page >= 2) {
-      XContext.toast(`正在获取page=${page}`)
+      XContext.toast(XContext.getStringFromResource($r('app.string.common_loading_page'), page))
     }
     zlibVM.client.getAccountDownloadHistory((res: BookPageArk) => {
       this.accountLoading = false
@@ -142,10 +149,10 @@ export class DownloadVM {
         this.accountHasMore = false
       }
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
@@ -183,6 +190,12 @@ export class DownloadModel {
 
   @Trace canDownload:boolean = true
 
+  /** 上一次发通知的进度百分比，用来节流（每 1% 才刷一次通知） */
+  private notifiedProgress: number = -1
+
+  /** 本任务是否已计入后台长时任务，避免重复计数 */
+  private taskRunning: boolean = false
+
   /**
    * @param bookInfo 书籍信息
    * @param task 下载任务。从本地历史里还原出来的记录没有任务，只作展示用
@@ -200,6 +213,7 @@ export class DownloadModel {
       this.speed = progress.formattedSpeed
       this.downloadSize = progress.formattedDownloaded
       this.totalSize = progress.formattedTotal
+      this.notifyProgress()
     })
     task.setStatusCallback((status) => {
       this.status = toDownloadStatus(status)
@@ -207,45 +221,85 @@ export class DownloadModel {
       updateLocalDownloadStatus(this.downloadID, this.status)
     })
     task.setErrorCallback((error) => {
+      // 下载通知开关关闭时不再推送通知；之前已发出的顺手收起
+      if (configVM.downloadNotify) {
+        AppNotify.downloadFailed(this.downloadID, this.bookInfo.title, error)
+      } else {
+        AppNotify.cancel(this.downloadID)
+      }
+      this.endBackgroundTask()
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
     })
-    task.setCompleteCallback(() => {
+    task.setCompleteCallback((path: string) => {
       this.progress = 100
       this.speed = ""
       this.status = DownloadStatus.Completed
-      this.syncSavePath()
+      // 完成回调直接给出最终落盘路径（重名改名后也准确）
+      this.applySavePath(path)
       updateLocalDownloadStatus(this.downloadID, this.status)
+      if (configVM.downloadNotify) {
+        AppNotify.downloadFinished(this.downloadID, this.bookInfo.title, this.filePath)
+      } else {
+        AppNotify.cancel(this.downloadID)
+      }
+      this.endBackgroundTask()
     })
 
   }
 
   public start() {
+    this.beginBackgroundTask()
+    if (configVM.downloadNotify) {
+      AppNotify.downloadStarted(this.downloadID, this.bookInfo.title)
+    }
     this.task?.start()
   }
 
   public cancel() {
+    AppNotify.cancel(this.downloadID)
+    this.endBackgroundTask()
     this.task?.cancel()
   }
 
-  /**
-   * 把任务实际落盘的路径同步过来并写回数据库。
-   *
-   * 下载器遇到同名文件会自动改名，构造时传的 `savePath` 可能已经不对了，
-   * `getSavePath()` 拿到的才是最终路径。
-   */
-  private syncSavePath(): void {
-    const task = this.task
-    if (task === undefined) {
+  /** 有下载开始：拉起后台长时任务，保证退到后台也能继续下 */
+  private beginBackgroundTask(): void {
+    if (this.taskRunning) {
       return
     }
-    const path = task.getSavePath()
+    this.taskRunning = true
+    DownloadBackgroundTask.onTaskStarted()
+  }
+
+  /** 本任务结束（完成/失败/取消）：全部结束时长时任务自动停止 */
+  private endBackgroundTask(): void {
+    if (!this.taskRunning) {
+      return
+    }
+    this.taskRunning = false
+    DownloadBackgroundTask.onTaskEnded()
+  }
+
+  /** 进度通知节流：每涨 1% 才更新一次系统通知 */
+  private notifyProgress(): void {
+    if (!configVM.downloadNotify) {
+      return
+    }
+    if (this.progress - this.notifiedProgress < 1) {
+      return
+    }
+    this.notifiedProgress = this.progress
+    AppNotify.downloadProgress(this.downloadID, this.bookInfo.title, this.progress, this.speed)
+  }
+
+  /** 记录最终落盘路径并写回数据库（重名改名后也要更新） */
+  private applySavePath(path: string): void {
     if (path.length > 0 && path !== this.filePath) {
       this.filePath = path
       updateLocalDownloadPath(this.downloadID, path)

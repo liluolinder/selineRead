@@ -36,5 +36,5 @@ import ohos.ark_interop_macro.*
 public func initDownloadLog(): Unit {
     DownloadLogger.sink = AppLogStream()
     DownloadLogger.defaultLevel = LogLevel.INFO
-    DownloadLogger.configure(time: false, library: true, module: true, level: false)
+    // DownloadLogger.configure(time: false, library: true, module: true, level: false)
 }

@@ -3,10 +3,18 @@ import { fileIo, fileUri } from "@kit.CoreFileKit"
 import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
 import { ShelfBook } from "../models/ShelfBook"
 import { XContext } from "../tools/XContext"
+import { XPreferencesManager } from "../tools/XPreferences"
 import { DownloadModel, downloadVM } from "../viewmodels/download"
 import { winVM } from "../viewmodels/window"
 import { SegmentButtonV2Items, TabSegmentButtonV2 } from "@kit.ArkUI"
 import { XAnimation } from "../tools/AnimationManager"
+import { WaterFlowLayout } from "../components/WaterFlowLayout"
+import { ListLayout } from "../components/ListLayout"
+import { WaterFlowBookCard } from "../components/BookCard"
+import { LayoutSwitchButton } from "../components/LayoutSwitchButton"
+import { LayoutType } from "../models/HomeTypes"
+import { bookShelfVM } from "../viewmodels/bookshelf"
+import { BookInfoBriefArk } from "libohos_app_cangjie_entry.zlibrary.so"
 
 /** 书架认得的电子书后缀。 */
 const BOOK_SUFFIX: string[] = ['epub', 'pdf', 'mobi', 'azw3', 'azw', 'fb2', 'txt', 'djvu',
@@ -23,6 +31,8 @@ const log = new LinderLog("BookShelf")
  */
 @ComponentV2
 export struct BookShelf {
+  /** Index 切到书架页签时递增，用于强制重扫本地文件 */
+  @Param refreshTick: number = 0
   @Local books: ShelfBook[] = []
 
   /** 最近一次扫描的目录。 */
@@ -37,6 +47,11 @@ export struct BookShelf {
   ]);
 
   aboutToAppear(): void {
+    this.refresh()
+  }
+
+  @Monitor('refreshTick')
+  onRefreshTick(): void {
     this.refresh()
   }
 
@@ -173,7 +188,7 @@ export struct BookShelf {
       dir = await XContext.getDownloadFolderPath()
     } catch (error) {
       this.books = []
-      this.diagnostic = `取不到下载目录：${error}`
+      this.diagnostic = XContext.getStringFromResource($r('app.string.bookshelf_diag_no_dir'), `${error}`)
       return
     }
     this.scannedDir = dir
@@ -183,12 +198,35 @@ export struct BookShelf {
       names = fileIo.listFileSync(dir)
     } catch (error) {
       this.books = []
-      this.diagnostic = `读不了目录：${dir}（${error}）`
+      this.diagnostic = XContext.getStringFromResource($r('app.string.bookshelf_diag_read_fail'), dir, `${error}`)
       return
     }
 
     this.books = this.pickBooks(dir, names)
-    this.diagnostic = this.books.length > 0 ? '' : `目录里没有找到电子书：${dir}（共 ${names.length} 个文件）`
+    this.diagnostic = this.books.length > 0 ? '' :
+      XContext.getStringFromResource($r('app.string.bookshelf_diag_empty'), dir, names.length)
+  }
+
+  /** 文件是否仍然存在（应用外被删除 / 移动时返回 false）。 */
+  private fileExists(path: string): boolean {
+    try {
+      return fileIo.accessSync(path)
+    } catch (error) {
+      return false
+    }
+  }
+
+  /**
+   * 操作前检查目标文件是否还存在。
+   * 发现文件不存在时不继续操作，提示并整表重新扫描本地目录。
+   */
+  private refreshIfMissing(path: string): boolean {
+    if (this.fileExists(path)) {
+      return false
+    }
+    XContext.toast($r('app.string.bookshelf_file_missing_refresh'))
+    this.refresh()
+    return true
   }
 
   /** 从目录列表里挑出电子书，并用下载记录补元数据。 */
@@ -228,6 +266,10 @@ export struct BookShelf {
    * 带上读写授权，否则对方拿到 URI 也读不了。
    */
   private openWith(book: ShelfBook, bundleName?: string): void {
+    // 文件可能已在系统文件管理等应用外被删除，先检查再打开
+    if (this.refreshIfMissing(book.path)) {
+      return
+    }
     const want: Want = {
       action: 'ohos.want.action.viewData',
       uri: fileUri.getUriFromPath(book.path),
@@ -238,24 +280,31 @@ export struct BookShelf {
       want.bundleName = bundleName
     }
     XContext.getAbilityContext().startAbility(want).catch(() => {
-      XContext.toast('没有可以打开这本书的应用')
+      XContext.toast($r('app.string.bookshelf_no_app'))
     })
   }
 
   /** 删除：先确认，再删文件，最后把下载记录和列表一起清掉。 */
   private deleteBook(book: ShelfBook): void {
+    if (this.refreshIfMissing(book.path)) {
+      return
+    }
     XContext.openTextDialog({
-      title: '删除',
-      message: `确定删除《${book.title}》？文件会从本机移除。`,
+      title: $r('app.string.delete'),
+      message: XContext.getStringFromResource($r('app.string.bookshelf_delete_message'), book.title),
       primaryButton: {
-        value: '取消',
+        value: $r('app.string.common_cancel'),
         action: () => {
         }
       },
       secondaryButton: {
-        value: '删除',
+        value: $r('app.string.delete'),
         fontColor: $r('sys.color.warning'),
         action: () => {
+          // 弹窗确认期间文件也可能被外部删掉，再检查一次
+          if (this.refreshIfMissing(book.path)) {
+            return
+          }
           try {
             fileIo.unlinkSync(book.path)
           } catch (error) {
@@ -274,22 +323,22 @@ export struct BookShelf {
   @Builder
   bookMenu(book: ShelfBook) {
     Menu() {
-      MenuItem({ content: '打开' })
+      MenuItem({ content: $r('app.string.bookshelf_menu_open') })
         .onClick(() => {
           this.openWith(book)
         })
 
-      MenuItem({ content: '用格物阅读打开' })
+      MenuItem({ content: $r('app.string.bookshelf_menu_open_gewu') })
         .onClick(() => {
           this.openWith(book, 'com.hm.ultimate.reader')
         })
 
-      MenuItem({ content: '用华为阅读打开' })
+      MenuItem({ content: $r('app.string.bookshelf_menu_open_huawei') })
         .onClick(() => {
           this.openWith(book, 'com.huawei.hmsapp.books')
         })
 
-      MenuItem({ content: '删除' })
+      MenuItem({ content: $r('app.string.delete') })
         .contentFontColor($r('sys.color.warning'))
         .onClick(() => {
           this.deleteBook(book)
@@ -359,7 +408,7 @@ export struct BookShelf {
         .fontColor([$r('sys.color.font_secondary')])
         .opacity(0.5)
 
-      Text('书架还是空的，去下载几本书吧')
+      Text($r('app.string.bookshelf_empty'))
         .fontSize(14)
         .opacity(0.5)
 
@@ -376,15 +425,204 @@ export struct BookShelf {
     .justifyContent(FlexAlign.Center)
   }
 
+  /** 打开账户收藏里的书：直接带上完整信息进详情 */
+  /** 首屏失败：整页重试 */
+  @Builder
+  savedRetry() {
+    Column({ space: 12 }) {
+      Text($r('app.string.bookshelf_saved_failed'))
+        .fontSize(14)
+        .opacity(0.5)
+
+      Button($r('app.string.reload'))
+        .fontSize(13)
+        .backgroundColor($r('sys.color.comp_background_list_card'))
+        .fontColor($r('sys.color.font'))
+        .onClick(() => {
+          bookShelfVM.reloadSaved()
+        })
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+  }
+
+  /** 账户收藏为空 */
+  @Builder
+  savedEmpty() {
+    Column({ space: 12 }) {
+      SymbolGlyph($r('sys.symbol.book'))
+        .fontSize(32)
+        .fontColor([$r('sys.color.font_secondary')])
+        .opacity(0.5)
+
+      Text($r('app.string.bookshelf_saved_empty'))
+        .fontSize(14)
+        .opacity(0.5)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+  }
+
+  /** 账户收藏按当前布局渲染：列表流用 ListLayout，瀑布流用 WaterFlowLayout */
+  @Builder
+  savedLayout(needSkeleton: boolean) {
+    if (bookShelfVM.layoutType == LayoutType.List) {
+      ListLayout({
+        data: bookShelfVM.savedBooks,
+        type: 'detail',
+        needSkeleton: needSkeleton,
+        onReachEnd: () => {
+          bookShelfVM.loadMoreSaved()
+        }
+      })
+        .width('100%')
+        .height('100%')
+    } else {
+      WaterFlowLayout({
+        data: bookShelfVM.savedBooks,
+        type: 'detail',
+        needSkeleton: needSkeleton,
+        onReachEnd: () => {
+          bookShelfVM.loadMoreSaved()
+        }
+      })
+        .width('100%')
+        .height('100%')
+    }
+  }
+
+  /** 账户收藏页签内容 */
+  @Builder
+  savedContent() {
+    if (bookShelfVM.savedLoading && !bookShelfVM.savedLoadedOnce) {
+      this.savedLayout(true)
+    } else if (bookShelfVM.savedFailed) {
+      this.savedRetry()
+    } else if (bookShelfVM.savedBooks.totalCount() == 0) {
+      this.savedEmpty()
+    } else {
+      Stack({ alignContent: Alignment.Bottom }) {
+        this.savedLayout(false)
+
+        if (bookShelfVM.savedLoadMoreFailed) {
+          this.savedStatusBar($r('app.string.bookshelf_saved_load_more_failed'), true)
+        } else if (bookShelfVM.savedLoading) {
+          this.savedStatusBar($r('app.string.bookshelf_saved_loading'), false)
+        }
+      }
+      .width('100%')
+      .height('100%')
+    }
+  }
+
+  /** 把本地书归一成卡片数据，直接复用首页同款 WaterFlowBookCard */
+  private toBrief(book: ShelfBook): BookInfoBriefArk {
+    const brief = new BookInfoBriefArk()
+    brief.id = 0
+    brief.title = book.title
+    brief.author = book.author
+    brief.cover = typeof book.cover === 'string' ? book.cover : ''
+    return brief
+  }
+
+  /** 本地书的瀑布流 */
+  @Builder
+  localWaterFlow() {
+    List({ space: 10 }) {
+      ForEach(this.books, (book: ShelfBook) => {
+        ListItem() {
+          WaterFlowBookCard({
+            bookInfo: this.toBrief(book)
+          })
+        }
+        .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
+        .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
+        .onClick(() => {
+          this.openWith(book)
+        })
+      }, (book: ShelfBook) => book.path)
+    }
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+    .width('100%')
+    .height('100%')
+    .lanes(2, 10)
+    .padding({ left: 16, right: 16 })
+    .contentStartOffset(Math.max(winVM.topRectHeight, 16) + 64)
+    .contentEndOffset(Math.max(winVM.bottomRectHeight, 16) + 64)
+  }
+
+  /** 列表底部的状态条（加载中 / 重试 / 到底） */
+  @Builder
+  savedStatusBar(text: ResourceStr, canRetry: boolean) {
+    Text(text)
+      .fontSize(12)
+      .fontColor($r('sys.color.font_secondary'))
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .borderRadius(16)
+      .backgroundColor($r('sys.color.comp_background_list_card'))
+      .margin({ bottom: Math.max(winVM.bottomRectHeight, 16) + 72 })
+      .onClick(() => {
+        if (canRetry) {
+          bookShelfVM.retrySaved()
+        }
+      })
+  }
+
+  /** 本地书的列表流 */
+  @Builder
+  localList() {
+    List({ space: 10 }) {
+      ForEach(this.books, (book: ShelfBook) => {
+        ListItem() {
+          this.bookRow(book)
+        }
+        .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
+        .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
+      }, (book: ShelfBook) => book.path)
+    }
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+    .width('100%')
+    .height('100%')
+    .padding({ left: 16, right: 16 })
+    .contentStartOffset(Math.max(winVM.topRectHeight, 16) + 64)
+    .contentEndOffset(Math.max(winVM.bottomRectHeight, 16) + 64)
+  }
+
+  /** 本地书页签内容：按布局在列表流 / 瀑布流之间切换 */
+  @Builder
+  localContent() {
+    if (this.books.length == 0) {
+      this.emptyBlock()
+    } else if (bookShelfVM.layoutType == LayoutType.List) {
+      this.localList()
+    } else {
+      this.localWaterFlow()
+    }
+  }
+
   build() {
     Stack({alignContent:Alignment.Top}){
 
-      Row(){
+      Row({ space: 8 }){
+        LayoutSwitchButton({
+          layoutType: bookShelfVM.layoutType,
+          onLayoutChange: (type: LayoutType) => {
+            bookShelfVM.layoutType = type
+            XPreferencesManager.putPreferencesValue("SelineRead", "ShelfLayoutType", type)
+          }
+        })
+
+
         TabSegmentButtonV2({
           items:  this.downloadPageSegItem,
-          selectedIndex: 0,
+          // selectedIndex 是双向绑定，必须传变量
+          selectedIndex: bookShelfVM.segIndex!!,
           enableStateAnimation: true
-        })
+        }).layoutWeight(1)
       }.justifyContent(FlexAlign.End)
       .width('100%')
       .padding({ top: Math.max(winVM.topRectHeight, 16), left: 16, right: 16 })
@@ -392,25 +630,10 @@ export struct BookShelf {
       .zIndex(2)
 
       Column() {
-        if (this.books.length == 0) {
-          this.emptyBlock()
+        if (bookShelfVM.segIndex == 0) {
+          this.localContent()
         } else {
-          List({ space: 10 }) {
-            ForEach(this.books, (book: ShelfBook) => {
-              ListItem() {
-                this.bookRow(book)
-              }
-              .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
-              .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
-            }, (book: ShelfBook) => book.path)
-          }
-          .scrollBar(BarState.Off)
-          .edgeEffect(EdgeEffect.Spring)
-          .width('100%')
-          .height('100%')
-          .padding({ left: 16, right: 16 })
-          .contentStartOffset(Math.max(winVM.topRectHeight, 16) + 64)
-          .contentEndOffset(Math.max(winVM.bottomRectHeight, 16) + 64)
+          this.savedContent()
         }
       }
       .size({width:"100%", height:'100%'})

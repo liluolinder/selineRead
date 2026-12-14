@@ -81,10 +81,10 @@ export struct BookListDetail {
       this.loading = false
       this.loadedOnce = true
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: message,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
@@ -102,7 +102,7 @@ export struct BookListDetail {
     }
     this.loadingMore = true
     const seq = ++this.requestId
-    XContext.toast(`正在获取page=${this.page + 1}`)
+    XContext.toast(XContext.getStringFromResource($r('app.string.common_loading_page'), this.page + 1))
     zlibVM.client.getBookListBooks(this.readlist.id, this.page + 1, (books: BookInfoArk[]) => {
       if (seq !== this.requestId) {
         return
@@ -118,10 +118,10 @@ export struct BookListDetail {
       }
       this.loadingMore = false
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: message,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })
@@ -143,8 +143,9 @@ export struct BookListDetail {
     return head > 0 ? raw.substring(0, head) : raw
   }
 
+  /** 书单头部内容：标题 / 统计 / 完整简介 / 日期（容器样式由调用方决定） */
   @Builder
-  headerBlock() {
+  headerContents() {
     Column({ space: 10 }) {
       Text(this.readlist.title)
         .fontSize(20)
@@ -167,12 +168,11 @@ export struct BookListDetail {
       .width('100%')
 
       if (this.readlist.description.length > 0) {
+        // 不截断：简介完整展示，宽屏由外层 Scroll 滚动查看
         Text(this.readlist.description)
           .fontSize(13)
           .opacity(0.8)
           .lineHeight(20)
-          .maxLines(6)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
       }
 
@@ -185,6 +185,16 @@ export struct BookListDetail {
           .opacity(0.5)
       }
       .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 头部卡片：窄屏在列表里按内容高度展示 */
+  @Builder
+  headerBlock() {
+    Column() {
+      this.headerContents()
     }
     .width('100%')
     .padding(16)
@@ -239,14 +249,25 @@ export struct BookListDetail {
   build() {
     NavDestination() {
       if (winVM.isWide()) {
-        // 宽屏：左侧头部固定，右侧书籍区独立滚动
+        // 宽屏：左侧头部卡片撑满高度、内容可滚动；右侧书籍区独立滚动
         Row({ space: 12 }) {
-          Column() {
-            this.headerBlock()
+          Scroll() {
+            Column() {
+              this.headerContents()
+            }
+            .width('100%')
+            // 至少和视口一样高（卡片触底），内容更长时随内容增高并可滚动
+            .constraintSize({ minHeight: '100%' })
+            .alignItems(HorizontalAlign.Start)
+            .padding(16)
+            .borderRadius(20)
+            .backgroundColor($r("sys.color.comp_background_list_card"))
           }
           .width(320)
           .height('100%')
-          .alignItems(HorizontalAlign.Start)
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
+          .align(Alignment.Top)
 
           Column() {
             this.booksLayout()

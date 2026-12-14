@@ -5,14 +5,14 @@ import { RcmdSearchPage } from './views/rcmdSearch';
 import { homeVM } from './viewmodels/home';
 import { XAnimation } from './tools/AnimationManager';
 import { indexVM } from './viewmodels';
-import { HomeLayoutType, HomePageMode } from './models/HomeTypes';
+import { LayoutType, HomePageMode } from './models/HomeTypes';
 import { BookListPageMode } from './models/BookListTypes';
 import { BookList } from './views/booklist';
-import { XContext } from './tools/XContext';
 import { User } from './views/user';
 import { Download } from './views/download';
 import { BookShelf } from './views/bookShelf';
-import { initDatabase, readAccount, readLocalDownloadHistory } from './utils/database';
+import { bookShelfVM } from './viewmodels/bookshelf';
+import { downloadVM } from './viewmodels/download';
 import { bookListVM } from './viewmodels/booklist';
 
 @Entry
@@ -61,7 +61,7 @@ struct Index {
        }, $r('app.string.BookList')))
 
        TabContent() {
-         BookShelf()
+         BookShelf({ refreshTick: indexVM.bookshelfRefreshTick })
        }.tabBar(new BottomTabBarStyle({
          normal: new SymbolGlyphModifier($r('sys.symbol.book')),
        }, $r('app.string.BookShelf')))
@@ -80,9 +80,21 @@ struct Index {
      }
      .barPosition(BarPosition.End)
      .size({ width: "100%", height: "100%" })
-     .layoutWeight(1)
-     .scrollable(false)
-     .barHeight(indexVM.tabsHeight)
+      .layoutWeight(1)
+      .scrollable(false)
+      .onChange((index: number) => {
+        // 切页签时书架/下载都回到「本地」页签，不强制请求：
+        // 期间可能切换过账号，回到账户页签时由它自己按需重拉
+        if (index === 2) {
+          bookShelfVM.segIndex = 0
+          // 本地文件可能已在应用外被删除，切到书架页签时强制重扫
+          indexVM.bookshelfRefreshTick++
+        }
+        if (index === 3) {
+          downloadVM.segIndex = 0
+        }
+      })
+      .barHeight(indexVM.tabsHeight)
      .barFloatingStyle({
        adaptToHandedness: true,
        systemMaterial: new uiMaterial.ImmersiveMaterial(
@@ -97,7 +109,7 @@ struct Index {
        maskColor: Color.Transparent,
        maskHeight: 0
      })
-     .barOverlap(homeVM.layoutType != HomeLayoutType.CoverWall)
+     .barOverlap(homeVM.layoutType != LayoutType.CoverWall)
    }.size({ width: "100%", height: "100%" })
   }
 

@@ -6,6 +6,9 @@ export declare class Zlib {
     changeCustomUrl(newUrl: string): void
     changeSeedUrl(newUrl: string): void
     getProfile(returnFunc: (funcArg0: ZlibUserArk) => void, errFunc: (funcArg0: string) => void): void
+    getUserSaved(page: number, returnFunc: (funcArg0: BookPageArk) => void, errFunc: (funcArg0: string) => void): void
+    saveBook(bookId: number, returnFunc: () => void, errFunc: (funcArg0: string) => void): void
+    unsaveBook(bookId: number, returnFunc: () => void, errFunc: (funcArg0: string) => void): void
     getPopularBooks(returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
     getUserRecommendBook(returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
     searchBook(param: SearchParam, returnFunc: (funcArg0: BookPageArk) => void, errFunc: (funcArg0: string) => void): void
@@ -224,4 +227,3 @@ export declare class BookFormatArk {
     sizeText: string
     constructor ()
 }
-

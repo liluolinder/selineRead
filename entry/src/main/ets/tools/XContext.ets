@@ -13,6 +13,11 @@ export class XContext {
     XContext.UIAbilityContext = UIContext.getHostContext() as common.UIAbilityContext;
   }
 
+  /** Ability onCreate 阶段先注入 context，供首选项初始化时立即应用深浅色等设置。 */
+  public static initAbilityContext(context: common.UIAbilityContext) {
+    XContext.UIAbilityContext = context;
+  }
+
   public static px2vp(px: number) {
     return XContext.UIContext.px2vp(px);
   }
@@ -33,8 +38,8 @@ export class XContext {
     return XContext.UIAbilityContext.getApplicationContext();
   }
 
-  public static getStringFromResource(resource: Resource) {
-    return XContext.getAbilityContext().resourceManager.getStringSync(resource.id)
+  public static getStringFromResource(resource: Resource, ...args: Array<string | number>): string {
+    return XContext.getAbilityContext().resourceManager.getStringSync(resource.id, ...args)
   }
 
   public static setColorMode(colorMode: ConfigurationConstant.ColorMode) {

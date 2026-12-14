@@ -34,6 +34,11 @@
             "name": "Logs",
             "pageSourceFile": "src/main/ets/views/logs.ets",
             "buildFunction": "LogsBuilder"
+        },
+        {
+            "name": "Settings",
+            "pageSourceFile": "src/main/ets/views/settings.ets",
+            "buildFunction": "SettingsBuilder"
         }
     ]
 }

@@ -1,9 +1,17 @@
 import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
 import { BookInfoArk, BookInfoBriefArk, SearchParam } from "libohos_app_cangjie_entry.zlibrary.so"
 import { BasicDataSource } from "../models/BasicDataSource"
-import { HomeLayoutType, HomePageMode } from "../models/HomeTypes"
+import { LayoutType, HomePageMode } from "../models/HomeTypes"
+import { XAnimation } from "../tools/AnimationManager"
 import { XContext } from "../tools/XContext"
-import { readAccount } from "../utils/database"
+import {
+  readAccount,
+  readHomeSearchHistory,
+  removeHomeSearchHistory,
+  saveHomeSearchHistory,
+  wipeHomeSearchHistory
+} from "../utils/database"
+import { SearchHistoryItem } from "./SearchHistoryItem"
 import { ZlibAccount } from "./ZlibAccount"
 import { zlibVM } from "./zlib"
 
@@ -12,7 +20,7 @@ class HomeVM{
   @Trace searchWord:string = ""
   @Trace searchIsInForce:boolean = false
   @Trace pageMode:HomePageMode = HomePageMode.Recommend
-  @Trace layoutType:HomeLayoutType = HomeLayoutType.WaterFlow
+  @Trace layoutType:LayoutType = LayoutType.WaterFlow
 
   @Trace rcmdBookArray: BasicDataSource<BookInfoBriefArk> =
     new BasicDataSource<BookInfoBriefArk>()
@@ -25,6 +33,12 @@ class HomeVM{
 
   /** 搜索首屏是否加载失败。 */
   @Trace searchFailed: boolean = false
+
+  /** 主页搜索历史：最新搜索在最前面，同一关键词只保留一条 */
+  @Trace searchHistory: SearchHistoryItem[] = []
+
+  /** 搜索历史是否已经从数据库读过一次 */
+  private searchHistoryLoaded: boolean = false
 
   /** 搜索结果是否还有下一页。 */
   private searchHasMore: boolean = true
@@ -56,6 +70,50 @@ class HomeVM{
 
   searchBook(value:string){
     this.pageMode = HomePageMode.Search
+  }
+
+  /** 从数据库读取主页搜索历史（按时间倒序，最新在最前）。 */
+  async loadSearchHistory(): Promise<void> {
+    if (this.searchHistoryLoaded) {
+      return
+    }
+    const rows = await readHomeSearchHistory()
+    this.searchHistoryLoaded = true
+    this.searchHistory = rows
+  }
+
+  /**
+   * 记录一次主页搜索：先移除同关键词旧记录，再把新记录放到数组最前并更新 time，
+   * 随后写入 HomeSearchHistory 表（同 value 覆盖 time，排序刷新到最前）。
+   */
+  async addSearchHistory(value: string): Promise<void> {
+    const keyword = value.trim()
+    if (keyword.length === 0) {
+      return
+    }
+    const time = Date.now()
+    const item = new SearchHistoryItem(keyword, time)
+    this.searchHistoryLoaded = true
+    XAnimation.runWithAnimation(() => {
+      this.searchHistory = [item].concat(this.searchHistory.filter((old: SearchHistoryItem) => old.value !== keyword))
+    })
+    await saveHomeSearchHistory(keyword, time)
+  }
+
+  /** 删除单条主页搜索历史。 */
+  async removeSearchHistory(value: string): Promise<void> {
+    XAnimation.runWithAnimation(() => {
+      this.searchHistory = this.searchHistory.filter((item: SearchHistoryItem) => item.value !== value)
+    })
+    await removeHomeSearchHistory(value)
+  }
+
+  /** 清空主页搜索历史。 */
+  async clearSearchHistory(): Promise<void> {
+    XAnimation.runWithAnimation(() => {
+      this.searchHistory = []
+    })
+    await wipeHomeSearchHistory()
   }
 
   /**
@@ -123,10 +181,10 @@ class HomeVM{
     this.rcmdLoadedOnce = true
     this.rcmdFailed = true
     XContext.openTextDialog({
-      title: "错误",
+      title: $r('app.string.common_error'),
       message: message,
       primaryButton: {
-        value: "知道了",
+        value: $r('app.string.common_ok'),
         action: () => {}
       }
     })
@@ -165,6 +223,7 @@ class HomeVM{
     this.searchBookArray.clearData()
     this.searchHasMore = true
     this.searchPage = 0
+    this.addSearchHistory(keyword)
     this.loadSearchPage(keyword, 1)
   }
 
@@ -220,7 +279,7 @@ class HomeVM{
     }
     // 只有翻页才提示；首屏加载没有用户主动触发，弹 toast 反而打扰
     if (page > 1) {
-      XContext.toast(`正在获取page=${page}`)
+      XContext.toast(XContext.getStringFromResource($r('app.string.common_loading_page'), page))
     }
     const requestId = ++this.searchRequestId
     const param = new SearchParam()
@@ -253,10 +312,10 @@ class HomeVM{
         this.searchHasMore = false
       }
       XContext.openTextDialog({
-        title: "错误",
+        title: $r('app.string.common_error'),
         message: error,
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {}
         }
       })

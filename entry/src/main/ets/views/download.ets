@@ -2,9 +2,13 @@
 import { DownloadModel, downloadVM } from "../viewmodels/download"
 import { DownloadCard } from "../components/DownloadCard"
 import { winVM } from "../viewmodels/window"
+import { XPreferencesManager } from "../tools/XPreferences"
 import { XAnimation } from "../tools/AnimationManager"
 import { SegmentButtonV2Items, TabSegmentButtonV2 } from "@kit.ArkUI"
 import { ListLayout } from "../components/ListLayout"
+import { WaterFlowLayout } from "../components/WaterFlowLayout"
+import { LayoutSwitchButton } from "../components/LayoutSwitchButton"
+import { LayoutType } from "../models/HomeTypes"
 
 @ComponentV2
 export struct Download {
@@ -112,8 +116,20 @@ export struct Download {
       .height('100%')
       .justifyContent(FlexAlign.Center)
       .backgroundColor($r('sys.color.comp_background_gray'))
-    } else {
+    } else if (downloadVM.layoutType == LayoutType.List) {
       ListLayout({
+        data: downloadVM.accountBooks,
+        type: "detail",
+        needSkeleton: downloadVM.accountLoading && downloadVM.accountBooks.totalCount() === 0,
+        onReachEnd: () => {
+          downloadVM.loadMoreAccountHistory()
+        }
+      })
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('sys.color.comp_background_gray'))
+    } else {
+      WaterFlowLayout({
         data: downloadVM.accountBooks,
         type: "detail",
         needSkeleton: downloadVM.accountLoading && downloadVM.accountBooks.totalCount() === 0,
@@ -129,12 +145,21 @@ export struct Download {
 
   build() {
    Stack({alignContent:Alignment.Top}){
-     Row(){
+     Row({ space: 8 }){
+       if (downloadVM.segIndex == 1){
+        LayoutSwitchButton({
+          layoutType: downloadVM.layoutType,
+          onLayoutChange: (type: LayoutType) => {
+            downloadVM.layoutType = type
+            XPreferencesManager.putPreferencesValue("SelineRead", "DownloadLayoutType", type)
+          }
+        })
+       }
         TabSegmentButtonV2({
           items:  this.downloadPageSegItem,
           selectedIndex: downloadVM.segIndex!!,
           enableStateAnimation: true
-        })
+        }).layoutWeight(1)
      }.justifyContent(FlexAlign.End)
      .width('100%')
      .padding({ top: Math.max(winVM.topRectHeight, 16), left: 16, right: 16 })
@@ -142,6 +167,7 @@ export struct Download {
      .zIndex(2)
 
      if (downloadVM.segIndex == 0) {
+       // 本地下载固定列表：带进度和操作按钮，不适合瀑布流
        this.localList()
      } else {
        this.accountList()

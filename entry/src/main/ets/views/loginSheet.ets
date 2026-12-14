@@ -25,17 +25,17 @@ export struct LoginSheet{
     }
     this.loginErrorInfo = ''
     if (this.email == '' || this.password == '') {
-      this.loginErrorInfo = 'Account Or Password cannot be empty'
+      this.loginErrorInfo = $r('app.string.login_error_empty')
       return
     }
 
     // 同一个邮箱只允许存在一个账户
     if (await hasAccount(this.email)) {
       XContext.openTextDialog({
-        title: "提示",
-        message: "该账号已添加过了，请直接在账户列表里切换",
+        title: $r('app.string.common_tip'),
+        message: $r('app.string.login_account_exists'),
         primaryButton: {
-          value: "知道了",
+          value: $r('app.string.common_ok'),
           action: () => {
           }
         }
@@ -75,7 +75,7 @@ export struct LoginSheet{
         .id('logoWithName')
 
         Row({ space: 10 }) {
-          Text("欢迎")
+          Text($r('app.string.login_welcome'))
             .fontSize(28)
             .fontWeight(FontWeight.Normal)
         }
@@ -86,7 +86,7 @@ export struct LoginSheet{
         .id('welcome')
 
         Column({ space: 10 }) {
-          TextInput({ placeholder: "请输入账号", text: this.email!! })
+          TextInput({ placeholder: $r('app.string.login_email_placeholder'), text: this.email!! })
             .height(48)
             .type(InputType.Email)
             .systemMaterial(new uiMaterial.ImmersiveMaterial({
@@ -95,7 +95,7 @@ export struct LoginSheet{
               lightEffect: { color: undefined },
             }))
 
-          TextInput({ placeholder: "请输入密码", text: this.password!! })
+          TextInput({ placeholder: $r('app.string.login_password_placeholder'), text: this.password!! })
             .height(48)
             .type(InputType.Password)
             .systemMaterial(new uiMaterial.ImmersiveMaterial({
@@ -113,7 +113,7 @@ export struct LoginSheet{
         .id('input')
 
         Row() {
-          Button("注册账号")
+          Button($r('app.string.login_register'))
             .backgroundColor($r('sys.color.comp_background_list_card'))
             .fontColor($r('sys.color.font'))
             .systemMaterial(new uiMaterial.ImmersiveMaterial({

@@ -50,6 +50,9 @@ export struct User {
 
       ListItem() {
         ButtonWithArrow({ message: $r('app.string.user_settings'), symbol: $r('sys.symbol.gearshape') })
+          .onClick(() => {
+            indexVM.pathStack.pushPathByName('Settings', '')
+          })
       }
 
       ListItem() {
@@ -77,7 +80,7 @@ export struct User {
               entities: ['entity.system.browsable'],
               uri: 'https://gitcode.com/LiquidStudio/SelineRead'
             }).catch(() => {
-              XContext.toast('无法打开链接')
+              XContext.toast($r('app.string.common_open_link_failed'))
             })
           })
       }
@@ -127,7 +130,7 @@ export struct User {
             XContext.getAbilityContext().startAbility({
               uri: 'https://www.chuckfang.com/MeoW/appLinking?channelId=c2ba80556f0c469faa03b98c7a44f933'
             }).catch(() => {
-              XContext.toast('无法打开 MeoW 频道')
+              XContext.toast($r('app.string.user_open_meow_failed'))
             })
           })
       }
@@ -142,7 +145,7 @@ export struct User {
             // 群号没有可靠的直达链接，复制到剪贴板让用户自己去加
             const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, '228546422')
             pasteboard.getSystemPasteboard().setData(data)
-            XContext.toast('已复制QQ群号')
+            XContext.toast($r('app.string.user_qq_copied'))
           })
       }
 
@@ -179,7 +182,7 @@ export struct User {
   @Builder
   donateSheet() {
     Column({ space: 16 }) {
-      Text('注意：该赞助是对开发者的赞助，不是 Z-Library 的赞助，不会增加你的下载额度，也不会在账号页显示（那里只显示赞助 Z-Library 的额度）。')
+      Text($r('app.string.user_donate_notice'))
         .fontSize(13)
         .lineHeight(19)
         .opacity(0.7)
@@ -190,7 +193,7 @@ export struct User {
         .objectFit(ImageFit.Contain)
         .borderRadius(12)
 
-      Text('长按或扫码识别')
+      Text($r('app.string.user_donate_scan_hint'))
         .fontSize(12)
         .opacity(0.45)
     }
@@ -261,8 +264,8 @@ export struct User {
       preferType: SheetType.CENTER,
       height: SheetSize.MEDIUM,
       title: {
-        title: '赞助开发者',
-        subtitle: '您的赞助，我们的动力'
+        title: $r('app.string.user_donate_sheet_title'),
+        subtitle: $r('app.string.user_donate_sheet_subtitle')
       }
     })
     .backgroundColor($r('sys.color.comp_background_gray'))

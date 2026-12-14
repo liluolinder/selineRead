@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { setLogCallback } from 'libohos_app_cangjie_entry.applog.so';
 import { initDownloadLog } from 'libohos_app_cangjie_entry.download.so';
@@ -6,12 +6,22 @@ import WindowsUtil from './tools/WindowsUtil';
 import { XContext } from './tools/XContext';
 import { XPreferencesManager } from './tools/XPreferences';
 import { initDatabase, readAccount, readLocalDownloadHistory } from './utils/database';
+import { initPreference } from './utils/initPreference';
 import { LogInfo, logVM } from './viewmodels/logInfo';
+import { configVM } from './viewmodels/config';
+import { zlibVM } from './viewmodels/zlib';
 
 export default class EntryAbility extends UIAbility {
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     XPreferencesManager.localPreferences(this.context, 'SelineRead');
+    XContext.initAbilityContext(this.context)
+    initPreference()
+  }
+
+  /** 回到前台时校准系统通知权限：用户在系统设置里关闭通知后，同步关闭应用内下载通知开关。 */
+  onForeground(): void {
+    configVM.syncDownloadNotifyWithSystem()
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
@@ -23,12 +33,13 @@ export default class EntryAbility extends UIAbility {
       })
       initDownloadLog()
       initDatabase().then(()=>{
+        zlibVM.loadCustomSites()
         readAccount()
         readLocalDownloadHistory()
       })
     });
     try {
-      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      this.context.getApplicationContext().setColorMode(configVM.colorMode());
     } catch (err) {
     }
   }

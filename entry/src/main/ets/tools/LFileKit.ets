@@ -13,6 +13,9 @@ export enum WriteMode {
 /** 文件操作日志：统一走 LinderLog，和仓颉侧共用同一条日志通道。 */
 
 export  class LFileKit {
+    static stringsToArrayBuffer(content: string[]): string | ArrayBuffer {
+        throw new Error("Method not implemented.");
+    }
     static log = new LinderLog('LFileKit');
     static async access(dir: string): Promise<boolean> {
         return await fs.access(dir).then((res: boolean) => {
@@ -87,7 +90,7 @@ export  class LFileKit {
             let willWriteFile = fs.openSync(dir, openMode)
             try {
                 const writeLen = fs.writeSync(willWriteFile.fd, content)
-                LFileKit.log.info(`写入成功，字节数：${writeLen}`);
+                LFileKit.log.info(`写入${dir}成功，字节数：${writeLen}`);
                 fs.closeSync(willWriteFile);
                 return true
             } catch (error) {
@@ -101,7 +104,7 @@ export  class LFileKit {
         }
     }
 
-    static  async read(dir: string): Promise<string> {
+    static async read(dir: string): Promise<string> {
         let file = fs.openSync(dir, fs.OpenMode.READ_WRITE);
         let arrayBuffer = new ArrayBuffer(8192);
         return await fs.read(file.fd, arrayBuffer).then((readLen: number) => {
@@ -129,7 +132,7 @@ export  class LFileKit {
 
     }
 
-    static  async pickFile(maxSelectNumber: number = 1, fileSuffixFilters: string[] = []): Promise<string[]> {
+    static async pickFile(maxSelectNumber: number = 1, fileSuffixFilters: string[] = []): Promise<string[]> {
         const documentSelectOptions = new picker.DocumentSelectOptions();
         // 选择文档的最大数目（可选）。
         documentSelectOptions.maxSelectNumber = maxSelectNumber;
@@ -137,7 +140,6 @@ export  class LFileKit {
         documentSelectOptions.fileSuffixFilters = fileSuffixFilters;
         //开启聚合视图模式，支持拉起文件管理应用的聚合视图。默认为DEFAULT，表示该参数不生效，非聚合视图。当该参数置为非DEFAULT时，其他参数不生效。该参数在Phone设备中可正常使用，在其他设备中无效果。
         documentSelectOptions.mergeMode = picker.MergeTypeMode.DEFAULT;
-
 
         const documentViewPicker = new picker.DocumentViewPicker(XContext.getAbilityContext());
 
@@ -165,4 +167,38 @@ export  class LFileKit {
             })
         })
     }
+
+    /**
+     * 弹出系统保存面板，把文本以 UTF-8 写入用户选择的位置。
+     * 面板只负责选位置，真正的写入需要自己完成（这里用 fileIo 写 uri）。
+     *
+     * @param text 文件内容
+     * @param fileName 面板里的默认文件名
+     * @returns 保存成功返回目标 uri；用户取消或失败返回 undefined
+     */
+    static async saveTextFile(text: string, fileName: string): Promise<string | undefined> {
+        try {
+            const options: picker.DocumentSaveOptions = {
+                newFileNames: [fileName],
+                pickerMode: picker.DocumentPickerMode.DEFAULT
+            }
+            const uris = await new picker.DocumentViewPicker(XContext.getAbilityContext()).save(options)
+            if (uris === undefined || uris.length === 0) {
+                return undefined
+            }
+            const file = fs.openSync(uris[0],
+                fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC)
+            try {
+                fs.writeSync(file.fd, text)
+            } finally {
+                fs.closeSync(file)
+            }
+            LFileKit.log.info(`保存文件成功:${uris[0]}`)
+            return uris[0]
+        } catch (error) {
+            LFileKit.log.error(`保存文件失败，错误原因:${error}`)
+            return undefined
+        }
+    }
+
 }

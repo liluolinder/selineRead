@@ -84,10 +84,16 @@ public class DownloadTaskArk {
         this
     }
 
-    public func setCompleteCallback(callback: () -> Unit): DownloadTaskArk {
+    /**
+     * 下载完成回调。
+     *
+     * 回调带最终保存路径：底层在完成前可能因重名改过文件名，
+     * 构造时传的 savePath 不一定等于实际落盘路径。
+     */
+    public func setCompleteCallback(callback: (String) -> Unit): DownloadTaskArk {
         cjValue.setCompleteCallback {
-            run2JS {
-                callback()
+            savePath => run2JS {
+                savePath |> callback
             }
         }
         this
