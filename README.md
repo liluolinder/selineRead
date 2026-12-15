@@ -1,5 +1,7 @@
 # Seline Read
 
+![Seline Read 阅韵心读 · 项目一页览](./docs/seline-read-overview.png)
+
 <div align="center">
 
 **阅韵心读 - 鸿蒙平台电子书管理平台**
