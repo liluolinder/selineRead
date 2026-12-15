@@ -18,3 +18,12 @@
 **/IDL_Custom_Type_Whitelist~
 **/build-script-cache
 /diag/
+
+# 本地签名配置与证书，禁止提交
+/.sign/
+/证书/
+*.p12
+*.p7b
+*.cer
+*.jks
+*.keystore
