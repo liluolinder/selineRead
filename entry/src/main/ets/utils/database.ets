@@ -12,9 +12,9 @@ import { BookInfoArk } from "libohos_app_cangjie_entry.zlibrary.so"
 import { DownloadStatus } from "../models/DownloadTypes"
 import { Row, XDataBase } from "../tools/XDataBase"
 import { DownloadModel, downloadVM } from "../viewmodels/download"
-import { ZlibAccount } from "../viewmodels/ZlibAccount"
-import { ZlibCustomSite } from "../viewmodels/ZlibCustomSite"
-import { SearchHistoryItem } from "../viewmodels/SearchHistoryItem"
+import { ZlibAccount } from "../viewmodels/zlibAccount"
+import { ZlibCustomSite } from "../viewmodels/zlibCustomSite"
+import { SearchHistoryItem } from "../viewmodels/searchHistoryItem"
 import { zlibVM } from "../viewmodels/zlib"
 import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
 
@@ -168,6 +168,8 @@ async function doReadAccount(): Promise<void> {
 
     if (choosed !== undefined) {
       zlibVM.currentAccount = choosed
+      // 保存的账户即完整登录态：读取到当前账户后直接把凭证交给底层客户端
+      choosed.changeClient()
       log.info(`读取账户完成，共 ${accounts.length} 条，当前账户 ${choosed.userAccount}`)
     } else {
       log.info(`读取账户完成，共 ${accounts.length} 条，没有标记当前账户`)

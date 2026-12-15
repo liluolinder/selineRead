@@ -1,5 +1,5 @@
 import { hdsEffect } from "@kit.UIDesignKit"
-import { ZlibCustomSite } from "../viewmodels/ZlibCustomSite"
+import { ZlibCustomSite } from "../viewmodels/zlibCustomSite"
 
 /**
  * 自定义站列表项。

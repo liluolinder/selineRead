@@ -3,7 +3,7 @@ import { CustomSiteItem } from "../components/CustomSiteItem"
 import { XAnimation } from "../tools/AnimationManager"
 import { configVM } from "../viewmodels/config"
 import { winVM } from "../viewmodels/window"
-import { ZlibCustomSite } from "../viewmodels/ZlibCustomSite"
+import { ZlibCustomSite } from "../viewmodels/zlibCustomSite"
 import { zlibVM } from "../viewmodels/zlib"
 
 @Builder

@@ -14,10 +14,17 @@ import { BookShelf } from './views/bookShelf';
 import { bookShelfVM } from './viewmodels/bookshelf';
 import { downloadVM } from './viewmodels/download';
 import { bookListVM } from './viewmodels/booklist';
+import { versionInfoVM } from './viewmodels/versionInfo';
+import { VersionUpdateSheetBuilder } from './views/versionUpdateSheet';
 
 @Entry
 @ComponentV2
 struct Index {
+
+  aboutToAppear(): void {
+    // 实际安装包版本与上次记录版本不一致时弹出更新说明半模态
+    versionInfoVM.checkVersionUpdate()
+  }
 
   onBackPress(): boolean | void {
     if (homeVM.searchIsInForce || homeVM.pageMode == HomePageMode.Search) {
@@ -136,8 +143,17 @@ struct Index {
       .titleMode(NavigationTitleMode.Mini)
       .hideBackButton(true)
       .navBarWidth(400)
-
-
+      .bindSheet(versionInfoVM.showUpdateSheet!!, VersionUpdateSheetBuilder(), {
+        preferType: SheetType.CENTER,
+        height: SheetSize.LARGE,
+        showClose: false,
+        title: { title: $r('app.string.version_update_title') },
+        dragBar: true,
+        backgroundColor: $r('sys.color.comp_background_gray'),
+        onDisappear: () => {
+          versionInfoVM.onUpdateSheetDisappear()
+        }
+      })
     }.size({ width: "100%", height: "100%" })
   }
 }

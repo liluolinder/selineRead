@@ -201,6 +201,7 @@ public class Zlib {
         errFunc: (String) -> Unit): Unit {
         spawn {
             try {
+                book.toCJ()
                 let v = BookApi.infoOf(client, book.cjValue)
                 let res = BookInfoArk.fromCJ(v)
                 run2JS {

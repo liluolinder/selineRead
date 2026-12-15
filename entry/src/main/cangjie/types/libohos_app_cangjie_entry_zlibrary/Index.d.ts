@@ -174,6 +174,7 @@ export declare class BookInfoBriefArk {
     cover: string
     coverData: string
     hash: string
+    toCJ(): void
     constructor ()
 }
 
@@ -227,3 +228,4 @@ export declare class BookFormatArk {
     sizeText: string
     constructor ()
 }
+

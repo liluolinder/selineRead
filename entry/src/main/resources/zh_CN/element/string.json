@@ -365,6 +365,10 @@
       "value": "版本信息"
     },
     {
+      "name": "version_update_title",
+      "value": "更新日志"
+    },
+    {
       "name": "user_donate",
       "value": "赞赏"
     },
@@ -526,7 +530,7 @@
     },
     {
       "name": "settings_share_reserved",
-      "value": "预留设置，暂未生效"
+      "value": "下载完成后自动拉起系统分享面板分享书籍文件"
     },
     {
       "name": "settings_notify_denied",

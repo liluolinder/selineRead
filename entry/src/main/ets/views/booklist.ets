@@ -7,7 +7,7 @@ import { SearchHistoryPanel } from "../components/SearchHistoryPanel";
 import { XAnimation } from "../tools/AnimationManager";
 import { bookListVM } from "../viewmodels/booklist";
 import { indexVM } from "../viewmodels";
-import { SearchHistoryItem } from "../viewmodels/SearchHistoryItem";
+import { SearchHistoryItem } from "../viewmodels/searchHistoryItem";
 import { winVM } from "../viewmodels/window";
 
 /**

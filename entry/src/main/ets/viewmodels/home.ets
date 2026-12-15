@@ -11,8 +11,8 @@ import {
   saveHomeSearchHistory,
   wipeHomeSearchHistory
 } from "../utils/database"
-import { SearchHistoryItem } from "./SearchHistoryItem"
-import { ZlibAccount } from "./ZlibAccount"
+import { SearchHistoryItem } from "./searchHistoryItem"
+import { ZlibAccount } from "./zlibAccount"
 import { zlibVM } from "./zlib"
 
 @ObservedV2
@@ -119,8 +119,8 @@ class HomeVM{
   /**
    * 加载推荐流第一页。
    *
-   * 有当前登录账户时先拉一次账户资料：拉得到才是「你的推荐」，
-   * 拉不到（凭证过期等）就退回热门，保证首屏不空。
+   * 保存的账户就是完整登录状态：有当前账户直接请求个性化推荐，
+   * 不再额外拉资料；个性化请求失败时回退热门，保证首屏不空。
    * 没有登录账户直接走热门。
    */
   async loadRecommend() {
@@ -135,11 +135,7 @@ class HomeVM{
       this.fetchPopularBooks()
       return
     }
-    account.getProfile(false, () => {
-      this.fetchUserRecommendBooks()
-    }, () => {
-      this.fetchPopularBooks()
-    }, true)
+    this.fetchUserRecommendBooks()
   }
 
   /** 取当前登录账户；账户表还没读过就先读一遍，避免启动时抢在写库之前判断。 */
@@ -155,7 +151,9 @@ class HomeVM{
     zlibVM.client.getUserRecommendBook((res: BookInfoBriefArk[]) => {
       this.applyRecommend(res)
     }, (message: string) => {
-      this.onRecommendError(message)
+      // 个性化推荐失败不让首屏空着：回退热门推荐
+      this.logger.warn(`个性化推荐加载失败，回退热门: ${message}`)
+      this.fetchPopularBooks()
     })
   }
 

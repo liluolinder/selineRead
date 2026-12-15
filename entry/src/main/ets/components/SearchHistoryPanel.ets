@@ -1,5 +1,5 @@
 import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
-import { SearchHistoryItem } from '../viewmodels/SearchHistoryItem'
+import { SearchHistoryItem } from '../viewmodels/searchHistoryItem'
 
 /**
  * 搜索历史浮层内容（主页搜索 / 书单搜索共用）。

@@ -1,6 +1,6 @@
 import { SymbolGlyphModifier, uiMaterial } from "@kit.ArkUI"
 import { AccountCard } from "../components/AccountCard"
-import { ZlibAccount } from "../viewmodels/ZlibAccount"
+import { ZlibAccount } from "../viewmodels/zlibAccount"
 import { zlibVM } from "../viewmodels/zlib"
 import { winVM } from "../viewmodels/window"
 import { LoginSheetBuilder } from "./loginSheet"

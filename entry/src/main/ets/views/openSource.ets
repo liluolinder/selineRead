@@ -160,6 +160,21 @@ export struct OpenSource {
           }
           .transition(XAnimation.getAnimation('bottom', (index + 1) * 50))
         }, (item: OpenSourceProject) => item.url)
+
+        // 开源项目列表底部的仓颉表情包
+        ListItem() {
+          Row() {
+            Image($r('app.media.cangjie_meme'))
+              .width('100%')
+              .aspectRatio(461 / 325)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(20)
+              .clip(true)
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .margin({ top: 4, bottom: 12 })
+        }
       }
       .width('100%')
       .height('100%')

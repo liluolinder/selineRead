@@ -13,8 +13,8 @@ import {
 import { XContext } from "../tools/XContext";
 import { XPreferencesManager } from "../tools/XPreferences";
 import { indexVM } from "./index";
-import { ZlibAccount } from "./ZlibAccount";
-import { ZlibCustomSite } from "./ZlibCustomSite";
+import { ZlibAccount } from "./zlibAccount";
+import { ZlibCustomSite } from "./zlibCustomSite";
 
 @ObservedV2
 class ZlibVM {
@@ -261,12 +261,11 @@ class ZlibVM {
    * 同时把选中关系写回库里，保证下次启动读到的还是这个账户。
    */
   switchAccount(account: ZlibAccount): void {
-    if (this.currentAccount !== undefined && this.currentAccount.userID === account.userID) {
-      return
+    if (this.currentAccount === undefined || this.currentAccount.userID !== account.userID) {
+      this.currentAccount = account
+      account.changeClient()
+      chooseAccount(account)
     }
-    this.currentAccount = account
-    account.changeClient()
-    chooseAccount(account)
   }
 
   /**
@@ -393,7 +392,6 @@ class ZlibVM {
       )
       this.instance.addListen((old, now)=>{
         new LinderLog('ZlibVM').info(`站点切换 old=${old} now=${now}`)
-        // 底层已换到新站：若与 App 当前选中的不一致，同步覆盖首选项、数组、数据库
         this.syncSelectedSiteAfterAutoSwitch(now).catch(() => {
           new LinderLog('ZlibVM').error('自动换站同步选中站失败')
         })

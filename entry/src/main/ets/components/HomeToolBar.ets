@@ -14,7 +14,7 @@ export struct HomeToolBar {
     Row({ space: 10 }) {
       LayoutSwitchButton({
         layoutType: homeVM.layoutType,
-        allowCoverWall: true,
+        allowCoverWall: false,
         onLayoutChange: (type: LayoutType) => {
           XAnimation.runWithAnimation(() => {
             // 封面墙要横屏，其它布局回竖屏

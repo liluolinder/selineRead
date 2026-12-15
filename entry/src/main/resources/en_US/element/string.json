@@ -365,6 +365,10 @@
       "value": "Version"
     },
     {
+      "name": "version_update_title",
+      "value": "Changelog"
+    },
+    {
       "name": "user_donate",
       "value": "Support Us"
     },
@@ -526,7 +530,7 @@
     },
     {
       "name": "settings_share_reserved",
-      "value": "Reserved setting, not active yet"
+      "value": "Open the system share sheet to share the downloaded book file"
     },
     {
       "name": "settings_notify_denied",

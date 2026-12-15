@@ -160,6 +160,7 @@ export declare class BookInfoBriefArk {
     cover: string
     coverData: string
     hash: string
+    toCJ(): void
 }
 
 export declare class BookInfoArk {
@@ -219,7 +220,7 @@ export declare class DownloadTaskArk {
     setResumeCallback(callback: () => void): DownloadTaskArk
     setCancelCallback(callback: () => void): DownloadTaskArk
     setRetryCallback(callback: (funcArg0: number, funcArg1: number) => void): DownloadTaskArk
-    setCompleteCallback(callback: () => void): DownloadTaskArk
+    setCompleteCallback(callback: (funcArg0: string) => void): DownloadTaskArk
     setStatusCallback(callback: (funcArg0: string) => void): DownloadTaskArk
     setPendingCallback(callback: () => void): DownloadTaskArk
     setCheckingCallback(callback: () => void): DownloadTaskArk
@@ -283,30 +284,6 @@ export declare class LinderLog {
 }
 
 export declare interface CustomLib {
-    LinderLog: {new (module: string): LinderLog}
-    setLogCallback(callBack: (funcArg0: string, funcArg1: string) => void): void
-    DownloadConfigArk: {new (): DownloadConfigArk}
-    initDownloadLog(): void
-    DownloadProgressArk: {new (): DownloadProgressArk}
-    DownloadTaskArk: {new (config: DownloadConfigArk): DownloadTaskArk}
-    BookFormatArk: {new (): BookFormatArk}
-    BookInfoArk: {new (): BookInfoArk}
-    BookInfoBriefArk: {new (): BookInfoBriefArk}
-    BookListParam: {new (): BookListParam}
-    BooklistPageArk: {new (): BooklistPageArk}
-    ReadlistArk: {new (): ReadlistArk}
-    ReadlistPreviewBookArk: {new (): ReadlistPreviewBookArk}
-    CommentUserArk: {new (): CommentUserArk}
-    BookCommentArk: {new (): BookCommentArk}
-    BookCommentsPageArk: {new (): BookCommentsPageArk}
-    DownloadInfoArk: {new (): DownloadInfoArk}
-    SearchParam: {new (): SearchParam}
-    BookPageArk: {new (): BookPageArk}
-    PaginationArk: {new (): PaginationArk}
-    ZlibUserArk: {new (): ZlibUserArk}
-    ZlibCredentialArk: {new (userId: string, userKey: string): ZlibCredentialArk}
-    Zlib: {new (baseUrl: string, seedUrl: string): Zlib}
-}
     LinderLog: {new (module: string): LinderLog}
     setLogCallback(callBack: (funcArg0: string, funcArg1: string) => void): void
     DownloadConfigArk: {new (): DownloadConfigArk}

@@ -1,5 +1,5 @@
 import { hdsEffect } from "@kit.UIDesignKit"
-import { ZlibAccount } from "../viewmodels/ZlibAccount"
+import { ZlibAccount } from "../viewmodels/zlibAccount"
 import { zlibVM } from "../viewmodels/zlib"
 
 /**

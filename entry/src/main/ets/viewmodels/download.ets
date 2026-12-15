@@ -13,6 +13,8 @@ import { AppNotify } from "../utils/notification"
 import { LayoutType } from "../models/HomeTypes"
 import { configVM } from "./config"
 import { zlibVM } from "./zlib"
+import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
+import { bookShare } from "../utils/bookShare"
 
 @ObservedV2
 export class DownloadVM {
@@ -167,6 +169,7 @@ export const downloadVM = new DownloadVM()
 export class DownloadModel {
   bookInfo: BookInfoArk
   private task: DownloadTaskArk | undefined = undefined
+  private readonly log: LinderLog = new LinderLog('Download')
 
   /** 数据库里那条记录的自增主键；0 表示还没入库（或入库失败）。 */
   @Trace downloadID: number = 0
@@ -250,6 +253,10 @@ export class DownloadModel {
         AppNotify.cancel(this.downloadID)
       }
       this.endBackgroundTask()
+      // 设置页「下载完成后打开系统分享面板」开启时，下载完成自动拉起普通华为分享分享书籍文件
+      if (configVM.shareAfterDownload) {
+        this.shareDownloadedBook(path)
+      }
     })
 
   }
@@ -303,6 +310,25 @@ export class DownloadModel {
     if (path.length > 0 && path !== this.filePath) {
       this.filePath = path
       updateLocalDownloadPath(this.downloadID, path)
+    }
+  }
+
+  /** 下载完成后拉起系统普通分享面板，分享刚下载到本地的书籍文件。 */
+  private async shareDownloadedBook(path: string): Promise<void> {
+    const filePath = path.length > 0 ? path : this.filePath
+    if (filePath.length === 0) {
+      this.log.warn('下载完成但文件路径为空，无法拉起分享面板')
+      return
+    }
+    const cover = this.bookInfo.cover !== undefined && this.bookInfo.cover !== null ? this.bookInfo.cover : ''
+    try {
+      const shared = await bookShare.shareDownloadedBook(filePath, this.bookInfo.title ?? '',
+        this.bookInfo.author ?? '', cover)
+      if (!shared) {
+        this.log.warn('下载完成后拉起普通分享面板失败')
+      }
+    } catch (error) {
+      this.log.warn(`下载完成后拉起普通分享面板异常: ${error}`)
     }
   }
 

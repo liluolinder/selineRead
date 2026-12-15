@@ -27,6 +27,7 @@
         "startWindowIcon": "$media:zlib",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        "continuable": true,
         "backgroundModes": [
           "dataTransfer"
         ],
@@ -37,6 +38,17 @@
             ],
             "actions": [
               "action.system.home"
+            ]
+          },
+          {
+            "actions": [
+              "ohos.want.action.viewData"
+            ],
+            "uris": [
+              {
+                "scheme": "linder",
+                "host": "seline.book.read"
+              }
             ]
           }
         ]

@@ -14,7 +14,7 @@ import {
   saveBookListSearchHistory,
   wipeBookListSearchHistory
 } from "../utils/database"
-import { SearchHistoryItem } from "./SearchHistoryItem"
+import { SearchHistoryItem } from "./searchHistoryItem"
 import { zlibVM } from "./zlib"
 
 /**

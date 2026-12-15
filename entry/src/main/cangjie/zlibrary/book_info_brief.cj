@@ -43,5 +43,10 @@ public class BookInfoBriefArk {
         r
     }
 
+    public func toCJ():Unit{
+        this.cjValue.id = id
+        this.cjValue.hash = hash
+    }
+
     public init() {}
 }

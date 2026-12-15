@@ -12,6 +12,9 @@ import { winVM } from "../viewmodels/window"
 import { zlibVM } from "../viewmodels/zlib"
 import { uiMaterial } from "@kit.ArkUI"
 import { XContext } from "../tools/XContext"
+import { HuaweiShareContent } from "../tools/HuaweiShare"
+import { bookShare } from "../utils/bookShare"
+import { bookContinuation } from "../utils/bookContinuation"
 
 @Builder
 function BookListDetailBuilder() {
@@ -37,6 +40,15 @@ export struct BookListDetail {
 
   @Local loadedOnce: boolean = false
 
+  /** 首屏是否加载失败；只有加载成功时才注册碰一碰 / 隔空投送 */
+  @Local failed: boolean = false
+
+  private pageVisible: boolean = false
+  private shareActive: boolean = false
+  private continuationActive: boolean = false
+  private sharePreparing: boolean = false
+  private shareContent?: HuaweiShareContent
+
   private page: number = 1
 
   /**
@@ -54,6 +66,91 @@ export struct BookListDetail {
 
   private static readonly PAGE_SIZE: number = 20
 
+  aboutToAppear(): void {
+    this.pageVisible = true
+    this.registerTransferShareIfReady()
+    this.registerContinuationIfReady()
+  }
+
+  aboutToDisappear(): void {
+    this.pageVisible = false
+    this.unregisterTransferShare()
+    this.unregisterContinuation()
+  }
+
+  /**
+   * 首屏加载成功后注册碰一碰 / 隔空投送。
+   * 书单没有按 id 拉详情接口，分享内容必须由当前页面的 readlist 预先组装；
+   * 简介较长，buildBookListContent 内部会先压缩编码再生成 deep link。
+   */
+  private async registerTransferShareIfReady(): Promise<void> {
+    if (!this.pageVisible || this.shareActive || this.sharePreparing) {
+      return
+    }
+    if (!this.loadedOnce || this.failed || this.readlist.id <= 0) {
+      return
+    }
+    const readlist = this.readlist
+    let cover = ''
+    if (this.books.totalCount() > 0) {
+      const firstBook = this.books.getData(0)
+      cover = firstBook.cover !== undefined && firstBook.cover !== null ? firstBook.cover : ''
+    }
+    this.sharePreparing = true
+    try {
+      // 书单没有独立封面，取首本书封面；预览图必须先落盘到应用沙箱
+      const localCover = cover.length > 0 ? await bookShare.cacheCover(cover) : ''
+      if (!this.pageVisible || !this.loadedOnce || this.failed || this.readlist.id !== readlist.id) {
+        return
+      }
+      const content = await bookShare.buildBookListContent({
+        id: readlist.id,
+        title: readlist.title ?? '',
+        description: readlist.description ?? '',
+        cover: localCover
+      })
+      if (!this.pageVisible || !this.loadedOnce || this.failed || this.readlist.id !== readlist.id) {
+        return
+      }
+      this.shareContent = content
+      bookShare.enablePreparedTransferShare(() => this.shareContent, undefined, this)
+      this.shareActive = true
+    } finally {
+      this.sharePreparing = false
+    }
+  }
+
+  private unregisterTransferShare(): void {
+    if (!this.shareActive) {
+      return
+    }
+    bookShare.disableTransferShare(this)
+    this.shareActive = false
+    this.shareContent = undefined
+  }
+
+  /** 书单首屏加载成功后注册应用接续；书单的标题和简介直接随迁移数据携带。 */
+  private registerContinuationIfReady(): void {
+    if (!this.pageVisible || this.continuationActive || !this.loadedOnce || this.failed || this.readlist.id <= 0) {
+      return
+    }
+    const readlist = this.readlist
+    bookContinuation.registerBookList({
+      id: readlist.id,
+      title: readlist.title ?? '',
+      description: readlist.description ?? ''
+    }, this)
+    this.continuationActive = true
+  }
+
+  private unregisterContinuation(): void {
+    if (!this.continuationActive) {
+      return
+    }
+    bookContinuation.unregister(this)
+    this.continuationActive = false
+  }
+
   private loadFirst(force: boolean = false): void {
     if (this.loading) {
       return
@@ -62,6 +159,7 @@ export struct BookListDetail {
       return
     }
     this.loading = true
+    this.failed = false
     this.page = 1
     this.hasMore = true
     const seq = ++this.requestId
@@ -74,12 +172,18 @@ export struct BookListDetail {
       this.books.clearData()
       this.books.pushAllData(books)
       this.hasMore = books.length >= BookListDetail.PAGE_SIZE
+      this.failed = false
+      this.registerTransferShareIfReady()
+      this.registerContinuationIfReady()
     }, (message: string) => {
       if (seq !== this.requestId) {
         return
       }
       this.loading = false
       this.loadedOnce = true
+      this.failed = true
+      this.unregisterTransferShare()
+      this.unregisterContinuation()
       XContext.openTextDialog({
         title: $r('app.string.common_error'),
         message: message,
@@ -329,6 +433,16 @@ export struct BookListDetail {
         this.readlist = param
         this.loadFirst()
       }
+    })
+    .onShown(() => {
+      this.pageVisible = true
+      this.registerTransferShareIfReady()
+      this.registerContinuationIfReady()
+    })
+    .onHidden(() => {
+      this.pageVisible = false
+      this.unregisterTransferShare()
+      this.unregisterContinuation()
     })
   }
 }

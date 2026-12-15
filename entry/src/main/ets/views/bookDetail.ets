@@ -11,6 +11,8 @@ import { XContext } from "../tools/XContext";
 import { DownloadConfigArk, DownloadTaskArk } from "libohos_app_cangjie_entry.download.so";
 import { DownloadModel, downloadVM } from "../viewmodels/download";
 import { saveLocalDownload } from "../utils/database";
+import { bookShare, BookShareInfo } from "../utils/bookShare";
+import { bookContinuation, BookContinuationBook } from "../utils/bookContinuation";
 
 @Builder
 function BookDetailBuilder() {
@@ -20,6 +22,142 @@ function BookDetailBuilder() {
 @ComponentV2
 export struct BookDetail {
   @Local bookDetailVM: BookDetailVM = new BookDetailVM()
+  /** 页面是否处于可见状态；只有可见且详情加载成功时才注册碰一碰 / 隔空投送 */
+  private pageVisible: boolean = false
+  private shareActive: boolean = false
+  private sharePreparing: boolean = false
+  /** 已下载到应用沙箱的封面 URI，仅用于碰一碰 / 隔空投送预览图 */
+  private shareCoverUri: string = ''
+  private continuationActive: boolean = false
+
+  aboutToAppear(): void {
+    this.pageVisible = true
+    this.registerTransferShareIfReady()
+    this.registerContinuationIfReady()
+  }
+
+  aboutToDisappear(): void {
+    this.pageVisible = false
+    this.unregisterTransferShare()
+    this.unregisterContinuation()
+  }
+
+  /** 详情加载成功后注册跨设备分享；加载失败/重试过程中注销。 */
+  @Monitor('bookDetailVM.detailLoadedOnce')
+  onDetailLoadedChange(): void {
+    if (!this.pageVisible) {
+      return
+    }
+    if (this.buildShareInfo() === undefined) {
+      this.unregisterTransferShare()
+      this.unregisterContinuation()
+    } else {
+      this.registerTransferShareIfReady()
+      this.registerContinuationIfReady()
+    }
+  }
+
+  private buildShareInfo(): BookShareInfo | undefined {
+    if (!this.bookDetailVM.detailLoadedOnce || this.bookDetailVM.detailFailed) {
+      return undefined
+    }
+    const info = this.bookDetailVM.bookInfo
+    const id = info.id
+    const hash = this.text(info.hash)
+    if (id <= 0 || hash.length === 0) {
+      return undefined
+    }
+    const shared: BookShareInfo = { id: id, hash: hash }
+    const title = this.text(info.title)
+    if (title.length > 0) {
+      shared.title = title
+    }
+    const author = this.text(info.author)
+    if (author.length > 0) {
+      shared.author = author
+    }
+    return shared
+  }
+
+  private buildTransferShareInfo(): BookShareInfo | undefined {
+    const shared = this.buildShareInfo()
+    if (shared === undefined) {
+      return undefined
+    }
+    // 只使用沙箱封面；下载失败时不传远程 URL，避免系统无法读取预览图
+    if (this.shareCoverUri.length > 0) {
+      shared.cover = this.shareCoverUri
+    }
+    return shared
+  }
+
+  private async registerTransferShareIfReady(): Promise<void> {
+    if (!this.pageVisible || this.shareActive || this.sharePreparing || this.buildShareInfo() === undefined) {
+      return
+    }
+    const info = this.bookDetailVM.bookInfo
+    const remoteCover = this.text(info.cover)
+    this.sharePreparing = true
+    try {
+      // 碰一碰 / 隔空投送的预览图只能读取沙箱文件，先下载封面再注册
+      const localCover = remoteCover.length > 0 ? await bookShare.cacheCover(remoteCover) : ''
+      if (!this.pageVisible || this.shareActive || this.buildShareInfo() === undefined ||
+        this.text(this.bookDetailVM.bookInfo.cover) !== remoteCover) {
+        return
+      }
+      this.shareCoverUri = localCover
+      // 书籍 deep link 只携带 type=book、id、hash；封面仅作本机预览图
+      bookShare.enableTransferShare(() => this.buildTransferShareInfo(), undefined, this)
+      this.shareActive = true
+    } finally {
+      this.sharePreparing = false
+    }
+  }
+
+  private unregisterTransferShare(): void {
+    if (!this.shareActive) {
+      return
+    }
+    bookShare.disableTransferShare(this)
+    this.shareActive = false
+    this.shareCoverUri = ''
+  }
+
+  private buildContinuationBook(): BookContinuationBook | undefined {
+    const shared = this.buildShareInfo()
+    if (shared === undefined) {
+      return undefined
+    }
+    const info = this.bookDetailVM.bookInfo
+    return {
+      id: shared.id,
+      hash: shared.hash,
+      title: shared.title ?? '',
+      author: shared.author ?? '',
+      cover: this.text(info.cover)
+    }
+  }
+
+  /** 书籍详情加载成功后注册应用接续；只有当前可见且数据有效才可接续。 */
+  private registerContinuationIfReady(): void {
+    if (!this.pageVisible || this.continuationActive) {
+      return
+    }
+    const book = this.buildContinuationBook()
+    if (book === undefined) {
+      return
+    }
+    bookContinuation.registerBook(book, this)
+    this.continuationActive = true
+  }
+
+  private unregisterContinuation(): void {
+    if (!this.continuationActive) {
+      return
+    }
+    bookContinuation.unregister(this)
+    this.continuationActive = false
+  }
 
   bookInfoSegButtonItem: SegmentButtonV2Items = new SegmentButtonV2Items([
     { text: $r('app.string.book_detail_tab_basic') },
@@ -788,6 +926,16 @@ export struct BookDetail {
       } else {
         this.bookDetailVM.loadDetail(param.data as BookInfoBriefArk)
       }
+    })
+    .onShown(() => {
+      this.pageVisible = true
+      this.registerTransferShareIfReady()
+      this.registerContinuationIfReady()
+    })
+    .onHidden(() => {
+      this.pageVisible = false
+      this.unregisterTransferShare()
+      this.unregisterContinuation()
     })
   }
 }

@@ -4,7 +4,7 @@ import { LoginState } from "../models/LoginState"
 import { XContext } from "../tools/XContext"
 import { hasAccount, saveAccount } from "../utils/database"
 import { zlibVM } from "../viewmodels/zlib"
-import { ZlibAccount } from "../viewmodels/ZlibAccount"
+import { ZlibAccount } from "../viewmodels/zlibAccount"
 
 @Builder
 export function LoginSheetBuilder(){
