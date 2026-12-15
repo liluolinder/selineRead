@@ -81,6 +81,8 @@ public class ReadlistArk {
     public var dateUpdated: String = ""
     /** 书单页相对地址（`/booklist/{id}/{hash}/{slug}.html`）。 */
     public var link: String = ""
+    /** 书单 hash（从 link 提取，获取书单书籍时必须传给接口）。 */
+    public var hash: String = ""
 
     @Interop[ArkTS, Invisible]
     public static func fromCJ(cjv: Readlist): ReadlistArk {
@@ -101,6 +103,7 @@ public class ReadlistArk {
         r.date = cjv.date
         r.dateUpdated = cjv.dateUpdated
         r.link = cjv.link
+        r.hash = cjv.hash
         r
     }
 

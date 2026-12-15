@@ -306,12 +306,12 @@ public class Zlib {
         }
     }
 
-    public func getBookListBooks(readlistId: Int64, page: Int64, returnFunc: (JSArrayEx<BookInfoArk>) -> Unit,
-        errFunc: (String) -> Unit): Unit {
+    public func getBookListBooks(readlistId: Int64, hash: String, page: Int64,
+        returnFunc: (JSArrayEx<BookInfoArk>) -> Unit, errFunc: (String) -> Unit): Unit {
         spawn {
             try {
                 let v = BooklistApi
-                    .books(client, readlistId, page: page)
+                    .books(client, readlistId, hash: hash, page: page)
                     .books
                     .toArray()
                     .map({book => BookInfoArk.fromCJ(book)})

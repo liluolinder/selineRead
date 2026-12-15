@@ -25,6 +25,8 @@ export interface HuaweiShareContent {
   utd?: string
   /** 缩略图 URI（可选） */
   thumbnailUri?: string
+  /** 异步缩略图任务（可选）；完成后只更新收到本次事件的同一个 sharableTarget */
+  thumbnailReady?: Promise<string>
   /** 标签，单选模式下展示：HYPERLINK / TEXT / FILE 等 */
   label?: string
 }
@@ -251,6 +253,19 @@ export class HuaweiShare {
       return
     }
     const sharedContent: HuaweiShareContent = content
+    // 按官方调用方式：直接对本次回调的 sharableTarget 调用 updateShareData，不经过全局缓存/Map
+    if (sharedContent.thumbnailUri !== undefined && sharedContent.thumbnailUri.length > 0) {
+      this.updateTargetThumbnail(channel, target, sharedContent.thumbnailUri, '分享前')
+    } else if (sharedContent.thumbnailReady !== undefined) {
+      // 封面还在下载：把更新闭包直接绑定到本次回调的 target，缓存完成时只更新这一个目标
+      sharedContent.thumbnailReady.then((thumbnailUri: string) => {
+        if (thumbnailUri.length > 0) {
+          this.updateTargetThumbnail(channel, target, thumbnailUri, '封面缓存完成')
+        }
+      }).catch((error: Error) => {
+        this.log.warn(`${channel} 获取分享预览图失败: ${error.message}`)
+      })
+    }
     try {
       target.share(data).then(() => {
         this.log.info(`${channel} 分享已发起`)
@@ -262,6 +277,20 @@ export class HuaweiShare {
     } catch (error) {
       this.log.error(`${channel} 分享调用异常: ${error}`)
       callbacks?.onFailed?.(channel, `${error}`)
+    }
+  }
+
+  /** 非阻塞更新指定 sharableTarget 的预览图；可同步调用，也可在 Promise 回调中对捕获的同一个 target 调用。 */
+  private updateTargetThumbnail(channel: HuaweiShareChannel, target: harmonyShare.SharableTarget,
+    thumbnailUri: string, stage: string): void {
+    try {
+      target.updateShareData({ thumbnailUri: thumbnailUri }).then(() => {
+        this.log.info(`${channel} ${stage}，预览图已更新`)
+      }).catch((error: Error) => {
+        this.log.warn(`${channel} ${stage}，更新预览图失败: ${error.message}`)
+      })
+    } catch (error) {
+      this.log.warn(`${channel} ${stage}，更新预览图异常: ${error}`)
     }
   }
 

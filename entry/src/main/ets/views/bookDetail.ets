@@ -25,9 +25,6 @@ export struct BookDetail {
   /** 页面是否处于可见状态；只有可见且详情加载成功时才注册碰一碰 / 隔空投送 */
   private pageVisible: boolean = false
   private shareActive: boolean = false
-  private sharePreparing: boolean = false
-  /** 已下载到应用沙箱的封面 URI，仅用于碰一碰 / 隔空投送预览图 */
-  private shareCoverUri: string = ''
   private continuationActive: boolean = false
 
   aboutToAppear(): void {
@@ -84,33 +81,31 @@ export struct BookDetail {
     if (shared === undefined) {
       return undefined
     }
-    // 只使用沙箱封面；下载失败时不传远程 URL，避免系统无法读取预览图
-    if (this.shareCoverUri.length > 0) {
-      shared.cover = this.shareCoverUri
+    // 已有沙箱封面就立即带上；还在下载时把同一个下载任务交给本次分享回调，
+    // 缓存完成后直接更新触发该事件的 sharableTarget，不依赖全局 target 表。
+    const remoteCover = this.text(this.bookDetailVM.bookInfo.cover)
+    const localCover = bookShare.cachedCover(remoteCover)
+    if (localCover.length > 0) {
+      shared.cover = localCover
+    } else if (remoteCover.length > 0) {
+      shared.coverReady = bookShare.cacheCover(remoteCover)
     }
     return shared
   }
 
-  private async registerTransferShareIfReady(): Promise<void> {
-    if (!this.pageVisible || this.shareActive || this.sharePreparing || this.buildShareInfo() === undefined) {
+  private registerTransferShareIfReady(): void {
+    if (!this.pageVisible || this.shareActive || this.buildShareInfo() === undefined) {
       return
     }
     const info = this.bookDetailVM.bookInfo
     const remoteCover = this.text(info.cover)
-    this.sharePreparing = true
-    try {
-      // 碰一碰 / 隔空投送的预览图只能读取沙箱文件，先下载封面再注册
-      const localCover = remoteCover.length > 0 ? await bookShare.cacheCover(remoteCover) : ''
-      if (!this.pageVisible || this.shareActive || this.buildShareInfo() === undefined ||
-        this.text(this.bookDetailVM.bookInfo.cover) !== remoteCover) {
-        return
-      }
-      this.shareCoverUri = localCover
-      // 书籍 deep link 只携带 type=book、id、hash；封面仅作本机预览图
-      bookShare.enableTransferShare(() => this.buildTransferShareInfo(), undefined, this)
-      this.shareActive = true
-    } finally {
-      this.sharePreparing = false
+    // 监听立即注册并立即分享，不等封面下载；已有沙箱封面就带上，缓存完成后更新本次事件的目标
+    bookShare.enableTransferShare(() => this.buildTransferShareInfo(), undefined, this)
+    this.shareActive = true
+    if (remoteCover.length > 0 && bookShare.cachedCover(remoteCover).length === 0) {
+      bookShare.cacheCover(remoteCover).catch(() => {
+        // 封面缓存失败不影响书籍链接分享；cacheCover 内部已记录日志
+      })
     }
   }
 
@@ -120,7 +115,6 @@ export struct BookDetail {
     }
     bookShare.disableTransferShare(this)
     this.shareActive = false
-    this.shareCoverUri = ''
   }
 
   private buildContinuationBook(): BookContinuationBook | undefined {
@@ -921,10 +915,21 @@ export struct BookDetail {
     })
     .onReady((navCtx) => {
       let param = navCtx.pathInfo.param as BookInfoParam
+      let coverUrl = ''
       if (param.type == 'detail') {
-        this.bookDetailVM.applyDetail(param.data as BookInfoArk)
+        const detail = param.data as BookInfoArk
+        coverUrl = this.text(detail.cover)
+        this.bookDetailVM.applyDetail(detail)
       } else {
-        this.bookDetailVM.loadDetail(param.data as BookInfoBriefArk)
+        const brief = param.data as BookInfoBriefArk
+        coverUrl = this.text(brief.cover)
+        this.bookDetailVM.loadDetail(brief)
+      }
+      // 进入页面就提前缓存封面，不等详情接口返回，尽量缩短触发分享时的等待
+      if (coverUrl.length > 0 && bookShare.cachedCover(coverUrl).length === 0) {
+        bookShare.cacheCover(coverUrl).catch(() => {
+          // 预热失败由后续注册/分享流程重试
+        })
       }
     })
     .onShown(() => {

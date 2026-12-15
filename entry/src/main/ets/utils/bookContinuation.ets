@@ -20,6 +20,10 @@ export interface BookContinuationReadlist {
   id: number
   title: string
   description: string
+  /** 书单 hash（从书单 link 提取），目标端获取书单书籍时必须携带 */
+  hash?: string
+  /** 书单书籍数量，用于目标端首屏信息栏展示 */
+  booksCount?: number
 }
 
 /** 从 want.parameters 解析出的接续业务数据 */
@@ -31,6 +35,7 @@ export interface BookContinuationPayload {
   author?: string
   cover?: string
   description?: string
+  booksCount?: number
 }
 
 /**
@@ -85,6 +90,8 @@ export class BookContinuation {
       return {
         type: 'booklist',
         id: id,
+        hash: this.stringParam(params, 'hash'),
+        booksCount: this.numberParam(params, 'booksCount'),
         title: this.stringParam(params, 'title'),
         description: this.stringParam(params, 'description')
       }
@@ -110,6 +117,8 @@ export class BookContinuation {
       readlist.id = payload.id
       readlist.title = payload.title ?? ''
       readlist.description = payload.description ?? ''
+      readlist.hash = payload.hash ?? ''
+      readlist.booksCount = payload.booksCount ?? 0
       this.log.info(`接续打开书单 id=${payload.id} 简介长度=${readlist.description.length}`)
       indexVM.pathStack.pushPathByName('BookListDetail', readlist)
       return
@@ -158,12 +167,29 @@ export class BookContinuation {
     data['id'] = readlist.id
     data['title'] = readlist.title
     data['description'] = readlist.description
+    if (readlist.hash !== undefined && readlist.hash.length > 0) {
+      data['hash'] = readlist.hash
+    }
+    if (readlist.booksCount !== undefined && readlist.booksCount > 0) {
+      data['booksCount'] = readlist.booksCount
+    }
     return data
   }
 
   private stringParam(params: Record<string, Object>, key: string): string {
     const value = params[key]
     return typeof value === 'string' ? value : ''
+  }
+
+  private numberParam(params: Record<string, Object>, key: string): number {
+    const value = params[key]
+    let parsed = 0
+    if (typeof value === 'number') {
+      parsed = value
+    } else if (typeof value === 'string') {
+      parsed = Number(value)
+    }
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0
   }
 }
 

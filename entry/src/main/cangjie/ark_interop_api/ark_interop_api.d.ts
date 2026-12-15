@@ -18,7 +18,7 @@ export declare class Zlib {
     getSimilarBook(book: BookInfoArk, returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
     getDownloadUrlByBook(book: BookInfoArk, returnFunc: (funcArg0: DownloadInfoArk) => void, errFunc: (funcArg0: string) => void): void
     getBookList(param: BookListParam, returnFunc: (funcArg0: BooklistPageArk) => void, errFunc: (funcArg0: string) => void): void
-    getBookListBooks(readlistId: number, page: number, returnFunc: (funcArg0: Array<BookInfoArk>) => void, errFunc: (funcArg0: string) => void): void
+    getBookListBooks(readlistId: number, hash: string, page: number, returnFunc: (funcArg0: Array<BookInfoArk>) => void, errFunc: (funcArg0: string) => void): void
     getAccountDownloadHistory(returnFunc: (funcArg0: BookPageArk) => void, page: number, errFunc: (funcArg0: string) => void): void
 }
 
@@ -137,6 +137,7 @@ export declare class ReadlistArk {
     date: string
     dateUpdated: string
     link: string
+    hash: string
 }
 
 export declare class BooklistPageArk {

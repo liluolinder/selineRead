@@ -170,6 +170,8 @@ export default class EntryAbility extends UIAbility {
     if (shared.type === 'booklist') {
       const readlist = new ReadlistArk()
       readlist.id = shared.id
+      readlist.hash = shared.hash ?? ''
+      readlist.booksCount = shared.booksCount ?? 0
       readlist.title = shared.title ?? ''
       readlist.description = shared.description ?? ''
       log.info(`deep link 打开书单 id=${shared.id} 简介长度=${readlist.description.length}`)

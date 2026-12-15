@@ -24,6 +24,8 @@ export interface BookShareInfo {
   author?: string
   /** 仅用于本机分享卡片预览图（书籍封面 URL），不写入链接 */
   cover?: string
+  /** 异步封面缓存任务；完成后直接更新触发本次分享的 sharableTarget，不写入链接 */
+  coverReady?: Promise<string>
 }
 
 /** 书单分享信息：服务端没有按 id 拉取书单详情的接口，链接需携带标题和简介 */
@@ -31,6 +33,10 @@ export interface BookListShareInfo {
   id: number
   title: string
   description: string
+  /** 书单 hash（从书单 link 提取），获取书单书籍的新接口必须携带 */
+  hash?: string
+  /** 书单书籍数量，用于目标端首屏信息栏展示（获取不到时可回退已加载条数） */
+  booksCount?: number
   /** 仅用于本机分享卡片预览图（书单首本书封面 URL），不写入链接 */
   cover?: string
 }
@@ -42,6 +48,7 @@ export interface ParsedBookShareLink {
   hash?: string
   title?: string
   description?: string
+  booksCount?: number
 }
 
 /**
@@ -93,6 +100,9 @@ export class BookShare {
       // 碰一碰 / 隔空投送通过 thumbnailUri 显示书籍封面预览图
       content.thumbnailUri = book.cover
     }
+    if (book.coverReady !== undefined) {
+      content.thumbnailReady = book.coverReady
+    }
     return content
   }
 
@@ -108,6 +118,12 @@ export class BookShare {
     const link: url.URL = url.URL.parseURL(BookShare.DEEP_LINK_BASE)
     link.params.append('type', 'booklist')
     link.params.append('id', `${readlist.id}`)
+    if (readlist.hash !== undefined && readlist.hash.length > 0) {
+      link.params.append('hash', readlist.hash)
+    }
+    if (readlist.booksCount !== undefined && readlist.booksCount > 0) {
+      link.params.append('booksCount', `${readlist.booksCount}`)
+    }
     if (readlist.title.length > 0) {
       link.params.append('title', readlist.title)
     }
@@ -179,9 +195,16 @@ export class BookShare {
       const typeParam = link.params.get('type')
       if (typeParam === 'booklist') {
         const title = link.params.get('title') ?? ''
+        const hash = link.params.get('hash') ?? ''
+        const rawCount = link.params.get('booksCount') ?? ''
+        const parsedCount = Number(rawCount)
+        const booksCount = Number.isFinite(parsedCount) && parsedCount > 0 ? Math.floor(parsedCount) : 0
         const rawDescription = link.params.get('description') ?? ''
         const description = await this.decompressDescription(rawDescription)
-        return { type: 'booklist', id: id, title: title, description: description }
+        return {
+          type: 'booklist', id: id, hash: hash, title: title, description: description,
+          booksCount: booksCount
+        }
       }
       // type=book 或旧版没有 type：按书籍处理
       const hash = link.params.get('hash')
@@ -244,6 +267,10 @@ export class BookShare {
     if (!remote.startsWith('http://') && !remote.startsWith('https://')) {
       return Promise.resolve('')
     }
+    const cached = this.cachedCover(remote)
+    if (cached.length > 0) {
+      return Promise.resolve(cached)
+    }
     const running = this.coverTasks.get(remote)
     if (running !== undefined) {
       return running
@@ -258,12 +285,32 @@ export class BookShare {
     return task
   }
 
+  /** 同步检查封面是否已经在沙箱中；有则返回本地 URI，没有返回空串。 */
+  cachedCover(url: string): string {
+    const remote = url.trim()
+    if (remote.length === 0) {
+      return ''
+    }
+    if (remote.startsWith('file://')) {
+      return remote
+    }
+    if (!remote.startsWith('http://') && !remote.startsWith('https://')) {
+      return ''
+    }
+    try {
+      const path = `${XContext.getTempDir()}/share_covers/${this.coverHash(remote)}.${this.coverExtension(remote)}`
+      return fileIo.accessSync(path) ? fileUri.getUriFromPath(path) : ''
+    } catch (error) {
+      return ''
+    }
+  }
+
   private async downloadCover(url: string): Promise<string> {
     const request = http.createHttp()
     let tempPath = ''
     try {
-      // 预览图放在临时目录，随应用进程生命周期清理
-      const dir = `${XContext.getTempDir()}/share_covers`
+  // 预览图放在临时目录，随应用进程生命周期清理
+  const dir = `${XContext.getTempDir()}/share_covers`
       if (!fileIo.accessSync(dir)) {
         fileIo.mkdirSync(dir, true)
       }

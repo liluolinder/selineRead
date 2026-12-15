@@ -91,32 +91,70 @@ export struct BookListDetail {
       return
     }
     const readlist = this.readlist
-    let cover = ''
-    if (this.books.totalCount() > 0) {
-      const firstBook = this.books.getData(0)
-      cover = firstBook.cover !== undefined && firstBook.cover !== null ? firstBook.cover : ''
-    }
+    const cover = this.currentCover()
     this.sharePreparing = true
     try {
-      // 书单没有独立封面，取首本书封面；预览图必须先落盘到应用沙箱
-      const localCover = cover.length > 0 ? await bookShare.cacheCover(cover) : ''
-      if (!this.pageVisible || !this.loadedOnce || this.failed || this.readlist.id !== readlist.id) {
-        return
-      }
+      // 只同步检查沙箱里是否已有封面，不等网络下载；先保证手势/碰一碰能立刻拿到分享内容
+      const localCover = cover.length > 0 ? bookShare.cachedCover(cover) : ''
       const content = await bookShare.buildBookListContent({
         id: readlist.id,
         title: readlist.title ?? '',
         description: readlist.description ?? '',
+        hash: readlist.hash ?? '',
+        booksCount: readlist.booksCount,
         cover: localCover
       })
       if (!this.pageVisible || !this.loadedOnce || this.failed || this.readlist.id !== readlist.id) {
         return
       }
       this.shareContent = content
+      // 监听立即注册，不等待封面；已有沙箱封面就带上，后台缓存完成后重建内容并更新当前分享记录
       bookShare.enablePreparedTransferShare(() => this.shareContent, undefined, this)
       this.shareActive = true
+      if (cover.length > 0 && localCover.length === 0) {
+        // 绑定本次分享事件的目标：封面缓存完成后只更新收到该事件的 sharableTarget
+        content.thumbnailReady = bookShare.cacheCover(cover)
+        this.prepareShareCover(readlist.id, cover)
+      }
     } finally {
       this.sharePreparing = false
+    }
+  }
+
+  /** 书单没有独立封面，取首本书封面作为分享预览图。 */
+  private currentCover(): string {
+    if (this.books.totalCount() > 0) {
+      const firstBook = this.books.getData(0)
+      return firstBook.cover !== undefined && firstBook.cover !== null ? firstBook.cover : ''
+    }
+    return ''
+  }
+
+  /**
+   * 后台把首本书封面缓存到沙箱；完成后重建分享内容补上预览图。
+   * 不阻塞监听注册，避免网络慢时手势触发被系统判为无内容而回退成截图。
+   */
+  private async prepareShareCover(readlistId: number, remoteCover: string): Promise<void> {
+    const localCover = await bookShare.cacheCover(remoteCover)
+    if (localCover.length === 0 || this.readlist.id !== readlistId || !this.pageVisible ||
+      !this.shareActive || this.failed) {
+      return
+    }
+    try {
+      const readlist = this.readlist
+      const content = await bookShare.buildBookListContent({
+        id: readlist.id,
+        title: readlist.title ?? '',
+        description: readlist.description ?? '',
+        hash: readlist.hash ?? '',
+        booksCount: readlist.booksCount,
+        cover: localCover
+      })
+      if (this.pageVisible && this.shareActive && this.readlist.id === readlistId) {
+        this.shareContent = content
+      }
+    } catch (error) {
+      // 封面补全失败保留已有分享内容
     }
   }
 
@@ -138,7 +176,9 @@ export struct BookListDetail {
     bookContinuation.registerBookList({
       id: readlist.id,
       title: readlist.title ?? '',
-      description: readlist.description ?? ''
+      description: readlist.description ?? '',
+      hash: readlist.hash ?? '',
+      booksCount: readlist.booksCount
     }, this)
     this.continuationActive = true
   }
@@ -163,7 +203,7 @@ export struct BookListDetail {
     this.page = 1
     this.hasMore = true
     const seq = ++this.requestId
-    zlibVM.client.getBookListBooks(this.readlist.id, this.page, (books: BookInfoArk[]) => {
+    zlibVM.client.getBookListBooks(this.readlist.id, this.readlist.hash ?? '', this.page, (books: BookInfoArk[]) => {
       if (seq !== this.requestId) {
         return
       }
@@ -207,7 +247,7 @@ export struct BookListDetail {
     this.loadingMore = true
     const seq = ++this.requestId
     XContext.toast(XContext.getStringFromResource($r('app.string.common_loading_page'), this.page + 1))
-    zlibVM.client.getBookListBooks(this.readlist.id, this.page + 1, (books: BookInfoArk[]) => {
+    zlibVM.client.getBookListBooks(this.readlist.id, this.readlist.hash ?? '', this.page + 1, (books: BookInfoArk[]) => {
       if (seq !== this.requestId) {
         return
       }
