@@ -146,13 +146,13 @@ public class BooklistCell {
     public let description: String
     public let booksCount: Int64
     public let viewsCount: Int64
-    public let favoritesCount: Int64
+    public let commentsCount: Int64
     public let covers: ArrayList<String>
     /** 书单网页版的相对地址（`/booklist/{id}/{hash}/{slug}.html`），用于「在网页打开」。 */
     public let link: String
 
     public init(id: Int64, title: String, author: String, description: String,
-        booksCount: Int64, viewsCount: Int64, favoritesCount: Int64,
+        booksCount: Int64, viewsCount: Int64, commentsCount: Int64,
         covers: ArrayList<String>, link!: String = "") {
         this.id = id
         this.title = title
@@ -160,34 +160,29 @@ public class BooklistCell {
         this.description = description
         this.booksCount = booksCount
         this.viewsCount = viewsCount
-        this.favoritesCount = favoritesCount
+        this.commentsCount = commentsCount
         this.covers = covers
         this.link = link
     }
 }
 
-/** 把 papi 书单页归一化成卡片；封面优先用 `coverUrl`，否则补站点前缀。 */
-func booklistCells(page: BooklistPage, siteUrl: String): ArrayList<BooklistCell> {
+/** 把 papi 书单页归一化成卡片；新版预览书直接带绝对地址 `coverUrl`。 */
+func booklistCells(page: BooklistPage): ArrayList<BooklistCell> {
     let cells = ArrayList<BooklistCell>()
     for (readlist in page.readlists) {
         let covers = ArrayList<String>()
         match (page.previewOf(readlist.id)) {
             case Some(previews) =>
                 for (preview in previews) {
-                    let url = if (!preview.coverUrl.isEmpty()) {
-                        preview.coverUrl
-                    } else {
-                        normalizeCoverUrl(preview.cover, siteUrl)
-                    }
-                    if (!url.isEmpty()) {
-                        covers.add(url)
+                    if (!preview.coverUrl.isEmpty()) {
+                        covers.add(preview.coverUrl)
                     }
                 }
             case None => ()
         }
-        cells.add(BooklistCell(readlist.id, readlist.title, readlist.ownerName(page),
+        cells.add(BooklistCell(readlist.id, readlist.title, readlist.author,
             readlist.description, readlist.booksCount, readlist.viewsCount,
-            readlist.favoritesCount, covers, link: readlist.link))
+            readlist.commentsCount, covers, link: readlist.link))
     }
     cells
 }
@@ -246,10 +241,10 @@ class BooklistBooksPayload {
         this.error = error
     }
 
-    static func load(client: ZlibClient, readlistId: Int64, page: Int64,
+    static func load(client: ZlibClient, readlistId: Int64, hash: String, page: Int64,
         siteUrl: String): BooklistBooksPayload {
         try {
-            let result = BooklistApi.books(client, readlistId, page: page)
+            let result = BooklistApi.books(client, readlistId, hash: hash, page: page)
             BooklistBooksPayload(cellsFromBooks(result.books, siteUrl),
                 result.totalPages, result.totalItems, "")
         } catch (failure: ZlibError) {
@@ -897,7 +892,7 @@ public func ensureDownloadLog(): Unit {
         }
         let file = File(Path(downloadLogPath()), OpenMode.Append)
         DownloadLogger.sink = file
-        DownloadLogger.level = LogLevel.INFO
+        DownloadLogger.defaultLevel = LogLevel.INFO
         // 超时由每个 DownloadTask 的 config 带过去（读 10 分钟 / 写 2 分钟，见 startDownload），
         // 库会在该进程第一个下载任务启动时应用到共享客户端。
         downloadLogAppend("===== session start (download readTimeout=10m writeTimeout=2m) =====")
@@ -2638,7 +2633,7 @@ public class AppState {
             if (!cell.description.isEmpty()) {
                 warmText(cell.description, theme.fontCaption, false, theme.fontFamily)
             }
-            warmText("${cell.booksCount} 本 · 浏览 ${cell.viewsCount} · 收藏 ${cell.favoritesCount}",
+            warmText("${cell.booksCount} 本 · 浏览 ${cell.viewsCount} · 评论 ${cell.commentsCount}",
                 theme.fontCaption, false, theme.fontFamily)
         }
     }
@@ -5371,7 +5366,7 @@ public class AppState {
         booklistsLoading.value = false
         match (payload.page) {
             case Some(page) =>
-                let cells = booklistCells(page, currentSite())
+                let cells = booklistCells(page)
                 if (reset) {
                     booklists.value = cells
                 enqueueBooklistWarmTexts(cells)
@@ -5461,11 +5456,12 @@ public class AppState {
                 return
         }
         let site = currentSite()
+        let hash = extractBooklistHash(booklistLink.value)
         let generation = booklistGeneration
         booklistLoading.value = true
         startSectionWatchdog("booklist", generation)
         let _ = spawn {=>
-            let payload = BooklistBooksPayload.load(clientBox.value, readlistId, page, site)
+            let payload = BooklistBooksPayload.load(clientBox.value, readlistId, hash, page, site)
             postToUi({=> applyBooklistBooks(payload, page, generation) })
         }
     }
@@ -7121,7 +7117,7 @@ public class AppState {
                 downloadsTick.value += 1
             })
         })
-        task.setCompleteCallback({=>
+        task.setCompleteCallback({savePath =>
             postToUi({=>
                 item.downloadedBytes = item.totalBytes
                 item.speedText = ""

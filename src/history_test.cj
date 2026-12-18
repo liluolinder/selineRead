@@ -6,7 +6,7 @@
 package seline_read
 
 import std.collection.ArrayList
-import zlibraryAPI4CJ.core.*
+import zlibraryAPI4CJ.core.{ZlibError, ZlibProbe}
 import std.fs.{Directory, File, Path, exists, remove}
 import chui.*
 import seline_ui.*
@@ -3047,10 +3047,10 @@ func downloadPercentTextCases(): Unit {
 @Test
 func booklistMetaDegradesGracefully(): Unit {
     let cell = BooklistCell(1, "书单", "作者", "描述",
-        214, 34847, 0, ArrayList<String>())
+        214, 34847, 12, ArrayList<String>())
     let variants = booklistMetaVariants(cell)
     @Expect(variants.size, 3)
-    @Expect(variants[0], "214 本 · 浏览 34847 · 收藏 0")
+    @Expect(variants[0], "214 本 · 浏览 34847 · 评论 12")
     @Expect(variants[1], "214 本 · 浏览 34847")
     @Expect(variants[2], "214 本")
     // 逐级变短（宽度单调不增）

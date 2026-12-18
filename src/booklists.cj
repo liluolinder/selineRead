@@ -225,7 +225,7 @@ class BooklistCard <: Widget {
                 theme.fontCaption, family: theme.fontFamily)
         }
         // 统计行分级降级：放不下就依次去掉"收藏""浏览"，而不是把文字从中间截断
-        //（手机窄卡实测会变成 "214 本 · 浏览 34847 · 收…"，最后一项永远看不全）。
+        //（手机窄卡实测会变成 "214 本 · 浏览 34847 · 评…"，最后一项永远看不全）。
         // 也不需要 pushClip/popClip：选中的一定是放得下的文案。
         let meta = booklistMetaFitting(ctx, cell, textW, theme.fontCaption, theme.fontFamily)
         paintText(ctx.renderer, meta,
@@ -263,14 +263,14 @@ class BooklistCard <: Widget {
 /**
  * 书单卡片统计行的文案候选：从完整到最短。
  *
- * 手机窄卡片放不下完整行，按"收藏 → 浏览 → 只留本数"的顺序降级；
+ * 手机窄卡片放不下完整行，按"评论 → 浏览 → 只留本数"的顺序降级；
  * 之前的做法是 `fittedText` 直接截断，结果最后一项永远只显示半个字。
  */
 func booklistMetaVariants(cell: BooklistCell): Array<String> {
-    let all = "${cell.booksCount} 本 · 浏览 ${cell.viewsCount} · 收藏 ${cell.favoritesCount}"
-    let noFavorites = "${cell.booksCount} 本 · 浏览 ${cell.viewsCount}"
+    let all = "${cell.booksCount} 本 · 浏览 ${cell.viewsCount} · 评论 ${cell.commentsCount}"
+    let noComments = "${cell.booksCount} 本 · 浏览 ${cell.viewsCount}"
     let booksOnly = "${cell.booksCount} 本"
-    [all, noFavorites, booksOnly]
+    [all, noComments, booksOnly]
 }
 
 /** 选第一个放得下的统计行文案；全放不下就用最短的（"N 本"）。 */
