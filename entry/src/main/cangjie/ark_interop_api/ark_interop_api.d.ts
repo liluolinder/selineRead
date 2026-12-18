@@ -113,11 +113,8 @@ export declare class ReadlistPreviewBookArk {
     id: number
     title: string
     author: string
-    cover: string
     coverUrl: string
     link: string
-    language: string
-    identifier: string
 }
 
 export declare class ReadlistArk {
@@ -125,17 +122,15 @@ export declare class ReadlistArk {
     userId: number
     title: string
     description: string
-    languages: string
+    author: string
+    authorProfile: string
+    authorAvatar: string
     publicReadlist: boolean
-    adult: boolean
     editorsChoice: boolean
     viewsCount: number
     booksCount: number
-    favoritesCount: number
     commentsCount: number
     color: number
-    date: string
-    dateUpdated: string
     link: string
     hash: string
 }

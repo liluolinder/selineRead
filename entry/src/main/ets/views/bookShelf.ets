@@ -15,6 +15,8 @@ import { LayoutSwitchButton } from "../components/LayoutSwitchButton"
 import { LayoutType } from "../models/HomeTypes"
 import { bookShelfVM } from "../viewmodels/bookshelf"
 import { BookInfoBriefArk } from "libohos_app_cangjie_entry.zlibrary.so"
+import { indexVM } from "../viewmodels"
+import { ReaderParam } from "./reader"
 
 /** 书架认得的电子书后缀。 */
 const BOOK_SUFFIX: string[] = ['epub', 'pdf', 'mobi', 'azw3', 'azw', 'fb2', 'txt', 'djvu',
@@ -34,6 +36,12 @@ export struct BookShelf {
   /** Index 切到书架页签时递增，用于强制重扫本地文件 */
   @Param refreshTick: number = 0
   @Local books: ShelfBook[] = []
+
+  /** 本地列表的列数：与 ListLayout 一致，按可用宽度动态计算。 */
+  @Local localListLanes: number = 1
+
+  /** 本地瀑布流的列数：与 WaterFlowLayout 一致，按可用宽度动态计算。 */
+  @Local localWaterFlowLanes: number = 1
 
   /** 最近一次扫描的目录。 */
   @Local scannedDir: string = ''
@@ -284,6 +292,20 @@ export struct BookShelf {
     })
   }
 
+  /** 点击本地书架里的书：进入应用内的原生阅读页。 */
+  private openReader(book: ShelfBook): void {
+    // 文件可能已在系统文件管理等应用外被删除，先检查再进入阅读页
+    if (this.refreshIfMissing(book.path)) {
+      return
+    }
+    const param: ReaderParam = {
+      path: book.path,
+      title: book.title,
+      author: book.author
+    }
+    indexVM.pathStack.pushPathByName('Reader', param)
+  }
+
   /** 删除：先确认，再删文件，最后把下载记录和列表一起清掉。 */
   private deleteBook(book: ShelfBook): void {
     if (this.refreshIfMissing(book.path)) {
@@ -391,12 +413,13 @@ export struct BookShelf {
         .opacity(0.5)
     }
     .width('100%')
+    .height('100%')
     .padding(12)
     .borderRadius(16)
     .alignItems(VerticalAlign.Center)
     .backgroundColor($r('sys.color.comp_background_list_card'))
     .onClick(() => {
-      this.openWith(book)
+      //this.openReader(book)
     })
   }
 
@@ -540,7 +563,7 @@ export struct BookShelf {
         .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
         .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
         .onClick(() => {
-          this.openWith(book)
+          //this.openReader(book)
         })
       }, (book: ShelfBook) => book.path)
     }
@@ -548,10 +571,19 @@ export struct BookShelf {
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')
-    .lanes(2, 10)
+    .lanes(Math.max(2, this.localWaterFlowLanes), 10)
     .padding({ left: 16, right: 16 })
     .contentStartOffset(Math.max(winVM.topRectHeight, 16) + 64)
     .contentEndOffset(Math.max(winVM.bottomRectHeight, 16) + 64)
+    .onAreaChange((_, newSize) => {
+      // 与 WaterFlowLayout 相同：每列至少 240vp，宽屏自动增加列数
+      const lanes = Math.max(Math.ceil(new Number(newSize.width).valueOf() / 240), 2)
+      if (lanes !== this.localWaterFlowLanes) {
+        XAnimation.runWithAnimation(() => {
+          this.localWaterFlowLanes = lanes
+        })
+      }
+    })
   }
 
   /** 列表底部的状态条（加载中 / 重试 / 到底） */
@@ -579,6 +611,8 @@ export struct BookShelf {
         ListItem() {
           this.bookRow(book)
         }
+        // 多列时同一行卡片需要等高，避免高矮参差
+        .height(120)
         .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
         .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
       }, (book: ShelfBook) => book.path)
@@ -587,9 +621,19 @@ export struct BookShelf {
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')
+    .lanes(Math.max(1, this.localListLanes), 10)
     .padding({ left: 16, right: 16 })
     .contentStartOffset(Math.max(winVM.topRectHeight, 16) + 64)
     .contentEndOffset(Math.max(winVM.bottomRectHeight, 16) + 64)
+    .onAreaChange((_, newSize) => {
+      // 与 ListLayout 相同：每列至少 380vp，宽屏从单列自动扩成多列
+      const lanes = Math.max(Math.ceil(new Number(newSize.width).valueOf() / 380), 1)
+      if (lanes !== this.localListLanes) {
+        XAnimation.runWithAnimation(() => {
+          this.localListLanes = lanes
+        })
+      }
+    })
   }
 
   /** 本地书页签内容：按布局在列表流 / 瀑布流之间切换 */

@@ -1,8 +1,7 @@
 
 import {
   BookInfoArk,
-  ReadlistArk,
-  ReadlistPreviewBookArk
+  ReadlistArk
 } from "libohos_app_cangjie_entry.zlibrary.so"
 import { BasicDataSource } from "../models/BasicDataSource"
 import { ListLayout } from "../components/ListLayout"
@@ -278,16 +277,11 @@ export struct BookListDetail {
     const count = this.readlist.booksCount > 0 ? this.readlist.booksCount : this.books.totalCount()
     rows.push([$r('app.string.booklist_detail_books'), `${count}`])
     rows.push([$r('app.string.booklist_detail_views'), `${this.readlist.viewsCount}`])
-    rows.push([$r('app.string.booklist_detail_favorites'), `${this.readlist.favoritesCount}`])
+    rows.push([$r('app.string.booklist_detail_comments'), `${this.readlist.commentsCount}`])
     return rows
   }
 
-  private dateText(raw: string): string {
-    const head = raw.indexOf('T')
-    return head > 0 ? raw.substring(0, head) : raw
-  }
-
-  /** 书单头部内容：标题 / 统计 / 完整简介 / 日期（容器样式由调用方决定） */
+  /** 书单头部内容：标题 / 作者 / 统计 / 完整简介（容器样式由调用方决定） */
   @Builder
   headerContents() {
     Column({ space: 10 }) {
@@ -295,6 +289,41 @@ export struct BookListDetail {
         .fontSize(20)
         .fontWeight(FontWeight.Medium)
         .width('100%')
+
+      if (this.readlist.author.length > 0) {
+        Row({ space: 8 }) {
+          if (this.readlist.authorAvatar.length > 0) {
+            Image(this.readlist.authorAvatar)
+              .width(24)
+              .height(24)
+              .borderRadius(12)
+              .objectFit(ImageFit.Cover)
+              .autoResize(true)
+              .draggable(false)
+              .clip(true)
+          } else {
+            Stack() {
+              Text(this.readlist.author.substring(0, 1))
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('sys.color.font_secondary'))
+            }
+            .width(24)
+            .height(24)
+            .borderRadius(12)
+            .backgroundColor($r('sys.color.comp_background_tertiary'))
+          }
+
+          Text(this.readlist.author)
+            .fontSize(13)
+            .opacity(0.7)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+      }
 
       Row({ space: 16 }) {
         ForEach(this.stats(), (item: [Resource, string]) => {
@@ -319,16 +348,6 @@ export struct BookListDetail {
           .lineHeight(20)
           .width('100%')
       }
-
-      Row({ space: 16 }) {
-        Text(`${this.dateText(this.readlist.date)}`)
-          .fontSize(11)
-          .opacity(0.5)
-        Text(`${this.dateText(this.readlist.dateUpdated)}`)
-          .fontSize(11)
-          .opacity(0.5)
-      }
-      .width('100%')
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)

@@ -210,35 +210,39 @@
     },
     {
       "name": "booklist_detail_books",
-      "value": "Booklist"
-    },
-    {
-      "name": "booklist_detail_created",
       "value": "Books"
     },
     {
-      "name": "booklist_detail_updated",
+      "name": "booklist_detail_created",
       "value": "Created"
     },
     {
-      "name": "booklist_detail_views",
+      "name": "booklist_detail_updated",
       "value": "Updated"
     },
     {
-      "name": "booklist_detail_favorites",
+      "name": "booklist_detail_views",
       "value": "Views"
     },
     {
-      "name": "booklist_detail_view_all",
+      "name": "booklist_detail_comments",
+      "value": "Comments"
+    },
+    {
+      "name": "booklist_detail_favorites",
       "value": "Favorites"
     },
     {
-      "name": "booklist_detail_empty",
+      "name": "booklist_detail_view_all",
       "value": "View All"
     },
     {
-      "name": "booklist_detail_books_count",
+      "name": "booklist_detail_empty",
       "value": "No books"
+    },
+    {
+      "name": "booklist_detail_books_count",
+      "value": "Book Count"
     },
     {
       "name": "Download",
@@ -309,8 +313,8 @@
       "value": "Reload"
     },
     {
-      "name": "user_account",
-      "value": "Account"
+      "name": "user_zlib_account",
+      "value": "Zlib Account"
     },
     {
       "name": "user_settings",
@@ -847,6 +851,18 @@
     {
       "name": "bookshelf_file_missing_refresh",
       "value": "The file no longer exists. Bookshelf refreshed."
+    },
+    {
+      "name": "hw_account_title",
+      "value": "HUAWEI ID"
+    },
+    {
+      "name": "hw_account_not_logged_in",
+      "value": "Not signed in · Tap to sign in"
+    },
+    {
+      "name": "hw_account_logged_in",
+      "value": "Signed in · Tap to view"
     }
   ]
 }

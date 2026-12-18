@@ -210,35 +210,39 @@
     },
     {
       "name": "booklist_detail_books",
-      "value": "书单"
-    },
-    {
-      "name": "booklist_detail_created",
       "value": "书籍"
     },
     {
-      "name": "booklist_detail_updated",
+      "name": "booklist_detail_created",
       "value": "创建时间"
     },
     {
-      "name": "booklist_detail_views",
+      "name": "booklist_detail_updated",
       "value": "更新时间"
     },
     {
-      "name": "booklist_detail_favorites",
+      "name": "booklist_detail_views",
       "value": "浏览量"
     },
     {
-      "name": "booklist_detail_view_all",
+      "name": "booklist_detail_comments",
+      "value": "评论"
+    },
+    {
+      "name": "booklist_detail_favorites",
       "value": "收藏"
     },
     {
-      "name": "booklist_detail_empty",
+      "name": "booklist_detail_view_all",
       "value": "查看全部"
     },
     {
-      "name": "booklist_detail_books_count",
+      "name": "booklist_detail_empty",
       "value": "暂无书籍"
+    },
+    {
+      "name": "booklist_detail_books_count",
+      "value": "书籍数量"
     },
     {
       "name": "Download",
@@ -309,8 +313,8 @@
       "value": "重新加载"
     },
     {
-      "name": "user_account",
-      "value": "账号管理"
+      "name": "user_zlib_account",
+      "value": "Zlib账号管理"
     },
     {
       "name": "user_settings",
@@ -847,6 +851,18 @@
     {
       "name": "bookshelf_file_missing_refresh",
       "value": "文件已不存在，书架已刷新"
+    },
+    {
+      "name": "hw_account_title",
+      "value": "华为账号"
+    },
+    {
+      "name": "hw_account_not_logged_in",
+      "value": "暂未登录，点击登录"
+    },
+    {
+      "name": "hw_account_logged_in",
+      "value": "已登录，点击查看"
     }
   ]
 }

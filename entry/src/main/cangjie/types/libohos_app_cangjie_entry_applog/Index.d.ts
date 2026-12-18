@@ -7,4 +7,5 @@ export declare class LinderLog {
     constructor (module: string)
 }
 
+
 export declare function setLogCallback(callBack: (funcArg0: string, funcArg1: string) => void): void
