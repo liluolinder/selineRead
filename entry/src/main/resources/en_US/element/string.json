@@ -553,6 +553,82 @@
       "value": "Not available yet"
     },
     {
+      "name": "settings_webdav_enabled",
+      "value": "Start WebDAV"
+    },
+    {
+      "name": "settings_webdav_access_scope",
+      "value": "Access scope"
+    },
+    {
+      "name": "settings_webdav_scope_local",
+      "value": "This device"
+    },
+    {
+      "name": "settings_webdav_scope_lan",
+      "value": "Local network"
+    },
+    {
+      "name": "settings_webdav_scope_local_hint",
+      "value": "Only this device can connect via 127.0.0.1; other devices cannot reach it"
+    },
+    {
+      "name": "settings_webdav_scope_lan_hint",
+      "value": "Listens on 0.0.0.0, so devices on the same local network can connect via this device's IP"
+    },
+    {
+      "name": "settings_webdav_port",
+      "value": "Listen port"
+    },
+    {
+      "name": "settings_webdav_port_placeholder",
+      "value": "Enter a port from 1 to 65535"
+    },
+    {
+      "name": "settings_webdav_port_hint",
+      "value": "1–65535, default 8080; locked while WebDAV is running"
+    },
+    {
+      "name": "settings_webdav_port_invalid",
+      "value": "Port must be an integer between 1 and 65535"
+    },
+    {
+      "name": "settings_webdav_username",
+      "value": "Username"
+    },
+    {
+      "name": "settings_webdav_username_placeholder",
+      "value": "Enter the WebDAV username"
+    },
+    {
+      "name": "settings_webdav_password",
+      "value": "Password"
+    },
+    {
+      "name": "settings_webdav_password_placeholder",
+      "value": "Enter the WebDAV password"
+    },
+    {
+      "name": "settings_webdav_credentials_hint",
+      "value": "Username and password used to access WebDAV; locked while WebDAV is running"
+    },
+    {
+      "name": "settings_webdav_credentials_invalid",
+      "value": "Username and password are required"
+    },
+    {
+      "name": "settings_webdav_anonymous",
+      "value": "Anonymous access"
+    },
+    {
+      "name": "settings_webdav_anonymous_hint",
+      "value": "When enabled, WebDAV can be accessed without a username or password; locked while WebDAV is running"
+    },
+    {
+      "name": "settings_webdav_reserved",
+      "value": "Settings are saved only for now and are not wired to the WebDAV service yet; access scope and port are locked while enabled"
+    },
+    {
       "name": "settings_current",
       "value": "Current"
     },

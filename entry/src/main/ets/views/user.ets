@@ -42,7 +42,7 @@ export struct User {
   accountGroup() {
     List() {
       ListItem() {
-        ButtonWithArrow({ message: $r('app.string.user_account'), symbol: $r('sys.symbol.person_badge_gearshape') })
+        ButtonWithArrow({ message: $r('app.string.user_zlib_account'), symbol: $r('sys.symbol.person_badge_gearshape') })
           .onClick(()=>{
             indexVM.pathStack.pushPathByName("Account",'')
           })

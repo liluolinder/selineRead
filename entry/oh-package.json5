@@ -10,6 +10,7 @@
     "libark_interop_api.so": "file:src/main/cangjie/ark_interop_api",
     "libohos_app_cangjie_entry.zlibrary.so": "file:src/main/cangjie/types/libohos_app_cangjie_entry_zlibrary",
     "libohos_app_cangjie_entry.applog.so": "file:src/main/cangjie/types/libohos_app_cangjie_entry_applog",
-    "libohos_app_cangjie_entry.download.so": "file:src/main/cangjie/types/libohos_app_cangjie_entry_download"
+    "libohos_app_cangjie_entry.download.so": "file:src/main/cangjie/types/libohos_app_cangjie_entry_download",
+    "libohos_app_cangjie_entry.webdav.so": "file:src/main/cangjie/types/libohos_app_cangjie_entry_webdav"
   }
 }

@@ -3,6 +3,38 @@
     {
       "name": "start_window_background",
       "value": "#FFFFFF"
+    },
+    {
+      "name": "version_banner_start",
+      "value": "#1E3557"
+    },
+    {
+      "name": "version_banner_middle",
+      "value": "#172A47"
+    },
+    {
+      "name": "version_banner_end",
+      "value": "#101D33"
+    },
+    {
+      "name": "version_banner_blob_primary",
+      "value": "#3F73C4"
+    },
+    {
+      "name": "version_banner_blob_secondary",
+      "value": "#7EA8E8"
+    },
+    {
+      "name": "version_banner_title",
+      "value": "#F2F6FC"
+    },
+    {
+      "name": "version_banner_subtitle",
+      "value": "#C4D2E6"
+    },
+    {
+      "name": "version_banner_date",
+      "value": "#A7B8D1"
     }
   ]
 }

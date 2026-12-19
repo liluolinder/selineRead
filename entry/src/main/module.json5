@@ -12,11 +12,17 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
-    "routerMap":"$profile:router_map",
-    "metadata": [{
-      "name": "ohos.arkui.UIMaterial.state",
-      "value": "enable"
-    }],
+    "routerMap": "$profile:router_map",
+    "metadata": [
+      {
+        "name": "ohos.arkui.UIMaterial.state",
+        "value": "enable"
+      },
+      {
+        "name": "client_id",
+        "value": "6917580654687201903"
+      }
+    ],
     "abilities": [
       {
         "name": "EntryAbility",
@@ -94,11 +100,11 @@
         "name": "ohos.permission.WINDOW_TOPMOST"
       },
       {
-        "name" : "ohos.permission.DETECT_GESTURE"
+        "name": "ohos.permission.DETECT_GESTURE"
       },
       {
-        "name" : "ohos.permission.DLP_GET_HIDE_STATUS"
+        "name": "ohos.permission.DLP_GET_HIDE_STATUS"
       }
-    ]
+    ],
   }
 }

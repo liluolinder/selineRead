@@ -30,6 +30,20 @@ export function initPreference(){
   configVM.notificationAsked =
     XPreferencesManager.getPreferencesValue("SelineRead", "NotificationAsked", false) as boolean
 
+  // ---------- WebDAV 设置 ----------
+  configVM.webdavEnabled =
+    XPreferencesManager.getPreferencesValue("SelineRead", "WebdavEnabled", false) as boolean
+  const webdavScope = XPreferencesManager.getPreferencesValue("SelineRead", "WebdavAccessScope", 1) as number
+  configVM.webdavAccessScope = webdavScope === 1 ? 1 : 0
+  const webdavPort = XPreferencesManager.getPreferencesValue("SelineRead", "WebdavPort", 8080) as number
+  configVM.webdavPort = Number.isInteger(webdavPort) && webdavPort >= 1 && webdavPort <= 65535 ? webdavPort : 8080
+  const webdavUsername = XPreferencesManager.getPreferencesValue("SelineRead", "WebdavUsername", "SelineRead") as string
+  configVM.webdavUsername = webdavUsername.trim().length > 0 ? webdavUsername : "SelineRead"
+  const webdavPassword = XPreferencesManager.getPreferencesValue("SelineRead", "WebdavPassword", "SelineRead") as string
+  configVM.webdavPassword = webdavPassword.length > 0 ? webdavPassword : "SelineRead"
+  configVM.webdavAnonymous =
+    XPreferencesManager.getPreferencesValue("SelineRead", "WebdavAnonymous", false) as boolean
+
   // ---------- Zlib 设置 ----------
   zlibVM.seedUrl = XPreferencesManager.getPreferencesValue("SelineRead", "ZlibSeedUrl", "https://zh.test101.ru/") as string
   zlibVM.selectedSite = XPreferencesManager.getPreferencesValue("SelineRead", "ZlibCustomSite", "") as string
@@ -39,5 +53,11 @@ export function initPreference(){
   XPreferencesManager.putPreferencesValue("SelineRead", "DownloadNotify", configVM.downloadNotify)
   XPreferencesManager.putPreferencesValue("SelineRead", "ShareAfterDownload", configVM.shareAfterDownload)
   XPreferencesManager.putPreferencesValue("SelineRead", "NotificationAsked", configVM.notificationAsked)
+  XPreferencesManager.putPreferencesValue("SelineRead", "WebdavEnabled", configVM.webdavEnabled)
+  XPreferencesManager.putPreferencesValue("SelineRead", "WebdavAccessScope", configVM.webdavAccessScope)
+  XPreferencesManager.putPreferencesValue("SelineRead", "WebdavPort", configVM.webdavPort)
+  XPreferencesManager.putPreferencesValue("SelineRead", "WebdavUsername", configVM.webdavUsername)
+  XPreferencesManager.putPreferencesValue("SelineRead", "WebdavPassword", configVM.webdavPassword)
+  XPreferencesManager.putPreferencesValue("SelineRead", "WebdavAnonymous", configVM.webdavAnonymous)
   XPreferencesManager.putPreferencesValue("SelineRead", "ZlibSeedUrl", zlibVM.seedUrl)
 }

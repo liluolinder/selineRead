@@ -32,9 +32,9 @@
         {
           "name": "default",
           "applyToProducts": [
-            "default"
+            "default",
           ]
-        }
+        },
       ]
     }
   ]

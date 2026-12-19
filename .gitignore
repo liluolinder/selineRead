@@ -27,3 +27,8 @@
 *.cer
 *.jks
 *.keystore
+/promo/
+/presentation/
+/.promo/
+/.drawai-motion/
+/.drawai-cache/

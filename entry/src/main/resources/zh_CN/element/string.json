@@ -553,6 +553,82 @@
       "value": "暂未开放"
     },
     {
+      "name": "settings_webdav_enabled",
+      "value": "启动 WebDAV"
+    },
+    {
+      "name": "settings_webdav_access_scope",
+      "value": "访问范围"
+    },
+    {
+      "name": "settings_webdav_scope_local",
+      "value": "仅本机"
+    },
+    {
+      "name": "settings_webdav_scope_lan",
+      "value": "局域网"
+    },
+    {
+      "name": "settings_webdav_scope_local_hint",
+      "value": "仅允许本机通过 127.0.0.1 访问，其他设备无法连接"
+    },
+    {
+      "name": "settings_webdav_scope_lan_hint",
+      "value": "监听 0.0.0.0，同一局域网内的设备可通过本机 IP 访问"
+    },
+    {
+      "name": "settings_webdav_port",
+      "value": "监听端口"
+    },
+    {
+      "name": "settings_webdav_port_placeholder",
+      "value": "输入 1–65535 之间的端口"
+    },
+    {
+      "name": "settings_webdav_port_hint",
+      "value": "可填 1–65535，默认 8080；启动 WebDAV 后不可修改"
+    },
+    {
+      "name": "settings_webdav_port_invalid",
+      "value": "端口需为 1–65535 之间的整数"
+    },
+    {
+      "name": "settings_webdav_username",
+      "value": "访问账户"
+    },
+    {
+      "name": "settings_webdav_username_placeholder",
+      "value": "输入 WebDAV 账户名"
+    },
+    {
+      "name": "settings_webdav_password",
+      "value": "访问密码"
+    },
+    {
+      "name": "settings_webdav_password_placeholder",
+      "value": "输入 WebDAV 密码"
+    },
+    {
+      "name": "settings_webdav_credentials_hint",
+      "value": "设置 WebDAV 访问时的账户名和密码；启动 WebDAV 后不可修改"
+    },
+    {
+      "name": "settings_webdav_credentials_invalid",
+      "value": "账户名和密码不能为空"
+    },
+    {
+      "name": "settings_webdav_anonymous",
+      "value": "匿名访问"
+    },
+    {
+      "name": "settings_webdav_anonymous_hint",
+      "value": "开启后无需账户和密码即可访问 WebDAV；启动 WebDAV 后不可修改"
+    },
+    {
+      "name": "settings_webdav_reserved",
+      "value": "当前仅保存设置，暂未接入 WebDAV 服务；启用后访问范围与端口不可修改"
+    },
+    {
       "name": "settings_current",
       "value": "当前"
     },

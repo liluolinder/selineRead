@@ -7,8 +7,29 @@ export class VersionInfoVM {
   /** 版本历史，最新的放最前面；同一个大版本合并成一条。 */
   historyArray: UpdateInfo[] = [
     {
+      version: '2.0.0.2',
+      date: '2026/12/18',
+      fixBugsArray: [
+        "由于Zlib底层变更导致无法获取书单页面",
+        "由于Zlib底层变更导致无法搜索问题"
+      ],
+      optimizeArray:[
+        "优化本地书架在大屏显示效果"
+      ]
+    },
+    {
+      version: '2.0.0.1',
+      date: '2026/12/15',
+      fixBugsArray: [
+        "由于Zlib底层变更导致无法获取书单详细页面"
+      ],
+      optimizeArray:[
+        "隔空投送，碰一碰分享，接续使用体验优化"
+      ]
+    },
+    {
       version: '2.0.0.0',
-      date: '2026/12/14',
+      date: '2026/12/15',
       description: '界面与数据层重构版本，以下内容以此版本为基线，以下新功能列表表示当前版本已有功能',
       addNewFunArray: [
         '全新界面',

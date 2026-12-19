@@ -6,6 +6,11 @@
             "buildFunction": "BookDetailBuilder"
         },
         {
+            "name": "Reader",
+            "pageSourceFile": "src/main/ets/views/reader.ets",
+            "buildFunction": "ReaderBuilder"
+        },
+        {
             "name": "BookListDetail",
             "pageSourceFile": "src/main/ets/views/bookListDetail.ets",
             "buildFunction": "BookListDetailBuilder"

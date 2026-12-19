@@ -51,7 +51,7 @@ export struct VersionUpdateSheet {
         .width(190)
         .height(190)
         .borderRadius(95)
-        .backgroundColor('#BCD5FF')
+        .backgroundColor($r('app.color.version_banner_blob_primary'))
         .opacity(0.45)
         .offset({ x: 112, y: -78 })
 
@@ -59,7 +59,7 @@ export struct VersionUpdateSheet {
         .width(150)
         .height(150)
         .borderRadius(75)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor($r('app.color.version_banner_blob_secondary'))
         .opacity(0.35)
         .offset({ x: -132, y: 88 })
 
@@ -75,18 +75,17 @@ export struct VersionUpdateSheet {
         Text($r('app.string.EntryAbility_label'))
           .fontSize(30)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#111827')
+          .fontColor($r('app.color.version_banner_title'))
 
         Text(`版本 ${this.displayVersion()}`)
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
-          .fontColor('#374151')
+          .fontColor($r('app.color.version_banner_subtitle'))
 
         if (this.updateDate().length > 0) {
           Text(this.updateDate())
             .fontSize(11)
-            .opacity(0.45)
-            .fontColor('#374151')
+            .fontColor($r('app.color.version_banner_date'))
         }
       }
       .alignItems(HorizontalAlign.Center)
@@ -97,7 +96,11 @@ export struct VersionUpdateSheet {
     .clip(true)
     .linearGradient({
       angle: 140,
-      colors: [['#D6E5FF', 0.0], ['#EAF1FF', 0.55], ['#F8FAFF', 1.0]]
+      colors: [
+        [$r('app.color.version_banner_start'), 0.0],
+        [$r('app.color.version_banner_middle'), 0.55],
+        [$r('app.color.version_banner_end'), 1.0]
+      ]
     })
   }
 
@@ -120,7 +123,7 @@ export struct VersionUpdateSheet {
           Text(title)
             .fontSize(18)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#111827')
+            .fontColor($r('sys.color.font'))
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
@@ -131,12 +134,13 @@ export struct VersionUpdateSheet {
               Text(`${index + 1}.`)
                 .fontSize(15)
                 .lineHeight(25)
-                .fontColor('#111827')
+                .fontColor($r('sys.color.font_secondary'))
 
               Text(text)
                 .fontSize(15)
                 .lineHeight(25)
-                .fontColor('#1F2937')
+                .fontColor($r('sys.color.font'))
+                .opacity(0.86)
                 .layoutWeight(1)
             }
             .width('100%')
@@ -157,13 +161,13 @@ export struct VersionUpdateSheet {
       Text('版本详情')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#111827')
+        .fontColor($r('sys.color.font'))
         .width('100%')
 
       Text(this.detailDescription())
         .fontSize(15)
         .lineHeight(25)
-        .fontColor('#4B5563')
+        .fontColor($r('sys.color.font_secondary'))
         .width('100%')
 
       this.featureSection('新增功能', this.addFeatures(), $r('sys.symbol.doc_text'), '#3B82F6')
@@ -174,7 +178,7 @@ export struct VersionUpdateSheet {
     .padding({ left: 20, right: 20, top: 22, bottom: 24 })
     .borderRadius(28)
     .alignItems(HorizontalAlign.Start)
-    .backgroundColor(Color.White)
+    .backgroundColor($r('sys.color.comp_background_list_card'))
   }
 
   build() {
@@ -188,8 +192,8 @@ export struct VersionUpdateSheet {
           .height(50)
           .fontSize(16)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Color.White)
-          .backgroundColor('#0A59F7')
+          .fontColor($r('sys.color.font_on_primary'))
+          .backgroundColor($r('sys.color.brand'))
           .onClick(() => {
             versionInfoVM.confirmUpdate()
           })
@@ -198,10 +202,11 @@ export struct VersionUpdateSheet {
       .padding({ left: 16, right: 16, top: 8, bottom: 24 })
       .alignItems(HorizontalAlign.Center)
     }
+    .align(Alignment.Top)
     .width('100%')
     .height('100%')
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
-    .backgroundColor('#F3F4F8')
+    .backgroundColor($r('sys.color.comp_background_gray'))
   }
 }

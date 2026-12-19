@@ -5,6 +5,7 @@ import { configVM } from "../viewmodels/config"
 import { winVM } from "../viewmodels/window"
 import { ZlibCustomSite } from "../viewmodels/zlibCustomSite"
 import { zlibVM } from "../viewmodels/zlib"
+import { XContext } from "../tools/XContext"
 
 @Builder
 export function SettingsBuilder() {
@@ -13,7 +14,7 @@ export function SettingsBuilder() {
 
 /**
  * 设置页：显示 / Zlib / 下载 / WebDAV。
- * 所有设置项状态放在 configVM（显示、下载）与 zlibVM（自定义站、种子站）里。
+ * 所有设置项状态放在 configVM（显示、下载、WebDAV）与 zlibVM（自定义站、种子站）里。
  */
 @ComponentV2
 export struct Settings {
@@ -31,6 +32,12 @@ export struct Settings {
     { text: $r('app.string.settings_lang_en') },
   ])
 
+  /** WebDAV 访问范围：仅本机（127.0.0.1）/ 局域网（0.0.0.0） */
+  webdavAccessItems: SegmentButtonV2Items = new SegmentButtonV2Items([
+    { text: $r('app.string.settings_webdav_scope_local') },
+    { text: $r('app.string.settings_webdav_scope_lan') },
+  ])
+
   /** 自定义站列表是否展开 */
   @Local sitesExpanded: boolean = true
 
@@ -40,8 +47,20 @@ export struct Settings {
   /** 种子站输入框内容 */
   @Local seedInput: string = ''
 
+  /** WebDAV 端口输入框的编辑草稿；失焦或提交时才校验并保存 */
+  @Local webdavPortInput: string = '8080'
+
+  /** WebDAV 账户名输入草稿；失焦或提交时才校验并保存 */
+  @Local webdavUsernameInput: string = 'SelineRead'
+
+  /** WebDAV 密码输入草稿；失焦或提交时才校验并保存 */
+  @Local webdavPasswordInput: string = 'SelineRead'
+
   aboutToAppear(): void {
     this.seedInput = zlibVM.seedUrl
+    this.webdavPortInput = `${configVM.webdavPort}`
+    this.webdavUsernameInput = configVM.webdavUsername
+    this.webdavPasswordInput = configVM.webdavPassword
   }
 
   /** 添加自定义站，成功后清空输入框 */
@@ -308,17 +327,251 @@ export struct Settings {
     .backgroundColor($r('sys.color.comp_background_list_card'))
   }
 
-  /** WebDAV 设置（暂时留空） */
+  /** 只保留端口输入里的数字，最多 5 位。 */
+  private sanitizePortInput(raw: string): string {
+    return raw.replace(/[^0-9]/g, '').substring(0, 5)
+  }
+
+  /** 校验端口草稿；合法则保存，否则恢复为已保存端口并提示。 */
+  private commitWebdavPort(): void {
+    if (configVM.webdavEnabled) {
+      return
+    }
+    const port = Number(this.webdavPortInput)
+    if (Number.isInteger(port) && port >= 1 && port <= 65535) {
+      configVM.setWebdavPort(port)
+      this.webdavPortInput = `${port}`
+      return
+    }
+    this.webdavPortInput = `${configVM.webdavPort}`
+    XContext.toast($r('app.string.settings_webdav_port_invalid'))
+  }
+
+  /** 校验并保存 WebDAV 账户密码；账户和密码都为空时恢复已保存值并提示。 */
+  private commitWebdavCredentials(): void {
+    if (configVM.webdavEnabled) {
+      return
+    }
+    const username = this.webdavUsernameInput.trim()
+    const password = this.webdavPasswordInput
+    if (username.length === 0 || password.length === 0) {
+      this.webdavUsernameInput = configVM.webdavUsername
+      this.webdavPasswordInput = configVM.webdavPassword
+      XContext.toast($r('app.string.settings_webdav_credentials_invalid'))
+      return
+    }
+    configVM.setWebdavCredentials(username, password)
+    this.webdavUsernameInput = username
+  }
+
+  /**
+   * WebDAV 设置。
+   *
+   * 目前只负责保存开关、访问范围、端口、匿名访问以及账户密码，暂不启动实际服务；
+   * 开启后上述配置置灰，避免运行中修改监听或认证配置。
+   */
   @Builder
   webdavCard() {
-    Column() {
-      Text($r('app.string.settings_webdav_empty'))
-        .fontSize(13)
+    Column({ space: 12 }) {
+      Row({ space: 12 }) {
+        Text($r('app.string.settings_webdav_enabled'))
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .layoutWeight(1)
+
+        Toggle({ type: ToggleType.Switch, isOn: configVM.webdavEnabled })
+          .onChange((isOn: boolean) => {
+            if (isOn) {
+              // 打开前先落盘端口，避免输入框还没失焦导致合法端口没保存
+              this.commitWebdavPort()
+              if (!configVM.webdavAnonymous) {
+                // 账户或密码为空时会恢复为已保存的有效值，再启用服务
+                this.commitWebdavCredentials()
+              }
+            }
+            configVM.setWebdavEnabled(isOn)
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color($r('sys.color.comp_divider'))
+
+      Column({ space: 8 }) {
+        Text($r('app.string.settings_webdav_access_scope'))
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .width('100%')
+          .opacity(configVM.webdavEnabled ? 0.4 : 1)
+
+        Row() {
+          TabSegmentButtonV2({
+            items: this.webdavAccessItems,
+            selectedIndex: configVM.webdavAccessScope!!,
+            enableStateAnimation: true
+          })
+            .width('100%')
+        }
+        .width('100%')
+        .enabled(!configVM.webdavEnabled)
+        .opacity(configVM.webdavEnabled ? 0.4 : 1)
+
+        Text(configVM.webdavAccessScope === 1
+          ? $r('app.string.settings_webdav_scope_lan_hint')
+          : $r('app.string.settings_webdav_scope_local_hint'))
+          .fontSize(11)
+          .opacity(0.5)
+          .width('100%')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color($r('sys.color.comp_divider'))
+
+      Column({ space: 8 }) {
+        Text($r('app.string.settings_webdav_port'))
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .width('100%')
+          .opacity(configVM.webdavEnabled ? 0.4 : 1)
+
+        TextInput({
+          text: this.webdavPortInput,
+          placeholder: $r('app.string.settings_webdav_port_placeholder')
+        })
+          .fontSize(13)
+          .type(InputType.Number)
+          .maxLength(5)
+          .enabled(!configVM.webdavEnabled)
+          .opacity(configVM.webdavEnabled ? 0.4 : 1)
+          .onChange((value: string) => {
+            this.webdavPortInput = this.sanitizePortInput(value)
+          })
+          .onSubmit(() => {
+            this.commitWebdavPort()
+          })
+          .onBlur(() => {
+            this.commitWebdavPort()
+          })
+
+        Text($r('app.string.settings_webdav_port_hint'))
+          .fontSize(11)
+          .opacity(0.5)
+          .width('100%')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+
+      Divider()
+        .strokeWidth(0.5)
+        .color($r('sys.color.comp_divider'))
+
+      Column({ space: 6 }) {
+        Row({ space: 12 }) {
+          Text($r('app.string.settings_webdav_anonymous'))
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .layoutWeight(1)
+
+          Toggle({ type: ToggleType.Switch, isOn: configVM.webdavAnonymous })
+            .enabled(!configVM.webdavEnabled)
+            .onChange((isOn: boolean) => {
+              configVM.setWebdavAnonymous(isOn)
+            })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .opacity(configVM.webdavEnabled ? 0.4 : 1)
+
+        Text($r('app.string.settings_webdav_anonymous_hint'))
+          .fontSize(11)
+          .opacity(0.5)
+          .width('100%')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+
+      if (!configVM.webdavAnonymous) {
+        Divider()
+          .strokeWidth(0.5)
+          .color($r('sys.color.comp_divider'))
+
+        Column({ space: 8 }) {
+          Text($r('app.string.settings_webdav_username'))
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .width('100%')
+            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+
+          TextInput({
+            text: this.webdavUsernameInput,
+            placeholder: $r('app.string.settings_webdav_username_placeholder')
+          })
+            .fontSize(13)
+            .maxLength(64)
+            .enabled(!configVM.webdavEnabled)
+            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+            .onChange((value: string) => {
+              this.webdavUsernameInput = value
+            })
+            .onSubmit(() => {
+              this.commitWebdavCredentials()
+            })
+            .onBlur(() => {
+              this.commitWebdavCredentials()
+            })
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+
+        Column({ space: 8 }) {
+          Text($r('app.string.settings_webdav_password'))
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .width('100%')
+            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+
+          TextInput({
+            text: this.webdavPasswordInput,
+            placeholder: $r('app.string.settings_webdav_password_placeholder')
+          })
+            .fontSize(13)
+            .type(InputType.Password)
+            .maxLength(128)
+            .enabled(!configVM.webdavEnabled)
+            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+            .onChange((value: string) => {
+              this.webdavPasswordInput = value
+            })
+            .onSubmit(() => {
+              this.commitWebdavCredentials()
+            })
+            .onBlur(() => {
+              this.commitWebdavCredentials()
+            })
+
+          Text($r('app.string.settings_webdav_credentials_hint'))
+            .fontSize(11)
+            .opacity(0.5)
+            .width('100%')
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+      }
+
+      Text($r('app.string.settings_webdav_reserved'))
+        .fontSize(11)
         .opacity(0.5)
+        .width('100%')
     }
     .width('100%')
-    .padding({ top: 20, bottom: 20 })
+    .padding(16)
     .borderRadius(20)
+    .alignItems(HorizontalAlign.Start)
     .backgroundColor($r('sys.color.comp_background_list_card'))
   }
 

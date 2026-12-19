@@ -4,6 +4,7 @@ import { SymbolGlyphModifier, uiMaterial } from '@kit.ArkUI';
 import { RcmdSearchPage } from './views/rcmdSearch';
 import { homeVM } from './viewmodels/home';
 import { XAnimation } from './tools/AnimationManager';
+import { XContext } from './tools/XContext';
 import { indexVM } from './viewmodels';
 import { LayoutType, HomePageMode } from './models/HomeTypes';
 import { BookListPageMode } from './models/BookListTypes';
@@ -16,13 +17,13 @@ import { downloadVM } from './viewmodels/download';
 import { bookListVM } from './viewmodels/booklist';
 import { versionInfoVM } from './viewmodels/versionInfo';
 import { VersionUpdateSheetBuilder } from './views/versionUpdateSheet';
+import { WebdavServerArk, WebDavUserArk } from 'libohos_app_cangjie_entry.webdav.so';
+
 
 @Entry
 @ComponentV2
 struct Index {
-
-  aboutToAppear(): void {
-    // 实际安装包版本与上次记录版本不一致时弹出更新说明半模态
+  async aboutToAppear(): Promise<void> {
     versionInfoVM.checkVersionUpdate()
   }
 

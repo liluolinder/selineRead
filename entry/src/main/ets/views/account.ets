@@ -92,7 +92,7 @@ export struct Account {
         showClose: false
       })
     }
-    .title($r('app.string.user_account'), {
+    .title($r('app.string.user_zlib_account'), {
       systemMaterial: new uiMaterial.ImmersiveMaterial({
         style: uiMaterial.ImmersiveStyle.ULTRA_THIN,
         colorInvert: true,

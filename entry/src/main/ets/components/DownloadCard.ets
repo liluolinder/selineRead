@@ -98,15 +98,17 @@ export struct DownloadCard {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
 
-        // 进度条：取消与完成都是终态，统一补满并换色
-        Progress({
-          value: this.barValue(),
-          total: 100,
-          type: ProgressType.Linear
-        })
-          .width('100%')
-          .height(4)
-          .color(this.barColor(this.model.status))
+        if (this.model.canDownload) {
+          // 进度条：取消与完成都是终态，统一补满并换色
+          Progress({
+            value: this.barValue(),
+            total: 100,
+            type: ProgressType.Linear
+          })
+            .width('100%')
+            .height(4)
+            .color(this.barColor(this.model.status))
+        }
 
         // 已下载 / 总量 + 状态
         Row({ space: 8 }) {
@@ -120,10 +122,12 @@ export struct DownloadCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
 
-          Text(this.statusText(this.model.status))
-            .fontSize(11)
-            .opacity(0.5)
-            .textAlign(TextAlign.End)
+          if (this.model.canDownload) {
+            Text(this.statusText(this.model.status))
+              .fontSize(11)
+              .opacity(0.5)
+              .textAlign(TextAlign.End)
+          }
         }
         .width('100%')
       }

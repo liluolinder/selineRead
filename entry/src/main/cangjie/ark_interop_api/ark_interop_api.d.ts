@@ -1,3 +1,41 @@
+export declare class WebDavUserArk {
+    username: string
+    password: string
+}
+
+export declare class WebDavStartupResultArk {
+    success: boolean
+    phase: string
+    scheme: string
+    host: string
+    port: number
+    message: string
+    failureStage: string
+    failureCode: string
+    igniteErrorCode: string
+    hint: string
+    address: string
+    url: string
+}
+
+export declare class WebDavRuntimeErrorArk {
+    message: string
+    phase: string
+    host: string
+    port: number
+    failureStage: string
+    failureCode: string
+    igniteErrorCode: string
+    hint: string
+}
+
+export declare class WebdavServerArk {
+    setOnStartUpCallback(callback: (funcArg0: WebDavStartupResultArk) => void): WebdavServerArk
+    setRuntimeErrorCallback(callback: (funcArg0: WebDavRuntimeErrorArk) => void): void
+    start(): void
+    shutdown(): void
+}
+
 export declare class Zlib {
     addListen(returnFunc: (funcArg0: string, funcArg1: string) => void): void
     login(email: string, password: string, returnFunc: (funcArg0: ZlibUserArk) => void, errFunc: (funcArg0: string) => void): void
@@ -303,4 +341,8 @@ export declare interface CustomLib {
     ZlibUserArk: {new (): ZlibUserArk}
     ZlibCredentialArk: {new (userId: string, userKey: string): ZlibCredentialArk}
     Zlib: {new (baseUrl: string, seedUrl: string): Zlib}
+    WebdavServerArk: {new (rootPath: string, users: Array<WebDavUserArk>, enableAuth: boolean): WebdavServerArk}
+    WebDavRuntimeErrorArk: {new (message: string, phase: string, host: string, port: number, failureStage: string, failureCode: string, igniteErrorCode: string, hint: string): WebDavRuntimeErrorArk}
+    WebDavStartupResultArk: {new (success: boolean, phase: string, scheme: string, host: string, port: number, message: string, failureStage: string, failureCode: string, igniteErrorCode: string, hint: string): WebDavStartupResultArk}
+    WebDavUserArk: {new (username: string, password: string): WebDavUserArk}
 }

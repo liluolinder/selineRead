@@ -23,6 +23,38 @@
     {
       "name": "log_warn",
       "value": "#E6A700"
+    },
+    {
+      "name": "version_banner_start",
+      "value": "#D6E5FF"
+    },
+    {
+      "name": "version_banner_middle",
+      "value": "#EAF1FF"
+    },
+    {
+      "name": "version_banner_end",
+      "value": "#F8FAFF"
+    },
+    {
+      "name": "version_banner_blob_primary",
+      "value": "#BCD5FF"
+    },
+    {
+      "name": "version_banner_blob_secondary",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "version_banner_title",
+      "value": "#111827"
+    },
+    {
+      "name": "version_banner_subtitle",
+      "value": "#374151"
+    },
+    {
+      "name": "version_banner_date",
+      "value": "#8B96A8"
     }
   ]
 }

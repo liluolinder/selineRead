@@ -224,3 +224,4 @@ export declare class BookFormatArk {
     sizeText: string
     constructor ()
 }
+
