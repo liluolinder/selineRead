@@ -177,6 +177,22 @@
       "value": "Failed to load formats, tap to retry"
     },
     {
+      "name": "book_detail_formats_loading",
+      "value": "Loading other formats…"
+    },
+    {
+      "name": "book_detail_formats_refreshing",
+      "value": "Please wait"
+    },
+    {
+      "name": "book_detail_formats_retry",
+      "value": "Failed to load formats, tap to retry"
+    },
+    {
+      "name": "book_detail_download_unavailable",
+      "value": "This format is not available for download"
+    },
+    {
       "name": "book_detail_similar_failed",
       "value": "Failed to load related books"
     },
@@ -574,7 +590,7 @@
     },
     {
       "name": "settings_webdav_scope_lan_hint",
-      "value": "Listens on 0.0.0.0, so devices on the same local network can connect via this device's IP"
+      "value": "Listens on 0.0.0.0, so devices on the same local network can connect via this device's IP; also supports remote access through mesh networking or NAT traversal"
     },
     {
       "name": "settings_webdav_port",
@@ -625,8 +641,32 @@
       "value": "When enabled, WebDAV can be accessed without a username or password; locked while WebDAV is running"
     },
     {
-      "name": "settings_webdav_reserved",
-      "value": "Settings are saved only for now and are not wired to the WebDAV service yet; access scope and port are locked while enabled"
+      "name": "settings_webdav_hint",
+      "value": "When enabled, the WebDAV service starts immediately and keeps running in the background; access scope, port and authentication are locked while enabled"
+    },
+    {
+      "name": "settings_webdav_running",
+      "value": "Service running. Access it at:"
+    },
+    {
+      "name": "settings_webdav_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "settings_webdav_url_copied",
+      "value": "Access address copied"
+    },
+    {
+      "name": "settings_webdav_copy_failed",
+      "value": "Copy failed"
+    },
+    {
+      "name": "settings_webdav_start_failed",
+      "value": "Failed to start WebDAV. Check whether the port is already in use"
+    },
+    {
+      "name": "settings_webdav_stop_failed",
+      "value": "Failed to stop WebDAV"
     },
     {
       "name": "settings_current",

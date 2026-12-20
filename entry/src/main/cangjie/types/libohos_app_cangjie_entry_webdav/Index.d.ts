@@ -15,6 +15,8 @@ export declare class WebDavStartupResultArk {
     failureCode: string
     igniteErrorCode: string
     hint: string
+    addresses: Array<string>
+    urls: Array<string>
     address: string
     url: string
     constructor (success: boolean, phase: string, scheme: string, host: string, port: number, message: string, failureStage: string, failureCode: string, igniteErrorCode: string, hint: string)
@@ -37,6 +39,6 @@ export declare class WebdavServerArk {
     setRuntimeErrorCallback(callback: (funcArg0: WebDavRuntimeErrorArk) => void): void
     start(): void
     shutdown(): void
-    constructor (rootPath: string, users: Array<WebDavUserArk>, enableAuth: boolean)
+    constructor (rootPath: string, host: string, port: number, users: Array<WebDavUserArk>, enableAuth: boolean)
 }
 

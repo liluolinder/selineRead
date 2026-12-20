@@ -17,6 +17,7 @@ export declare class Zlib {
     getBookDownloadFormats(book: BookInfoBriefArk, returnFunc: (funcArg0: Array<BookFormatArk>) => void, errFunc: (funcArg0: string) => void): void
     getSimilarBook(book: BookInfoArk, returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
     getDownloadUrlByBook(book: BookInfoArk, returnFunc: (funcArg0: DownloadInfoArk) => void, errFunc: (funcArg0: string) => void): void
+    getDownloadUrlByID(id: number, hash: string, returnFunc: (funcArg0: DownloadInfoArk) => void, errFunc: (funcArg0: string) => void): void
     getBookList(param: BookListParam, returnFunc: (funcArg0: BooklistPageArk) => void, errFunc: (funcArg0: string) => void): void
     getBookListBooks(readlistId: number, hash: string, page: number, returnFunc: (funcArg0: Array<BookInfoArk>) => void, errFunc: (funcArg0: string) => void): void
     getAccountDownloadHistory(returnFunc: (funcArg0: BookPageArk) => void, page: number, errFunc: (funcArg0: string) => void): void

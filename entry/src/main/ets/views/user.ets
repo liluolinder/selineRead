@@ -12,6 +12,8 @@ export struct User {
   /** 赞助半模态是否打开。 */
   @Local showDonate: boolean = false
 
+  qqGroup ="1051307756"
+
   @Builder
   currentAccountInfo() {
     if (zlibVM.currentAccount !== undefined) {
@@ -138,12 +140,12 @@ export struct User {
       ListItem() {
         ButtonWithArrow({
           message: $r('app.string.user_qq'),
-          subMessage: '228546422',
+          subMessage: this.qqGroup,
           symbol: $r('sys.symbol.group')
         })
           .onClick(() => {
             // 群号没有可靠的直达链接，复制到剪贴板让用户自己去加
-            const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, '228546422')
+            const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.qqGroup)
             pasteboard.getSystemPasteboard().setData(data)
             XContext.toast($r('app.string.user_qq_copied'))
           })

@@ -91,7 +91,7 @@ export struct DownloadCard {
 
       Column({ space: 6 }) {
         // 书名
-        Text(this.model.bookInfo.title)
+        Text(this.model.fileName.length > 0 ? this.model.fileName : this.model.bookInfo.title)
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)

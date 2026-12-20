@@ -6,27 +6,18 @@ import { XPreferencesManager } from '../tools/XPreferences'
 export class VersionInfoVM {
   /** 版本历史，最新的放最前面；同一个大版本合并成一条。 */
   historyArray: UpdateInfo[] = [
-    {
-      version: '2.0.0.2',
-      date: '2026/12/18',
-      fixBugsArray: [
-        "由于Zlib底层变更导致无法获取书单页面",
-        "由于Zlib底层变更导致无法搜索问题"
-      ],
-      optimizeArray:[
-        "优化本地书架在大屏显示效果"
-      ]
-    },
-    {
-      version: '2.0.0.1',
-      date: '2026/12/15',
-      fixBugsArray: [
-        "由于Zlib底层变更导致无法获取书单详细页面"
-      ],
-      optimizeArray:[
-        "隔空投送，碰一碰分享，接续使用体验优化"
-      ]
-    },
+   {
+     version:'2.1.0.0',
+     date:'2026/12/20',
+     addNewFunArray:[
+       '内置webdav服务器 便于导入其他支持webdav服务的阅读器',
+       '多格式下载'
+     ],
+     optimizeArray:[
+       '本地书架/下载记录/zlib账号管理支持左滑删除',
+       '优化后台长时任务开关逻辑'
+     ]
+   },
     {
       version: '2.0.0.0',
       date: '2026/12/15',

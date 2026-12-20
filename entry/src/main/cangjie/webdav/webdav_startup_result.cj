@@ -20,6 +20,10 @@ public class WebDavStartupResultArk {
     public let failureCode: String
     public let igniteErrorCode: String
     public let hint: String
+    /** 可访问的 ip:port 列表；绑定 0.0.0.0 时首项为监听地址，其后为本机实际网卡地址。 */
+    public var addresses: JSArrayEx<String> = JSArrayEx<String>([])
+    /** 与 addresses 对应的完整 URL 列表。 */
+    public var urls: JSArrayEx<String> = JSArrayEx<String>([])
 
     public init(
         success: Bool,
@@ -73,6 +77,8 @@ public class WebDavStartupResultArk {
             cjv.igniteErrorCode,
             cjv.hint
         )
+        r.addresses = JSArrayEx<String>(cjv.addresses)
+        r.urls = JSArrayEx<String>(cjv.urls)
         return r
     }
 }

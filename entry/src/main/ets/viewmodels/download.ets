@@ -180,6 +180,14 @@ export class DownloadModel {
   /** 落盘后的完整路径；书架用它判断文件还在不在。 */
   @Trace filePath: string = ''
 
+  /**
+   * 下载时由下载地址接口给出的文件名（`downloadInfo.fileName`，含扩展名）。
+   *
+   * 下载列表展示与本地历史入库都以它为准：同一本书的不同格式版本
+   * 文件名可能和图书详情的标题不一致。
+   */
+  @Trace fileName: string = ''
+
   // 百分比，保留两位小数（0..100）。
   @Trace progress: number = 0
   // 格式化速度，如 `1.25 MB/s`。

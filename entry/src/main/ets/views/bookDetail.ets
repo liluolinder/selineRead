@@ -1,4 +1,4 @@
-import { BookCommentArk, BookFormatArk, BookInfoArk, BookInfoBriefArk } from "libohos_app_cangjie_entry.zlibrary.so"
+import { BookCommentArk, BookFormatArk, BookInfoArk, BookInfoBriefArk, DownloadInfoArk } from "libohos_app_cangjie_entry.zlibrary.so"
 import { winVM } from "../viewmodels/window"
 import { LengthMetrics, SegmentButtonV2Items, SymbolGlyphModifier, TabSegmentButtonV2, uiMaterial } from '@kit.ArkUI';
 import { BookDetailVM } from "../viewmodels/bookDetail";
@@ -202,6 +202,83 @@ export struct BookDetail {
   private extensionText(): string {
     const ext = this.text(this.bookDetailVM.bookInfo.extension)
     return ext.length > 0 ? ext.toUpperCase() : ""
+  }
+
+  /** 弹窗提示下载流程中的错误。 */
+  private showDownloadError(message: ResourceStr): void {
+    XContext.openTextDialog({
+      title: $r('app.string.common_error'),
+      message: message,
+      primaryButton: {
+        value: $r('app.string.common_ok'),
+        action: () => {
+        }
+      }
+    })
+  }
+
+  /**
+   * 拿到下载地址后创建下载任务：落到应用下载目录、写入历史并启动。
+   * 主书与其它格式版本共用这一条链路。
+   */
+  private enqueueDownload(downloadInfo: DownloadInfoArk, fallbackExtension: string): void {
+    if (!downloadInfo.available) {
+      this.showDownloadError($r('app.string.book_detail_download_unavailable'))
+      return
+    }
+    const bookInfo: BookInfoArk = this.bookDetailVM.bookInfo
+    XContext.getDownloadFolderPath().then((downloadPath: string) => {
+      // DownloadInfo.fileName 的扩展名来自服务端；缺失时退回当前点击的格式
+      let fileName: string = downloadInfo.fileName
+      if ((fileName === undefined || fileName.length === 0) && fallbackExtension.length > 0) {
+        fileName = `book.${fallbackExtension}`
+      }
+      const savePath: string = downloadPath + fileName
+      const downloadConfig = new DownloadConfigArk().setUrl(downloadInfo.downloadLink)
+        .setSavePath(savePath)
+        .setThreadCount(1)
+        .setReadTimeoutH(1)
+        .setWriteTimeoutH(1)
+      const downloadTask = new DownloadTaskArk(downloadConfig)
+      const downloadModel = new DownloadModel(bookInfo, downloadTask)
+      downloadModel.downloadTime = Date.now()
+      downloadModel.filePath = savePath
+      downloadModel.fileName = fileName
+      downloadVM.localEntries.pushUnshiftData(downloadModel)
+      saveLocalDownload(downloadModel).then((downloadID: number) => {
+        downloadModel.downloadID = downloadID
+        XContext.toast($r('app.string.book_detail_prepare_download'))
+        downloadModel.start()
+      }).catch((error: Error) => {
+        this.showDownloadError(`${error}`)
+      })
+    }).catch((error: Error) => {
+      this.showDownloadError(`${error}`)
+    })
+  }
+
+  /** 点击菜单里的主书版本：按图书详情换取签名下载地址后入队下载。 */
+  private async downloadMainBook(): Promise<void> {
+    // 取下载地址要带账号凭证，未登录先拦
+    if (!await zlibVM.requireLogin()) {
+      return
+    }
+    XContext.toast($r('app.string.book_detail_getting_download'))
+    zlibVM.client.getDownloadUrlByBook(this.bookDetailVM.bookInfo, (downloadInfo: DownloadInfoArk) => {
+      this.enqueueDownload(downloadInfo, this.text(this.bookDetailVM.bookInfo.extension))
+    }, (error: string) => {
+      this.showDownloadError(error)
+    })
+  }
+
+  /** 点击菜单里的其它格式版本：用该版本的 id/hash 换取签名下载地址后入队下载。 */
+  private downloadOtherFormat(item: BookFormatArk): void {
+    XContext.toast($r('app.string.book_detail_getting_download'))
+    zlibVM.client.getDownloadUrlByID(item.id, item.hash, (downloadInfo: DownloadInfoArk) => {
+      this.enqueueDownload(downloadInfo, this.text(item.extension))
+    }, (error: string) => {
+      this.showDownloadError(error)
+    })
   }
 
   private languageText(): string {
@@ -694,47 +771,30 @@ export struct BookDetail {
         content: this.extensionText(),
         labelInfo: this.sizeText()
       }).onClick(async () => {
-        // 取下载地址要带账号凭证，未登录先拦
-        if (!await zlibVM.requireLogin()) {
-          return
-        }
-        XContext.toast($r('app.string.book_detail_getting_download'))
-        zlibVM.client.getDownloadUrlByBook(this.bookDetailVM.bookInfo, (downloadInfo) => {
-          XContext.getDownloadFolderPath().then((downloadPath) => {
-            let savePath = downloadPath + downloadInfo.fileName
-            let downloadConfig = new DownloadConfigArk().setUrl(downloadInfo.downloadLink)
-              .setSavePath(savePath)
-              .setThreadCount(1)
-              .setReadTimeoutH(1)
-              .setWriteTimeoutH(1)
-            let downloadTask = new DownloadTaskArk(downloadConfig)
-            let downloadModel = new DownloadModel(this.bookDetailVM.bookInfo, downloadTask)
-            downloadModel.downloadTime = Date.now()
-            downloadModel.filePath = savePath
-            downloadVM.localEntries.pushUnshiftData(downloadModel)
-            saveLocalDownload(downloadModel).then((downloadID: number) => {
-              downloadModel.downloadID = downloadID
-              XContext.toast($r('app.string.book_detail_prepare_download'))
-              downloadModel.start()
-            })
-          })
-        }, (error) => {
-          XContext.openTextDialog({
-            title: $r('app.string.common_error'),
-            message: error,
-            primaryButton: {
-              value: $r('app.string.common_ok'),
-              action: () => {
-              }
-            }
-          })
-        })
+        await this.downloadMainBook()
       })
+
+      // 格式列表还在请求中：给出明确的加载提示，避免菜单看起来是空的
+      if (this.bookDetailVM.formatsLoading) {
+        MenuItem({
+          content: $r('app.string.book_detail_formats_loading'),
+          labelInfo: this.bookDetailVM.formatsLoadedOnce ? $r('app.string.book_detail_formats_refreshing') : ''
+        })
+          .enabled(false)
+      } else if (this.bookDetailVM.formatsFailed) {
+        MenuItem({
+          content: $r('app.string.book_detail_formats_retry')
+        }).onClick(() => {
+          this.bookDetailVM.loadDownloadFormats()
+        })
+      }
 
       ForEach(this.bookDetailVM.downloadFormats, (item: BookFormatArk) => {
         MenuItem({
           content: item.extension,
           labelInfo: item.sizeText
+        }).onClick(() => {
+          this.downloadOtherFormat(item)
         })
       }, (item: BookFormatArk) => `${item.id}-${item.hash}`)
     }

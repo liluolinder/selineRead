@@ -9,6 +9,7 @@ import { ListLayout } from "../components/ListLayout"
 import { WaterFlowLayout } from "../components/WaterFlowLayout"
 import { LayoutSwitchButton } from "../components/LayoutSwitchButton"
 import { LayoutType } from "../models/HomeTypes"
+import { SwipeDeleteAction } from "../components/SwipeDeleteAction"
 
 @ComponentV2
 export struct Download {
@@ -28,6 +29,16 @@ export struct Download {
     { text: $r('app.string.download_tab_local') },
     { text: $r('app.string.download_tab_account') },
   ]);
+
+  /** 左滑露出的删除圆按钮：与长按删除一致，取消任务并移除记录。 */
+  @Builder
+  downloadSwipeDelete(task: DownloadModel) {
+    SwipeDeleteAction({
+      onDelete: () => {
+        downloadVM.removeEntry(task)
+      }
+    })
+  }
 
 
   @Builder
@@ -50,6 +61,15 @@ export struct Download {
           }
           // 多列时同一行的卡片要等高，否则会参差不齐
           .height(104)
+          .swipeAction({
+            end: {
+              builder: () => {
+                this.downloadSwipeDelete(task)
+              },
+              // 0 表示不启用长距离自动删除区，删除只由用户点击圆按钮触发
+              actionAreaDistance: 0
+            }
+          })
         }, (task: DownloadModel, idx: number) => `${task.bookInfo.id}`)
       }
       .height('100%')

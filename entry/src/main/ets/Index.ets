@@ -4,7 +4,6 @@ import { SymbolGlyphModifier, uiMaterial } from '@kit.ArkUI';
 import { RcmdSearchPage } from './views/rcmdSearch';
 import { homeVM } from './viewmodels/home';
 import { XAnimation } from './tools/AnimationManager';
-import { XContext } from './tools/XContext';
 import { indexVM } from './viewmodels';
 import { LayoutType, HomePageMode } from './models/HomeTypes';
 import { BookListPageMode } from './models/BookListTypes';
@@ -17,7 +16,7 @@ import { downloadVM } from './viewmodels/download';
 import { bookListVM } from './viewmodels/booklist';
 import { versionInfoVM } from './viewmodels/versionInfo';
 import { VersionUpdateSheetBuilder } from './views/versionUpdateSheet';
-import { WebdavServerArk, WebDavUserArk } from 'libohos_app_cangjie_entry.webdav.so';
+import { webdavService } from './viewmodels/webdavService';
 
 
 @Entry
@@ -25,6 +24,11 @@ import { WebdavServerArk, WebDavUserArk } from 'libohos_app_cangjie_entry.webdav
 struct Index {
   async aboutToAppear(): Promise<void> {
     versionInfoVM.checkVersionUpdate()
+    // 首选项 WebdavEnabled 为 true 时恢复 WebDAV 服务并持有后台保活；为 false 时什么都不做。
+    // 不阻塞首屏：服务在内部等待启动结果，失败/超时会自行回滚开关与保活。
+    webdavService.startIfEnabled().catch((error: Error) => {
+      console.error(`恢复 WebDAV 服务失败: ${error.message}`)
+    })
   }
 
   onBackPress(): boolean | void {

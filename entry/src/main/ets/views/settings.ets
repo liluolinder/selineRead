@@ -1,4 +1,5 @@
 import { SegmentButtonV2Items, TabSegmentButtonV2, uiMaterial } from "@kit.ArkUI"
+import { pasteboard } from "@kit.BasicServicesKit"
 import { CustomSiteItem } from "../components/CustomSiteItem"
 import { XAnimation } from "../tools/AnimationManager"
 import { configVM } from "../viewmodels/config"
@@ -6,6 +7,7 @@ import { winVM } from "../viewmodels/window"
 import { ZlibCustomSite } from "../viewmodels/zlibCustomSite"
 import { zlibVM } from "../viewmodels/zlib"
 import { XContext } from "../tools/XContext"
+import { webdavService } from "../viewmodels/webdavService"
 
 @Builder
 export function SettingsBuilder() {
@@ -58,9 +60,26 @@ export struct Settings {
 
   aboutToAppear(): void {
     this.seedInput = zlibVM.seedUrl
-    this.webdavPortInput = `${configVM.webdavPort}`
-    this.webdavUsernameInput = configVM.webdavUsername
-    this.webdavPasswordInput = configVM.webdavPassword
+    this.webdavPortInput = `${webdavService.webdavPort}`
+    this.webdavUsernameInput = webdavService.webdavUsername
+    this.webdavPasswordInput = webdavService.webdavPassword
+  }
+
+  /** 将对应的 WebDAV 访问地址写入系统剪贴板。 */
+  private copyWebdavUrl(url: string): void {
+    if (url.length === 0) {
+      return
+    }
+    try {
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, url)
+      pasteboard.getSystemPasteboard().setData(data).then(() => {
+        XContext.toast($r('app.string.settings_webdav_url_copied'))
+      }).catch(() => {
+        XContext.toast($r('app.string.settings_webdav_copy_failed'))
+      })
+    } catch (error) {
+      XContext.toast($r('app.string.settings_webdav_copy_failed'))
+    }
   }
 
   /** 添加自定义站，成功后清空输入框 */
@@ -334,40 +353,40 @@ export struct Settings {
 
   /** 校验端口草稿；合法则保存，否则恢复为已保存端口并提示。 */
   private commitWebdavPort(): void {
-    if (configVM.webdavEnabled) {
+    if (webdavService.webdavEnabled) {
       return
     }
     const port = Number(this.webdavPortInput)
     if (Number.isInteger(port) && port >= 1 && port <= 65535) {
-      configVM.setWebdavPort(port)
+      webdavService.setWebdavPort(port)
       this.webdavPortInput = `${port}`
       return
     }
-    this.webdavPortInput = `${configVM.webdavPort}`
+    this.webdavPortInput = `${webdavService.webdavPort}`
     XContext.toast($r('app.string.settings_webdav_port_invalid'))
   }
 
   /** 校验并保存 WebDAV 账户密码；账户和密码都为空时恢复已保存值并提示。 */
   private commitWebdavCredentials(): void {
-    if (configVM.webdavEnabled) {
+    if (webdavService.webdavEnabled) {
       return
     }
     const username = this.webdavUsernameInput.trim()
     const password = this.webdavPasswordInput
     if (username.length === 0 || password.length === 0) {
-      this.webdavUsernameInput = configVM.webdavUsername
-      this.webdavPasswordInput = configVM.webdavPassword
+      this.webdavUsernameInput = webdavService.webdavUsername
+      this.webdavPasswordInput = webdavService.webdavPassword
       XContext.toast($r('app.string.settings_webdav_credentials_invalid'))
       return
     }
-    configVM.setWebdavCredentials(username, password)
+    webdavService.setWebdavCredentials(username, password)
     this.webdavUsernameInput = username
   }
 
   /**
    * WebDAV 设置。
    *
-   * 目前只负责保存开关、访问范围、端口、匿名访问以及账户密码，暂不启动实际服务；
+   * 开关会通过 webdavService 实际启停 WebDAV 服务并同步后台长时任务；
    * 开启后上述配置置灰，避免运行中修改监听或认证配置。
    */
   @Builder
@@ -379,17 +398,23 @@ export struct Settings {
           .fontWeight(FontWeight.Medium)
           .layoutWeight(1)
 
-        Toggle({ type: ToggleType.Switch, isOn: configVM.webdavEnabled })
+        Toggle({ type: ToggleType.Switch, isOn: webdavService.webdavEnabled })
+          .enabled(!webdavService.busy)
           .onChange((isOn: boolean) => {
             if (isOn) {
               // 打开前先落盘端口，避免输入框还没失焦导致合法端口没保存
               this.commitWebdavPort()
-              if (!configVM.webdavAnonymous) {
+              if (!webdavService.webdavAnonymous) {
                 // 账户或密码为空时会恢复为已保存的有效值，再启用服务
                 this.commitWebdavCredentials()
               }
             }
-            configVM.setWebdavEnabled(isOn)
+            webdavService.setEnabled(isOn).then((ok: boolean) => {
+              if (!ok) {
+                XContext.toast(isOn ? $r('app.string.settings_webdav_start_failed')
+                  : $r('app.string.settings_webdav_stop_failed'))
+              }
+            })
           })
       }
       .width('100%')
@@ -404,21 +429,21 @@ export struct Settings {
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .width('100%')
-          .opacity(configVM.webdavEnabled ? 0.4 : 1)
+          .opacity(webdavService.webdavEnabled ? 0.4 : 1)
 
         Row() {
           TabSegmentButtonV2({
             items: this.webdavAccessItems,
-            selectedIndex: configVM.webdavAccessScope!!,
+            selectedIndex: webdavService.webdavAccessScope!!,
             enableStateAnimation: true
           })
             .width('100%')
         }
         .width('100%')
-        .enabled(!configVM.webdavEnabled)
-        .opacity(configVM.webdavEnabled ? 0.4 : 1)
+        .enabled(!webdavService.webdavEnabled)
+        .opacity(webdavService.webdavEnabled ? 0.4 : 1)
 
-        Text(configVM.webdavAccessScope === 1
+        Text(webdavService.webdavAccessScope === 1
           ? $r('app.string.settings_webdav_scope_lan_hint')
           : $r('app.string.settings_webdav_scope_local_hint'))
           .fontSize(11)
@@ -437,7 +462,7 @@ export struct Settings {
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .width('100%')
-          .opacity(configVM.webdavEnabled ? 0.4 : 1)
+          .opacity(webdavService.webdavEnabled ? 0.4 : 1)
 
         TextInput({
           text: this.webdavPortInput,
@@ -446,8 +471,8 @@ export struct Settings {
           .fontSize(13)
           .type(InputType.Number)
           .maxLength(5)
-          .enabled(!configVM.webdavEnabled)
-          .opacity(configVM.webdavEnabled ? 0.4 : 1)
+          .enabled(!webdavService.webdavEnabled)
+          .opacity(webdavService.webdavEnabled ? 0.4 : 1)
           .onChange((value: string) => {
             this.webdavPortInput = this.sanitizePortInput(value)
           })
@@ -477,15 +502,15 @@ export struct Settings {
             .fontWeight(FontWeight.Medium)
             .layoutWeight(1)
 
-          Toggle({ type: ToggleType.Switch, isOn: configVM.webdavAnonymous })
-            .enabled(!configVM.webdavEnabled)
+          Toggle({ type: ToggleType.Switch, isOn: webdavService.webdavAnonymous })
+            .enabled(!webdavService.webdavEnabled)
             .onChange((isOn: boolean) => {
-              configVM.setWebdavAnonymous(isOn)
+              webdavService.setWebdavAnonymous(isOn)
             })
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
-        .opacity(configVM.webdavEnabled ? 0.4 : 1)
+        .opacity(webdavService.webdavEnabled ? 0.4 : 1)
 
         Text($r('app.string.settings_webdav_anonymous_hint'))
           .fontSize(11)
@@ -495,7 +520,7 @@ export struct Settings {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
 
-      if (!configVM.webdavAnonymous) {
+      if (!webdavService.webdavAnonymous) {
         Divider()
           .strokeWidth(0.5)
           .color($r('sys.color.comp_divider'))
@@ -505,7 +530,7 @@ export struct Settings {
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
             .width('100%')
-            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+            .opacity(webdavService.webdavEnabled ? 0.4 : 1)
 
           TextInput({
             text: this.webdavUsernameInput,
@@ -513,8 +538,8 @@ export struct Settings {
           })
             .fontSize(13)
             .maxLength(64)
-            .enabled(!configVM.webdavEnabled)
-            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+            .enabled(!webdavService.webdavEnabled)
+            .opacity(webdavService.webdavEnabled ? 0.4 : 1)
             .onChange((value: string) => {
               this.webdavUsernameInput = value
             })
@@ -533,7 +558,7 @@ export struct Settings {
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
             .width('100%')
-            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+            .opacity(webdavService.webdavEnabled ? 0.4 : 1)
 
           TextInput({
             text: this.webdavPasswordInput,
@@ -542,8 +567,8 @@ export struct Settings {
             .fontSize(13)
             .type(InputType.Password)
             .maxLength(128)
-            .enabled(!configVM.webdavEnabled)
-            .opacity(configVM.webdavEnabled ? 0.4 : 1)
+            .enabled(!webdavService.webdavEnabled)
+            .opacity(webdavService.webdavEnabled ? 0.4 : 1)
             .onChange((value: string) => {
               this.webdavPasswordInput = value
             })
@@ -563,7 +588,40 @@ export struct Settings {
         .alignItems(HorizontalAlign.Start)
       }
 
-      Text($r('app.string.settings_webdav_reserved'))
+      if (webdavService.webdavEnabled) {
+        Column({ space: 4 }) {
+          Text($r('app.string.settings_webdav_running'))
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .width('100%')
+          ForEach(webdavService.urls, (url: string) => {
+            Row({ space: 8 }) {
+              Text(url)
+                .fontSize(12)
+                .copyOption(CopyOptions.LocalDevice)
+                .layoutWeight(1)
+
+              Button($r('app.string.settings_webdav_copy'), { type: ButtonType.Capsule })
+                .fontSize(11)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('sys.color.font_emphasize'))
+                .backgroundColor($r('sys.color.comp_background_tertiary'))
+                .height(28)
+                .padding({ left: 14, right: 14 })
+                .accessibilityText($r('app.string.settings_webdav_copy'))
+                .onClick(() => {
+                  this.copyWebdavUrl(url)
+                })
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+          }, (url: string) => url)
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+      }
+
+      Text($r('app.string.settings_webdav_hint'))
         .fontSize(11)
         .opacity(0.5)
         .width('100%')

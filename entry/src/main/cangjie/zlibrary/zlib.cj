@@ -288,6 +288,22 @@ public class Zlib {
         }
     }
 
+        public func getDownloadUrlByID(id: Int64, hash: String, returnFunc: (DownloadInfoArk) -> Unit,
+        errFunc: (String) -> Unit): Unit {
+        spawn {
+            try {
+                let res = BookApi.file(client, id, hash)  |> DownloadInfoArk.fromCJ
+                run2JS {
+                    res |> returnFunc
+                }
+            } catch (e: ZlibError) {
+                run2JS {
+                    e.message |> errFunc
+                }
+            }
+        }
+    }
+
     public func getBookList(param: BookListParam, returnFunc: (BooklistPageArk) -> Unit,
         errFunc: (String) -> Unit): Unit {
         spawn {

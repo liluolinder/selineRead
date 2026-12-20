@@ -12,6 +12,7 @@ import { WaterFlowLayout } from "../components/WaterFlowLayout"
 import { ListLayout } from "../components/ListLayout"
 import { WaterFlowBookCard } from "../components/BookCard"
 import { LayoutSwitchButton } from "../components/LayoutSwitchButton"
+import { SwipeDeleteAction } from "../components/SwipeDeleteAction"
 import { LayoutType } from "../models/HomeTypes"
 import { bookShelfVM } from "../viewmodels/bookshelf"
 import { BookInfoBriefArk } from "libohos_app_cangjie_entry.zlibrary.so"
@@ -306,7 +307,10 @@ export struct BookShelf {
     indexVM.pathStack.pushPathByName('Reader', param)
   }
 
-  /** 删除：先确认，再删文件，最后把下载记录和列表一起清掉。 */
+  /**
+   * 删除本地书籍文件：确认后只从本机移除文件并重新扫描书架。
+   * 本地下载数据库记录保留（下载页的历史记录不随书架删除而清掉）。
+   */
   private deleteBook(book: ShelfBook): void {
     if (this.refreshIfMissing(book.path)) {
       return
@@ -330,10 +334,6 @@ export struct BookShelf {
           try {
             fileIo.unlinkSync(book.path)
           } catch (error) {
-          }
-          const record = this.findRecord(book.path, this.fileNameOf(book.path))
-          if (record !== undefined) {
-            downloadVM.removeEntry(record)
           }
           this.refresh()
         }
@@ -366,6 +366,16 @@ export struct BookShelf {
           this.deleteBook(book)
         })
     }
+  }
+
+  /** 左滑露出的删除圆按钮：与长按菜单里的删除走同一份确认与清理逻辑。 */
+  @Builder
+  bookSwipeDelete(book: ShelfBook) {
+    SwipeDeleteAction({
+      onDelete: () => {
+        this.deleteBook(book)
+      }
+    })
   }
 
   /** 列表行：封面 + 书名 / 作者 / 文件名。 */
@@ -562,6 +572,15 @@ export struct BookShelf {
         }
         .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
         .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
+        .swipeAction({
+          end: {
+            builder: () => {
+              this.bookSwipeDelete(book)
+            },
+            // 0 表示不启用长距离自动删除区，删除只由用户点击圆按钮触发
+            actionAreaDistance: 0
+          }
+        })
         .onClick(() => {
           //this.openReader(book)
         })
@@ -615,6 +634,15 @@ export struct BookShelf {
         .height(120)
         .bindContextMenu(this.bookMenu(book), ResponseType.RightClick)
         .bindContextMenu(this.bookMenu(book), ResponseType.LongPress)
+        .swipeAction({
+          end: {
+            builder: () => {
+              this.bookSwipeDelete(book)
+            },
+            // 0 表示不启用长距离自动删除区，删除只由用户点击圆按钮触发
+            actionAreaDistance: 0
+          }
+        })
       }, (book: ShelfBook) => book.path)
     }
     .scrollBar(BarState.Off)

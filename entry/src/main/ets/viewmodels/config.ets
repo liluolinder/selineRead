@@ -27,26 +27,6 @@ export class ConfigVM {
   /** 下载完成后是否打开系统分享面板（预留） */
   @Trace shareAfterDownload: boolean = false
 
-  // ---------- WebDAV 设置（当前仅保存设置，暂未接入服务） ----------
-
-  /** 是否启动 WebDAV。 */
-  @Trace webdavEnabled: boolean = false
-
-  /** 访问范围：0 仅本机（127.0.0.1）/ 1 局域网（0.0.0.0）。 */
-  @Trace webdavAccessScope: number = 1
-
-  /** 监听端口，范围 1–65535。 */
-  @Trace webdavPort: number = 8080
-
-  /** WebDAV 访问账户。 */
-  @Trace webdavUsername: string = 'SelineRead'
-
-  /** WebDAV 访问密码。 */
-  @Trace webdavPassword: string = 'SelineRead'
-
-  /** 是否允许匿名访问；开启后不需要账户和密码。 */
-  @Trace webdavAnonymous: boolean = false
-
   /** 下载时是否已经向用户询问/引导过系统通知权限（首次弹授权框，之后再需要时打开系统通知设置） */
   notificationAsked: boolean = false
   /** 是否正在等待授权弹窗 / 系统通知设置返回，防止连点重复拉起 */
@@ -241,39 +221,6 @@ export class ConfigVM {
     XPreferencesManager.putPreferencesValue('SelineRead', 'ShareAfterDownload', enabled)
   }
 
-  // ---------- WebDAV 设置 ----------
-
-  /** 保存 WebDAV 启动开关；暂未真正启动或停止服务。 */
-  setWebdavEnabled(enabled: boolean): void {
-    this.webdavEnabled = enabled
-    XPreferencesManager.putPreferencesValue('SelineRead', 'WebdavEnabled', enabled)
-  }
-
-  /** 访问范围变化时写入首选项。 */
-  @Monitor('webdavAccessScope')
-  webdavAccessScopeChange(): void {
-    XPreferencesManager.putPreferencesValue('SelineRead', 'WebdavAccessScope', this.webdavAccessScope)
-  }
-
-  /** 保存合法的 WebDAV 监听端口。 */
-  setWebdavPort(port: number): void {
-    this.webdavPort = port
-    XPreferencesManager.putPreferencesValue('SelineRead', 'WebdavPort', port)
-  }
-
-  /** 保存 WebDAV 账户名与密码；暂未真正应用到服务。 */
-  setWebdavCredentials(username: string, password: string): void {
-    this.webdavUsername = username
-    this.webdavPassword = password
-    XPreferencesManager.putPreferencesValue('SelineRead', 'WebdavUsername', username)
-    XPreferencesManager.putPreferencesValue('SelineRead', 'WebdavPassword', password)
-  }
-
-  /** 保存 WebDAV 匿名访问开关；关闭匿名时继续沿用已保存的账户密码。 */
-  setWebdavAnonymous(enabled: boolean): void {
-    this.webdavAnonymous = enabled
-    XPreferencesManager.putPreferencesValue('SelineRead', 'WebdavAnonymous', enabled)
-  }
 }
 
 export const configVM = new ConfigVM()

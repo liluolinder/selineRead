@@ -114,13 +114,13 @@ export class BookDetailVM {
   @Trace downloadFormats: BookFormatArk[] = []
 
   /** 其他格式是否正在加载。 */
-  private formatsLoading: boolean = false
+  @Trace formatsLoading: boolean = false
 
   /** 其他格式是否已经拉过一次（避免重复请求）。 */
-  private formatsLoadedOnce: boolean = false
+  @Trace formatsLoadedOnce: boolean = false
 
   /** 其他格式是否加载失败。 */
-  private formatsFailed: boolean = false
+  @Trace formatsFailed: boolean = false
 
   /** 格式失败原因；只用于日志，不展示在页面上。 */
 
@@ -341,6 +341,8 @@ export class BookDetailVM {
     if (zlibVM.currentAccount === undefined) {
       this.downloadFormats = []
       this.formatsLoadedOnce = false
+      this.formatsFailed = false
+      this.formatsLoading = false
       return
     }
     if (this.formatsLoadedOnce && !this.formatsFailed) {

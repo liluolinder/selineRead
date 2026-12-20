@@ -5,6 +5,10 @@
       "value": "#FFFFFF"
     },
     {
+      "name": "swipe_delete",
+      "value": "#D93A22"
+    },
+    {
       "name": "version_banner_start",
       "value": "#1E3557"
     },

@@ -14,6 +14,8 @@ export declare class WebDavStartupResultArk {
     failureCode: string
     igniteErrorCode: string
     hint: string
+    addresses: Array<string>
+    urls: Array<string>
     address: string
     url: string
 }
@@ -55,6 +57,7 @@ export declare class Zlib {
     getBookDownloadFormats(book: BookInfoBriefArk, returnFunc: (funcArg0: Array<BookFormatArk>) => void, errFunc: (funcArg0: string) => void): void
     getSimilarBook(book: BookInfoArk, returnFunc: (funcArg0: Array<BookInfoBriefArk>) => void, errFunc: (funcArg0: string) => void): void
     getDownloadUrlByBook(book: BookInfoArk, returnFunc: (funcArg0: DownloadInfoArk) => void, errFunc: (funcArg0: string) => void): void
+    getDownloadUrlByID(id: number, hash: string, returnFunc: (funcArg0: DownloadInfoArk) => void, errFunc: (funcArg0: string) => void): void
     getBookList(param: BookListParam, returnFunc: (funcArg0: BooklistPageArk) => void, errFunc: (funcArg0: string) => void): void
     getBookListBooks(readlistId: number, hash: string, page: number, returnFunc: (funcArg0: Array<BookInfoArk>) => void, errFunc: (funcArg0: string) => void): void
     getAccountDownloadHistory(returnFunc: (funcArg0: BookPageArk) => void, page: number, errFunc: (funcArg0: string) => void): void
@@ -341,7 +344,7 @@ export declare interface CustomLib {
     ZlibUserArk: {new (): ZlibUserArk}
     ZlibCredentialArk: {new (userId: string, userKey: string): ZlibCredentialArk}
     Zlib: {new (baseUrl: string, seedUrl: string): Zlib}
-    WebdavServerArk: {new (rootPath: string, users: Array<WebDavUserArk>, enableAuth: boolean): WebdavServerArk}
+    WebdavServerArk: {new (rootPath: string, host: string, port: number, users: Array<WebDavUserArk>, enableAuth: boolean): WebdavServerArk}
     WebDavRuntimeErrorArk: {new (message: string, phase: string, host: string, port: number, failureStage: string, failureCode: string, igniteErrorCode: string, hint: string): WebDavRuntimeErrorArk}
     WebDavStartupResultArk: {new (success: boolean, phase: string, scheme: string, host: string, port: number, message: string, failureStage: string, failureCode: string, igniteErrorCode: string, hint: string): WebDavStartupResultArk}
     WebDavUserArk: {new (username: string, password: string): WebDavUserArk}

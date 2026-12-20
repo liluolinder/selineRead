@@ -273,6 +273,8 @@ export async function readLocalDownloadHistory(): Promise<void> {
       entry.status = asNumber(row['downloadStatus']) as DownloadStatus
       entry.downloadTime = asNumber(row['downloadTime'])
       entry.filePath = asString(row['filePath'])
+      // title 列存的是下载时的 downloadInfo.fileName；老记录里是图书标题，直接沿用即可
+      entry.fileName = asString(row['title'])
       entries.unshift(entry)
     }
     downloadVM.localEntries.clearData()
@@ -289,7 +291,8 @@ export async function readLocalDownloadHistory(): Promise<void> {
  */
 export async function saveLocalDownload(entry: DownloadModel): Promise<number> {
   await ensureOpen()
-  const title = entry.bookInfo.title
+  // 以下载地址接口返回的文件名为准；异常缺失时退回图书标题
+  const title = entry.fileName.length > 0 ? entry.fileName : entry.bookInfo.title
   log.info(`保存本地下载 ${title}`)
   // 仓颉侧有些接口返回的书目字段在运行时是 undefined，ValuesBucket 里带 undefined
   // 会让 insert 直接失败（报 "SQLite: Generic error. Possible causes: Insert failed"），

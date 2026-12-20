@@ -4,6 +4,7 @@ import { ZlibAccount } from "../viewmodels/zlibAccount"
 import { zlibVM } from "../viewmodels/zlib"
 import { winVM } from "../viewmodels/window"
 import { LoginSheetBuilder } from "./loginSheet"
+import { SwipeDeleteAction } from "../components/SwipeDeleteAction"
 
 @Builder
 function AccountBuilder() {
@@ -22,6 +23,16 @@ export struct Account {
 
   /** 每列的最小宽度，低于它就加一列而不是继续压窄。 */
   private static readonly CARD_MIN_WIDTH: number = 340
+
+  /** 左滑露出的删除圆按钮：与长按菜单删除一致，直接移除该账户。 */
+  @Builder
+  accountSwipeDelete(account: ZlibAccount) {
+    SwipeDeleteAction({
+      onDelete: () => {
+        zlibVM.removeAccount(account)
+      }
+    })
+  }
 
   aboutToAppear(): void {
 
@@ -56,6 +67,15 @@ export struct Account {
             }
           })
         }
+        .swipeAction({
+          end: {
+            builder: () => {
+              this.accountSwipeDelete(account)
+            },
+            // 0 表示不启用长距离自动删除区，删除只由用户点击圆按钮触发
+            actionAreaDistance: 0
+          }
+        })
       }, (account: ZlibAccount) => `${account.userID}${account.userKey}`)
     }
     .width('100%')

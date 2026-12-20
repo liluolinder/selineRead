@@ -177,6 +177,22 @@
       "value": "格式获取失败，点击重试"
     },
     {
+      "name": "book_detail_formats_loading",
+      "value": "正在获取其他格式…"
+    },
+    {
+      "name": "book_detail_formats_refreshing",
+      "value": "请稍候"
+    },
+    {
+      "name": "book_detail_formats_retry",
+      "value": "格式获取失败，点击重试"
+    },
+    {
+      "name": "book_detail_download_unavailable",
+      "value": "该格式暂不可下载"
+    },
+    {
       "name": "book_detail_similar_failed",
       "value": "相关书籍获取失败"
     },
@@ -574,7 +590,7 @@
     },
     {
       "name": "settings_webdav_scope_lan_hint",
-      "value": "监听 0.0.0.0，同一局域网内的设备可通过本机 IP 访问"
+      "value": "监听 0.0.0.0，同一局域网内的设备可通过本机 IP 访问；支持组网或内网穿透远程使用"
     },
     {
       "name": "settings_webdav_port",
@@ -625,8 +641,32 @@
       "value": "开启后无需账户和密码即可访问 WebDAV；启动 WebDAV 后不可修改"
     },
     {
-      "name": "settings_webdav_reserved",
-      "value": "当前仅保存设置，暂未接入 WebDAV 服务；启用后访问范围与端口不可修改"
+      "name": "settings_webdav_hint",
+      "value": "启用后会立即启动 WebDAV 服务并保持后台运行；启用期间访问范围、端口与认证配置不可修改"
+    },
+    {
+      "name": "settings_webdav_running",
+      "value": "服务运行中，可通过以下地址访问："
+    },
+    {
+      "name": "settings_webdav_copy",
+      "value": "复制"
+    },
+    {
+      "name": "settings_webdav_url_copied",
+      "value": "已复制访问地址"
+    },
+    {
+      "name": "settings_webdav_copy_failed",
+      "value": "复制失败"
+    },
+    {
+      "name": "settings_webdav_start_failed",
+      "value": "启动 WebDAV 失败，请检查端口是否被占用"
+    },
+    {
+      "name": "settings_webdav_stop_failed",
+      "value": "关闭 WebDAV 失败"
     },
     {
       "name": "settings_current",
