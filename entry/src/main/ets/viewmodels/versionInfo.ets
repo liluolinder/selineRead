@@ -6,6 +6,21 @@ import { XPreferencesManager } from '../tools/XPreferences'
 export class VersionInfoVM {
   /** 版本历史，最新的放最前面；同一个大版本合并成一条。 */
   historyArray: UpdateInfo[] = [
+    {
+      version:'2.1.1.1',
+      date:'2026/12/23',
+      description:"与格物阅读联调版本（格物阅读版本>=4.0.9(400093)）",
+      addNewFunArray:[
+       '本地书架新增一键链接到格物阅读，下载书籍自动同步格物阅读书架'
+      ],
+      optimizeArray:[
+        '个人页面 顶部zlib账号面板在未登录时点击跳转zlib账号管理页面',
+        '优化部分请求逻辑'
+      ],
+      fixBugsArray:[
+        '下载同一本书时，两个下载任务UI竞态失效'
+      ]
+    },
    {
      version:'2.1.0.0',
      date:'2026/12/20',

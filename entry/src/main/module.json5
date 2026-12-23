@@ -23,6 +23,9 @@
         "value": "6917580654687201903"
       }
     ],
+    "querySchemes": [
+      "gewureader"
+    ],
     "abilities": [
       {
         "name": "EntryAbility",

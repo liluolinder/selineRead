@@ -1,4 +1,4 @@
-import { Want, wantConstant } from "@kit.AbilityKit"
+import { bundleManager, Want, wantConstant } from "@kit.AbilityKit"
 import { fileIo, fileUri } from "@kit.CoreFileKit"
 import { LinderLog } from "libohos_app_cangjie_entry.applog.so"
 import { ShelfBook } from "../models/ShelfBook"
@@ -6,7 +6,7 @@ import { XContext } from "../tools/XContext"
 import { XPreferencesManager } from "../tools/XPreferences"
 import { DownloadModel, downloadVM } from "../viewmodels/download"
 import { winVM } from "../viewmodels/window"
-import { SegmentButtonV2Items, TabSegmentButtonV2 } from "@kit.ArkUI"
+import { SegmentButtonV2Items, TabSegmentButtonV2, uiMaterial } from "@kit.ArkUI"
 import { XAnimation } from "../tools/AnimationManager"
 import { WaterFlowLayout } from "../components/WaterFlowLayout"
 import { ListLayout } from "../components/ListLayout"
@@ -18,6 +18,7 @@ import { bookShelfVM } from "../viewmodels/bookshelf"
 import { BookInfoBriefArk } from "libohos_app_cangjie_entry.zlibrary.so"
 import { indexVM } from "../viewmodels"
 import { ReaderParam } from "./reader"
+import { productViewManager } from "@kit.AppGalleryKit"
 
 /** 书架认得的电子书后缀。 */
 const BOOK_SUFFIX: string[] = ['epub', 'pdf', 'mobi', 'azw3', 'azw', 'fb2', 'txt', 'djvu',
@@ -51,8 +52,8 @@ export struct BookShelf {
   @Local diagnostic: string = ''
 
   downloadPageSegItem: SegmentButtonV2Items = new SegmentButtonV2Items([
-    { text: $r('app.string.bookshelf_tab_local') },    // 本地
-    { text: $r('app.string.bookshelf_tab_account') },  // 账户收藏
+    { text: $r('app.string.bookshelf_tab_local') }, // 本地
+    { text: $r('app.string.bookshelf_tab_account') },// 账户收藏
   ]);
 
   aboutToAppear(): void {
@@ -611,7 +612,12 @@ export struct BookShelf {
     Text(text)
       .fontSize(12)
       .fontColor($r('sys.color.font_secondary'))
-      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .padding({
+        left: 16,
+        right: 16,
+        top: 8,
+        bottom: 8
+      })
       .borderRadius(16)
       .backgroundColor($r('sys.color.comp_background_list_card'))
       .margin({ bottom: Math.max(winVM.bottomRectHeight, 16) + 72 })
@@ -677,9 +683,9 @@ export struct BookShelf {
   }
 
   build() {
-    Stack({alignContent:Alignment.Top}){
+    Stack({ alignContent: Alignment.Top }) {
 
-      Row({ space: 8 }){
+      Row({ space: 8 }) {
         LayoutSwitchButton({
           layoutType: bookShelfVM.layoutType,
           onLayoutChange: (type: LayoutType) => {
@@ -687,15 +693,42 @@ export struct BookShelf {
             XPreferencesManager.putPreferencesValue("SelineRead", "ShelfLayoutType", type)
           }
         })
-
-
         TabSegmentButtonV2({
-          items:  this.downloadPageSegItem,
+          items: this.downloadPageSegItem,
           // selectedIndex 是双向绑定，必须传变量
           selectedIndex: bookShelfVM.segIndex!!,
           enableStateAnimation: true
         }).layoutWeight(1)
-      }.justifyContent(FlexAlign.End)
+
+        Button({ type: ButtonType.Circle }) {
+          Image($r('app.media.gewu'))
+
+        }
+        .clip(true)
+        .size({ width: 40, height: 40 })
+        .backgroundColor($r('sys.color.button_background_color_transparent'))
+        .systemMaterial(new uiMaterial.ImmersiveMaterial({
+          style: uiMaterial.ImmersiveStyle.REGULAR,
+          interactive: true,
+          lightEffect: { color: undefined },
+        }))
+        .useEffect(true)
+        .onClick(async () => {
+          let link =
+            `gewureader://open/v1/link-directory?dirUri=${encodeURIComponent(await XContext.getDownloadFolderURI())}&sourceApp=${"SelineRead"}&sourceId=${"seline.book.read"}&groupName=${"SelineRead"}&mode=bind_or_sync`
+          if (!bundleManager.canOpenLink(link)) {
+            productViewManager.loadProduct(XContext.getAbilityContext(), {
+              parameters: { bundleName: 'com.hm.ultimate.reader' }
+            })
+          } else {
+            XContext.startAbility({
+              uri: link
+            })
+          }
+        })
+
+      }
+      .justifyContent(FlexAlign.End)
       .width('100%')
       .padding({ top: Math.max(winVM.topRectHeight, 16), left: 16, right: 16 })
       .transition(XAnimation.getAnimation('up'))
@@ -708,8 +741,8 @@ export struct BookShelf {
           this.savedContent()
         }
       }
-      .size({width:"100%", height:'100%'})
-    } .backgroundColor($r('sys.color.comp_background_gray'))
-    .size({width:"100%", height:'100%'})
+      .size({ width: "100%", height: '100%' })
+    }.backgroundColor($r('sys.color.comp_background_gray'))
+    .size({ width: "100%", height: '100%' })
   }
 }

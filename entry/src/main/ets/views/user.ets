@@ -37,6 +37,9 @@ export struct User {
       .borderRadius(20)
       .alignItems(HorizontalAlign.Start)
       .backgroundColor($r('sys.color.comp_background_list_card'))
+      .onClick(()=>{
+        indexVM.pathStack.pushPathByName("Account",'')
+      })
     }
   }
 
@@ -129,10 +132,8 @@ export struct User {
         ButtonWithArrow({ message: $r('app.string.user_meow'), symbol: $r('sys.symbol.text_bubble_left_2') })
           .onClick(() => {
             // MeoW 官方提供的应用跳转链接，没装 App 时由系统兜底
-            XContext.getAbilityContext().startAbility({
+            XContext.startAbility({
               uri: 'https://www.chuckfang.com/MeoW/appLinking?channelId=c2ba80556f0c469faa03b98c7a44f933'
-            }).catch(() => {
-              XContext.toast($r('app.string.user_open_meow_failed'))
             })
           })
       }

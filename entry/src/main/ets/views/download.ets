@@ -70,7 +70,7 @@ export struct Download {
               actionAreaDistance: 0
             }
           })
-        }, (task: DownloadModel, idx: number) => `${task.bookInfo.id}`)
+        }, (task: DownloadModel, idx: number) => `${task.bookInfo.id}_${task.downloadTime}_${task.downloadID}`)
       }
       .height('100%')
       .width('100%')

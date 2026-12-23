@@ -122,7 +122,7 @@ export struct LoginSheet{
               lightEffect: { color: undefined },
             }))
             .onClick(()=>{
-
+              XContext.toast('暂未接入，请到web注册')
             })
         }
         .justifyContent(FlexAlign.SpaceBetween)

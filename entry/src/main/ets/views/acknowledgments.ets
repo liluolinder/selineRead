@@ -104,26 +104,18 @@ export struct Acknowledgments {
 
   /** 用系统浏览器打开链接。 */
   private openUrl(url: string): void {
-    const want: Want = {
+    XContext.startAbility({
       action: 'ohos.want.action.viewData',
       entities: ['entity.system.browsable'],
       uri: url
-    }
-    XContext.getAbilityContext().startAbility(want).catch(() => {
-      XContext.toast('无法打开链接')
     })
   }
 
   /** 跳应用市场里的详情页。 */
   private openApp(bundleName: string): void {
-    try {
-      const want: Want = {
-        parameters: { bundleName: bundleName }
-      }
-      productViewManager.loadProduct(XContext.getAbilityContext(), want)
-    } catch (error) {
-      XContext.toast('无法打开应用市场')
-    }
+    productViewManager.loadProduct(XContext.getAbilityContext(), {
+      parameters: { bundleName: bundleName }
+    })
   }
 
   /** 头像；没有图就用名字首字占位，不依赖具体素材。 */

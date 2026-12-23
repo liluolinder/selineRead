@@ -8,6 +8,8 @@ export class XContext {
   private static UIAbilityContext: common.UIAbilityContext
   private static UIContext: UIContext
 
+  private static downloadFolderUri:string|undefined
+
   public static init(UIContext: UIContext) {
     XContext.UIContext = UIContext;
     XContext.UIAbilityContext = UIContext.getHostContext() as common.UIAbilityContext;
@@ -95,10 +97,6 @@ export class XContext {
 
   public static startAbility(want: Want) {
     XContext.getAbilityContext().startAbility(want)
-      .then(() => {
-      })
-      .catch((err: BusinessError) => {
-      });
   }
 
   public static toast(msg: ResourceStr, duration: number = 1500) {
@@ -109,10 +107,21 @@ export class XContext {
     }
   }
 
+  // /xxxx/xxx
   public static async getDownloadFolderPath(): Promise<string> {
-    const documentViewPicker = new picker.DocumentViewPicker()
-    let documentSaveResult = await documentViewPicker.save({ pickerMode: picker.DocumentPickerMode.DOWNLOAD })
-    return new fileUri.FileUri(documentSaveResult[0]).path + '/'
+    let path = new fileUri.FileUri(await XContext.getDownloadFolderURI()).path + '/'
+    return path
+  }
+
+  //file:xxxx
+  public static async getDownloadFolderURI(): Promise<string> {
+
+    if (!XContext.downloadFolderUri) {
+      const documentViewPicker = new picker.DocumentViewPicker()
+      let documentSaveResult = await documentViewPicker.save({ pickerMode: picker.DocumentPickerMode.DOWNLOAD })
+      XContext.downloadFolderUri = documentSaveResult[0]
+    }
+    return XContext.downloadFolderUri
   }
 
   public static openMenu(id: string, builder: WrappedBuilder<[]>) {
